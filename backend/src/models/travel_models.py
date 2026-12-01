@@ -79,6 +79,14 @@ class TravelIntent(BaseModel):
     def coerce_destination(cls, v):
         return "" if v is None else str(v).strip()
 
+    @field_validator("primary_city", "refinement_summary", mode="before")
+    @classmethod
+    def coerce_required_strings(cls, v):
+        # DeepSeek's JSON mode sometimes returns null for these string fields.
+        # Treat that as "not specified" instead of failing schema validation
+        # and needlessly falling back to the next provider.
+        return "" if v is None else str(v).strip()
+
 
 class TransitOption(BaseModel):
     """Details for an alternative travel medium like train, car, or road bus."""

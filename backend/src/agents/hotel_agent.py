@@ -4,6 +4,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from src.agents.prompts import HOTEL_STRUCTURED_PROMPT
 from src.clients.llm import get_structured_llm
+from src.config.settings import LLM_MAX_TOKENS_RESEARCH
 from src.graph.state import TravelState
 from src.mcp_servers.remote import tavily_mcp_search
 from src.models.travel_models import HotelList, HotelOption
@@ -37,7 +38,9 @@ async def hotel_agent(state: TravelState):
         search_context = f"Top accommodations, luxury stays, and boutique hotels in {destination}."
 
     try:
-        structured_llm = get_structured_llm(HotelList)
+        structured_llm = get_structured_llm(
+            HotelList, max_tokens=LLM_MAX_TOKENS_RESEARCH
+        )
         prompt = HOTEL_STRUCTURED_PROMPT.format(
             destination=destination,
             stay_preferences=stay_preferences,

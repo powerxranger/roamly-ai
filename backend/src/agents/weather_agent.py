@@ -6,6 +6,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from src.agents.prompts import WEATHER_STRUCTURED_PROMPT
 from src.clients.llm import get_structured_llm
+from src.config.settings import LLM_MAX_TOKENS_RESEARCH
 from src.graph.state import TravelState
 from src.mcp_servers.local import forecast_mcp_search, weather_mcp_search
 from src.mcp_servers.remote import tavily_mcp_search
@@ -132,7 +133,9 @@ async def weather_agent(state: TravelState):
 
     # Single structured LLM call to build the WeatherPlan
     try:
-        structured_llm = get_structured_llm(WeatherPlan)
+        structured_llm = get_structured_llm(
+            WeatherPlan, max_tokens=LLM_MAX_TOKENS_RESEARCH
+        )
         prompt = WEATHER_STRUCTURED_PROMPT.format(
             destination=city,
             travel_timeline=timeline or "Upcoming trip duration",

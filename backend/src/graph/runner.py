@@ -13,7 +13,8 @@ from src.graph.state import initial_state
 def _verify_llm_configured():
     if not has_llm_key():
         raise ValueError(
-            "No LLM API keys found. Please set GEMINI_API_KEY or GROQ_API_KEY in your .env file."
+            "No LLM API keys found. Please set DEEPSEEK_API_KEY, GEMINI_API_KEY "
+            "or GROQ_API_KEY in your .env file."
         )
 
 

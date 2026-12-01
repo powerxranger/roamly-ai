@@ -4,6 +4,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from src.agents.prompts import FLIGHT_STRUCTURED_PROMPT
 from src.clients.llm import get_structured_llm
+from src.config.settings import LLM_MAX_TOKENS_RESEARCH
 from src.graph.state import TravelState
 from src.mcp_servers.remote import tavily_mcp_search
 from src.models.travel_models import TransitInfo
@@ -39,7 +40,9 @@ async def flight_agent(state: TravelState):
         search_context = f"Transit and local navigation options for {destination}."
 
     try:
-        structured_llm = get_structured_llm(TransitInfo)
+        structured_llm = get_structured_llm(
+            TransitInfo, max_tokens=LLM_MAX_TOKENS_RESEARCH
+        )
         prompt = FLIGHT_STRUCTURED_PROMPT.format(
             origin=origin or "Departure city",
             destination=destination,

@@ -4,6 +4,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from src.agents.prompts import ITINERARY_STRUCTURED_PROMPT
 from src.clients.llm import get_structured_llm
+from src.config.settings import LLM_MAX_TOKENS_PLAN
 from src.graph.state import TravelState
 from src.models.travel_models import ItineraryDayPlan, ItineraryPlan
 from src.utils.async_utils import bump_llm_calls
@@ -56,7 +57,9 @@ async def itinerary_agent(state: TravelState):
             refinement_context = f"Traveler style, companions, and preferences: '{intent.get('refinement_summary')}'. Tailor daily pace, activities, and dining accordingly."
 
         try:
-            structured_llm = get_structured_llm(ItineraryPlan)
+            structured_llm = get_structured_llm(
+                ItineraryPlan, max_tokens=LLM_MAX_TOKENS_PLAN
+            )
             prompt = ITINERARY_STRUCTURED_PROMPT.format(
                 destination=destination,
                 origin=state.get("origin", "") or "Local or unspecified origin",

@@ -27,6 +27,9 @@ os.environ["REQUESTS_CA_BUNDLE"] = certifi.where()
 # API keys
 # =========================
 
+# DeepSeek is the primary provider for every call when its (paid) key is set.
+DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY")
+# Gemini is the first fallback; Groq is the last one.
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
@@ -38,12 +41,33 @@ OPENWEATHER_API_KEY = os.getenv("OPENWEATHER_API_KEY")
 # LLM Models & Providers
 # =========================
 
-# Primary: Google Gemini (high rate limits, 1,500 free requests/day)
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+# Primary: DeepSeek Flash via its OpenAI-compatible endpoint. Every agent call
+# goes here first when DEEPSEEK_API_KEY is configured.
+DEEPSEEK_MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-flash")
+DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
 
-# Fallback: Groq (free open-source model fallback)
+# First fallback: Google Gemini Flash (native responseSchema support).
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
+# Cheap Gemini sibling used when the main Gemini model is unavailable.
+GEMINI_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite")
+
+# Last fallback: Groq (low-latency inference, ~1s, generous free tier)
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 GROQ_FALLBACK_MODEL = os.getenv("GROQ_FALLBACK_MODEL", "openai/gpt-oss-20b")
+
+# Per-request timeout (seconds) for every LLM provider. Without this a
+# provider that is rate limited, overloaded, or silently hanging blocks the
+# fallback chain and the user waits a minute or more for nothing.
+LLM_REQUEST_TIMEOUT = float(os.getenv("LLM_REQUEST_TIMEOUT", "15"))
+
+# Per-agent output caps. Groq and most OpenAI-compatible gateways reserve the
+# requested completion budget against the tokens-per-minute quota before the
+# request runs, so a 300-token classifier must not ask for 8,192 tokens: that
+# alone can rate-limit the next real call.
+LLM_MAX_TOKENS_ROUTER = int(os.getenv("LLM_MAX_TOKENS_ROUTER", "300"))
+LLM_MAX_TOKENS_GUARDRAIL = int(os.getenv("LLM_MAX_TOKENS_GUARDRAIL", "800"))
+LLM_MAX_TOKENS_RESEARCH = int(os.getenv("LLM_MAX_TOKENS_RESEARCH", "1500"))
+LLM_MAX_TOKENS_PLAN = int(os.getenv("LLM_MAX_TOKENS_PLAN", "4000"))
 
 
 # =========================
@@ -64,4 +88,4 @@ CORS_ORIGINS = [
 
 def has_llm_key() -> bool:
     """Return True if at least one LLM provider key is configured."""
-    return bool(GEMINI_API_KEY or GROQ_API_KEY)
+    return bool(DEEPSEEK_API_KEY or GEMINI_API_KEY or GROQ_API_KEY)

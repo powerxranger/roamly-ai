@@ -10,7 +10,10 @@ from pydantic import BaseModel
 
 from src.config.settings import (
     CORS_ORIGINS,
+    DEEPSEEK_API_KEY,
+    DEEPSEEK_MODEL,
     GEMINI_API_KEY,
+    GEMINI_MODEL,
     GROQ_API_KEY,
     has_llm_key,
 )
@@ -62,6 +65,8 @@ async def read_config():
     """Report credential status based on .env configuration."""
     is_ready = has_llm_key()
     configured_providers = []
+    if DEEPSEEK_API_KEY:
+        configured_providers.append("DeepSeek")
     if GEMINI_API_KEY:
         configured_providers.append("Gemini")
     if GROQ_API_KEY:
@@ -71,18 +76,35 @@ async def read_config():
         content={
             "ready": is_ready,
             "configured_providers": configured_providers,
-            "missing": [] if is_ready else ["GEMINI_API_KEY or GROQ_API_KEY"],
+            "missing": []
+            if is_ready
+            else ["DEEPSEEK_API_KEY, GEMINI_API_KEY or GROQ_API_KEY"],
             "credentials": {
+                "DEEPSEEK_API_KEY": {
+                    "label": "DeepSeek API key (Primary)",
+                    "hint": (
+                        f"Primary model: {DEEPSEEK_MODEL}. Handles every call "
+                        "first when configured. Prepaid, no free tier."
+                    ),
+                    "placeholder": "sk-...",
+                    "configured": bool(DEEPSEEK_API_KEY),
+                    "source": "env" if DEEPSEEK_API_KEY else None,
+                },
                 "GEMINI_API_KEY": {
-                    "label": "Google Gemini API key (Primary)",
-                    "hint": "Primary model: gemini-3.8-flash with 1500 free requests/day.",
+                    "label": "Google Gemini API key (Fallback 1)",
+                    "hint": (
+                        f"Fallback model: {GEMINI_MODEL}. Used when DeepSeek is "
+                        "rate limited or unavailable. The free tier is capped "
+                        "at 20 requests/day; enabling billing raises it to "
+                        "roughly 10,000 requests/day."
+                    ),
                     "placeholder": "AIzaSy...",
                     "configured": bool(GEMINI_API_KEY),
                     "source": "env" if GEMINI_API_KEY else None,
                 },
                 "GROQ_API_KEY": {
-                    "label": "Groq API key (Fallback)",
-                    "hint": "Fallback: open-source model fallback.",
+                    "label": "Groq API key (Fallback 2)",
+                    "hint": "Last fallback: sub-second open-weight inference.",
                     "placeholder": "gsk_...",
                     "configured": bool(GROQ_API_KEY),
                     "source": "env" if GROQ_API_KEY else None,
@@ -99,7 +121,7 @@ async def health_check():
         "status": "ok",
         "message": "AI Travel Planner API is running",
         "ready": is_ready,
-        "missing": [] if is_ready else ["GEMINI_API_KEY or GROQ_API_KEY"],
+        "missing": [] if is_ready else ["DEEPSEEK_API_KEY, GEMINI_API_KEY or GROQ_API_KEY"],
     }
 
 
@@ -130,8 +152,8 @@ async def travel_planner_stream(request_data: TravelRequest):
                 yield f"data: {json.dumps(event_payload)}\n\n"
         except ValueError as e:
             missing_keys = []
-            if not GEMINI_API_KEY and not GROQ_API_KEY:
-                missing_keys = ["GEMINI_API_KEY or GROQ_API_KEY"]
+            if not DEEPSEEK_API_KEY and not GEMINI_API_KEY and not GROQ_API_KEY:
+                missing_keys = ["DEEPSEEK_API_KEY, GEMINI_API_KEY or GROQ_API_KEY"]
             err_dict = {
                 "event": "error",
                 "status_code": 428,
@@ -211,8 +233,8 @@ async def travel_planner(request_data: TravelRequest):
 
     except ValueError as e:
         missing_keys = []
-        if not GEMINI_API_KEY and not GROQ_API_KEY:
-            missing_keys = ["GEMINI_API_KEY or GROQ_API_KEY"]
+        if not DEEPSEEK_API_KEY and not GEMINI_API_KEY and not GROQ_API_KEY:
+            missing_keys = ["DEEPSEEK_API_KEY, GEMINI_API_KEY or GROQ_API_KEY"]
         return JSONResponse(
             status_code=428,
             content={

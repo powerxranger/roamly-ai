@@ -24,7 +24,7 @@ export const TechSpecsDrawer: React.FC<TechSpecsDrawerProps> = ({
 • Concurrency: Concurrent async tasks for FlightAgent, HotelAgent, WeatherAgent
 • State Reducers: Annotated[int, operator.add] for collision-free call counting
 • MCP Architecture: Hybrid (Remote Streamable HTTP MCP via Tavily + Local Stdio FastMCP subprocess for Weather)
-• Inference: Google Gemini (gemini-3.8-flash) with Groq LPU fallback
+• Inference: DeepSeek (deepseek-flash) → Gemini → Groq fallback chain
 • Zero Hardcoding: Fully dynamic Pydantic schema contracts, zero regex, zero static heuristics
 • Backend: FastAPI with nest_asyncio & CORS
 • Frontend: React 18, TypeScript, Tailwind CSS, Vite (Decoupled Vercel + Render)`;
@@ -94,7 +94,7 @@ export const TechSpecsDrawer: React.FC<TechSpecsDrawerProps> = ({
                 <span>Inference Engine</span>
               </div>
               <div className="text-sm font-bold text-white truncate">
-                Google Gemini Flash & Groq Fallback
+                DeepSeek → Gemini → Groq
               </div>
             </div>
           </div>

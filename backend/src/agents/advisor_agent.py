@@ -4,6 +4,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from src.agents.prompts import ADVISOR_SYSTEM_PROMPT
 from src.clients.llm import get_structured_llm
+from src.config.settings import LLM_MAX_TOKENS_GUARDRAIL
 from src.graph.state import TravelState
 from src.mcp_servers.remote import tavily_mcp_search
 from src.models.travel_models import AdvisorResponse
@@ -58,7 +59,9 @@ async def advisor_agent(state: TravelState) -> dict:
     )
 
     try:
-        structured_llm = get_structured_llm(AdvisorResponse)
+        structured_llm = get_structured_llm(
+            AdvisorResponse, prefer="speed", max_tokens=LLM_MAX_TOKENS_GUARDRAIL
+        )
         response = await structured_llm.ainvoke([
             SystemMessage(content=f"You are an expert local guide and travel advisor for {destination}."),
             HumanMessage(content=prompt),

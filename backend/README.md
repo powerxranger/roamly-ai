@@ -15,9 +15,11 @@ The backend service for **Roamly AI**, an agentic travel planning application po
 - **Hybrid MCP (Model Context Protocol)**:
   - **Remote Streamable HTTP MCP**: Tavily search for real-time transit and accommodation scouting.
   - **Local Stdio FastMCP**: In-house FastMCP server (`src/mcp_servers/weather_server.py`) delivering structured multi-day forecasts and atmospheric observations via OpenWeather API.
-- **Multi-Provider LLM Engine**:
-  - Primary: Google Gemini (`gemini-3.8-flash`) with structured Pydantic schema validation.
-  - Fallback: Groq high-speed inference running `llama-3.3-70b-versatile`.
+- **Multi-Provider LLM Engine** (`src/clients/llm.py`):
+  - **Shared priority chain for all calls** (planning, router, guardrail, advisor): DeepSeek `deepseek-flash` → Gemini `gemini-3.6-flash` → Gemini `gemini-3.5-flash-lite` → Groq `openai/gpt-oss-120b` → Groq `openai/gpt-oss-20b`.
+  - The paid DeepSeek key receives every call first; Gemini and Groq only run when an earlier provider fails. The old "speed" and "capacity" lanes now resolve to the same order.
+  - Without `DEEPSEEK_API_KEY` the provider is skipped and the chain degrades gracefully to Gemini + Groq.
+  - Every agent requests only the output tokens it needs (router 300, guardrail 800, research 1,500, plan 4,000), because reserve-based gateways like Groq charge the requested budget against the per-minute quota.
 - **Zero Hardcoding & Pre-Formulated Queries**:
   - Clean Pydantic domain models without regex, string slicing, or static heuristics.
   - Search queries pre-formulated during routing to minimize latency and token spend (5 LLM calls per full plan).
@@ -34,7 +36,8 @@ The backend service for **Roamly AI**, an agentic travel planning application po
 ### 2. Setup Environment
 ```bash
 cp .env.example .env
-# Provide GEMINI_API_KEY (or GROQ_API_KEY), TAVILY_API_KEY, and OPENWEATHER_API_KEY in .env
+# Provide DEEPSEEK_API_KEY (primary) plus TAVILY_API_KEY and OPENWEATHER_API_KEY in .env.
+# GEMINI_API_KEY / GROQ_API_KEY are optional fallbacks.
 ```
 
 ### 3. Run Locally

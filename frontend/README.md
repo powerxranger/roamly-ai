@@ -18,7 +18,7 @@ A modern, high-performance React frontend for Roamly AI built with **Vite**, **T
   - Direct `.md` file export
   - Curated 1-click sample prompts for testing
 - **Resilient Error Handling**:
-  - Automatic detection and user-friendly messaging for rate limits (Groq HTTP 429)
+  - Automatic detection and user-friendly messaging for provider rate limits (DeepSeek / Gemini / Groq HTTP 429), with automatic fallback to the next provider
   - Connection health monitoring via `/health`
 
 ---

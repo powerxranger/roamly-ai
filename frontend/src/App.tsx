@@ -540,7 +540,7 @@ export const App: React.FC = () => {
               </a>
             </div>
             <p className="text-[11px] text-slate-600">
-              LangGraph StateGraph • FastMCP • Gemini Flash & Groq Inference
+              LangGraph StateGraph • FastMCP • DeepSeek → Gemini → Groq Inference
             </p>
           </div>
         </footer>

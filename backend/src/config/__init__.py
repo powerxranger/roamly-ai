@@ -1,5 +1,8 @@
 from src.config.settings import (
     CORS_ORIGINS,
+    DEEPSEEK_API_KEY,
+    DEEPSEEK_BASE_URL,
+    DEEPSEEK_MODEL,
     GEMINI_API_KEY,
     GEMINI_MODEL,
     GROQ_API_KEY,
@@ -14,6 +17,9 @@ from src.config.settings import (
 
 __all__ = [
     "CORS_ORIGINS",
+    "DEEPSEEK_API_KEY",
+    "DEEPSEEK_BASE_URL",
+    "DEEPSEEK_MODEL",
     "GEMINI_API_KEY",
     "GEMINI_MODEL",
     "GROQ_API_KEY",
