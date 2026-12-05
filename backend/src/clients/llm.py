@@ -1,28 +1,25 @@
-"""Multi-provider LLM client with automatic fallback: DeepSeek -> Gemini -> Groq.
+"""Multi-provider LLM client with one fallback: DeepSeek -> Gemini.
 
 Every call - planning, routing, guardrail and advisory - uses the same order:
 
 1. DeepSeek (``deepseek-flash``) is the primary for all calls. It is used
    first whenever ``DEEPSEEK_API_KEY`` is set (paid key).
-2. Google Gemini is the first fallback: ``gemini-3.6-flash`` followed by the
-   cheaper ``gemini-3.5-flash-lite``.
-3. Groq is the last fallback: ``openai/gpt-oss-120b`` then ``openai/gpt-oss-20b``.
+2. Google Gemini (``gemini-3.6-flash``) is the sole emergency fallback.
 
-``prefer`` is kept on the public helpers for compatibility with existing call
-sites, but both lanes now share this one priority chain so the paid DeepSeek
-key receives every call. A provider whose key is missing (or whose client fails
-to initialize) is simply skipped and the next provider takes over.
+A provider whose key is missing (or whose client fails to initialize) is
+skipped. With only DeepSeek configured, requests use DeepSeek alone; with only
+Gemini configured, Gemini handles them directly.
 
 Every provider has a hard request timeout, so an overloaded or rate-limited
-provider fails fast instead of blocking the whole request and the fallbacks.
-Per-agent ``max_tokens`` caps stop a 300-token classifier from reserving an
-8,192-token slice of a provider's tokens-per-minute quota.
+provider fails fast instead of blocking the whole request and the fallback.
+Per-agent output caps use each provider's supported parameter to control cost
+and prevent small tasks from requesting unnecessarily large completions.
 """
 
 import time
 from functools import lru_cache
 from itertools import count
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 
 from langchain_core.callbacks import BaseCallbackHandler
@@ -33,19 +30,11 @@ from src.config.settings import (
     DEEPSEEK_BASE_URL,
     DEEPSEEK_MODEL,
     GEMINI_API_KEY,
-    GEMINI_FALLBACK_MODEL,
     GEMINI_MODEL,
-    GROQ_API_KEY,
-    GROQ_FALLBACK_MODEL,
-    GROQ_MODEL,
     LLM_REQUEST_TIMEOUT,
 )
 
-ProviderPreference = Literal["capacity", "speed"]
-
-# Sensible ceiling for providers that do not receive a per-agent cap from the
-# caller (Gemini, DeepSeek). Providers with a reserve-based TPM quota (Groq)
-# always get an explicit cap from the calling agent instead.
+# Gemini default when a caller does not provide a smaller per-agent cap.
 _DEFAULT_MAX_TOKENS = 8192
 
 
@@ -122,7 +111,7 @@ class _ProviderLogHandler(BaseCallbackHandler):
 
 @lru_cache(maxsize=1)
 def _build_available_llms() -> list[tuple[str, Any]]:
-    """Build the shared clients in priority order (DeepSeek, Gemini, Groq)."""
+    """Build the shared clients in priority order: DeepSeek, then Gemini."""
     clients: list[tuple[str, Any]] = []
 
     # Priority 1: DeepSeek (paid key, OpenAI-compatible endpoint)
@@ -150,61 +139,26 @@ def _build_available_llms() -> list[tuple[str, Any]]:
         except Exception as e:
             print(f"[LLM] Warning: Failed to initialize DeepSeek client: {e}")
 
-    # Priority 2: Google Gemini (native schema support, first fallback)
+    # Priority 2: Google Gemini (native schema support, sole fallback)
     if GEMINI_API_KEY:
         try:
             from langchain_google_genai import ChatGoogleGenerativeAI
 
-            google_clients = [(GEMINI_MODEL, f"Gemini ({GEMINI_MODEL})")]
-            if GEMINI_FALLBACK_MODEL and GEMINI_FALLBACK_MODEL != GEMINI_MODEL:
-                google_clients.append(
-                    (GEMINI_FALLBACK_MODEL, f"Gemini Lite ({GEMINI_FALLBACK_MODEL})")
+            clients.append(
+                (
+                    f"Gemini ({GEMINI_MODEL})",
+                    ChatGoogleGenerativeAI(
+                        model=GEMINI_MODEL,
+                        google_api_key=GEMINI_API_KEY,
+                        temperature=0.2,
+                        max_output_tokens=_DEFAULT_MAX_TOKENS,
+                        max_retries=0,
+                        timeout=LLM_REQUEST_TIMEOUT,
+                    ),
                 )
-
-            for model_name, label in google_clients:
-                clients.append(
-                    (
-                        label,
-                        ChatGoogleGenerativeAI(
-                            model=model_name,
-                            google_api_key=GEMINI_API_KEY,
-                            temperature=0.2,
-                            max_output_tokens=_DEFAULT_MAX_TOKENS,
-                            max_retries=0,
-                            timeout=LLM_REQUEST_TIMEOUT,
-                        ),
-                    )
-                )
+            )
         except Exception as e:
             print(f"[LLM] Warning: Failed to initialize Gemini client: {e}")
-
-    # Priority 3: Groq (fast, low-latency inference / last fallback)
-    if GROQ_API_KEY:
-        try:
-            from langchain_groq import ChatGroq
-
-            groq_primary = ChatGroq(
-                model=GROQ_MODEL,
-                api_key=GROQ_API_KEY,
-                temperature=0.2,
-                max_retries=1,
-                max_tokens=_DEFAULT_MAX_TOKENS,
-                request_timeout=LLM_REQUEST_TIMEOUT,
-            )
-            clients.append((f"Groq ({GROQ_MODEL})", groq_primary))
-
-            if GROQ_FALLBACK_MODEL and GROQ_FALLBACK_MODEL != GROQ_MODEL:
-                groq_secondary = ChatGroq(
-                    model=GROQ_FALLBACK_MODEL,
-                    api_key=GROQ_API_KEY,
-                    temperature=0.2,
-                    max_retries=1,
-                    max_tokens=_DEFAULT_MAX_TOKENS,
-                    request_timeout=LLM_REQUEST_TIMEOUT,
-                )
-                clients.append((f"Groq ({GROQ_FALLBACK_MODEL})", groq_secondary))
-        except Exception as e:
-            print(f"[LLM] Warning: Failed to initialize Groq client: {e}")
 
     if clients:
         names = [name for name, _ in clients]
@@ -213,39 +167,23 @@ def _build_available_llms() -> list[tuple[str, Any]]:
     return clients
 
 
-def _ordered_llms(prefer: ProviderPreference) -> list[tuple[str, Any]]:
-    """Return the clients in the global priority order.
-
-    ``prefer`` is accepted for backwards compatibility with existing agents.
-    All tasks share the same chain so the paid DeepSeek key always receives the
-    first call; Gemini and Groq only run when an earlier provider fails.
-    """
-    _ = prefer
-    return _build_available_llms()
-
-
 def _with_cap(name: str, runnable: Any, max_tokens: int | None):
-    """Apply a per-agent output cap where it actually affects quota.
-
-    Groq reserves the requested completion budget against the tokens-per-minute
-    limit before the request runs, so the cap matters there. Gemini bills actual
-    output and takes ``max_output_tokens`` instead, while DeepSeek's limits are
-    concurrency-based and its endpoint does not accept the renamed parameter, so
-    both are left at their configured defaults.
-    """
-    if not max_tokens or not name.startswith("Groq"):
+    """Apply a per-agent output cap using the provider's supported parameter."""
+    if not max_tokens:
         return runnable
+    if name.startswith("Gemini"):
+        return runnable.bind(max_output_tokens=max_tokens)
     return runnable.bind(max_tokens=max_tokens)
 
 
 @lru_cache(maxsize=16)
-def get_llm(prefer: ProviderPreference = "capacity", max_tokens: int | None = None):
-    """Return a resilient LLM client with automatic fallbacks across providers."""
-    available = _ordered_llms(prefer)
+def get_llm(max_tokens: int | None = None):
+    """Return DeepSeek with Gemini as its sole automatic fallback."""
+    available = _build_available_llms()
     if not available:
         raise ValueError(
-            "No LLM API keys found. Please set DEEPSEEK_API_KEY, GEMINI_API_KEY "
-            "or GROQ_API_KEY in your .env file."
+            "No LLM API keys found. Please set DEEPSEEK_API_KEY or "
+            "GEMINI_API_KEY in your .env file."
         )
 
     runnables = [
@@ -261,8 +199,13 @@ def get_llm(prefer: ProviderPreference = "capacity", max_tokens: int | None = No
     return primary
 
 
-def _structured_runnable(name: str, client: Any, schema):
-    """Build a structured-output runnable using the mode each provider supports."""
+def _structured_runnable(
+    name: str,
+    client: Any,
+    schema,
+    max_tokens: int | None,
+):
+    """Build a capped structured-output runnable for the given provider."""
     if name.startswith("DeepSeek"):
         # DeepSeek's OpenAI-compatible endpoint exposes JSON mode, not strict
         # json_schema, so the schema is described in the prompt instead.
@@ -285,32 +228,32 @@ def _structured_runnable(name: str, client: Any, schema):
                 return [hint, HumanMessage(content=messages)]
             return [hint, *messages]
 
-        return RunnableLambda(_add_json_hint) | client.with_structured_output(
-            schema, method="json_mode"
+        structured = client.with_structured_output(schema, method="json_mode")
+        # Bind the cap before adding the prompt-transform step so provider
+        # kwargs reach the chat model rather than the RunnableLambda.
+        return RunnableLambda(_add_json_hint) | _with_cap(
+            name, structured, max_tokens
         )
 
     try:
-        return client.with_structured_output(schema, method="json_schema")
+        structured = client.with_structured_output(schema, method="json_schema")
     except Exception:
-        return client.with_structured_output(schema)
+        structured = client.with_structured_output(schema)
+    return _with_cap(name, structured, max_tokens)
 
 
 @lru_cache(maxsize=32)
-def get_structured_llm(
-    schema,
-    prefer: ProviderPreference = "capacity",
-    max_tokens: int | None = None,
-):
-    """Return a structured output LLM runnable with automatic multi-provider fallbacks."""
-    available = _ordered_llms(prefer)
+def get_structured_llm(schema, max_tokens: int | None = None):
+    """Return structured DeepSeek output with Gemini as the sole fallback."""
+    available = _build_available_llms()
     if not available:
         raise ValueError(
-            "No LLM API keys found. Please set DEEPSEEK_API_KEY, GEMINI_API_KEY "
-            "or GROQ_API_KEY in your .env file."
+            "No LLM API keys found. Please set DEEPSEEK_API_KEY or "
+            "GEMINI_API_KEY in your .env file."
         )
 
     structured_runnables = [
-        _with_cap(name, _structured_runnable(name, client, schema), max_tokens).with_config(
+        _structured_runnable(name, client, schema, max_tokens).with_config(
             callbacks=[_ProviderLogHandler(name)]
         )
         for name, client in available

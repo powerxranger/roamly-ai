@@ -47,7 +47,7 @@ async def guardrail_agent(state: TravelState) -> dict:
     # Otherwise, dynamically generate via LLM with zero hardcoded templates
     user_query = state.get("user_query", "")
     try:
-        llm = get_llm(prefer="speed", max_tokens=LLM_MAX_TOKENS_GUARDRAIL)
+        llm = get_llm(max_tokens=LLM_MAX_TOKENS_GUARDRAIL)
         response = await llm.ainvoke([
             SystemMessage(content=GUARDRAIL_SYSTEM_PROMPT),
             HumanMessage(content=user_query),

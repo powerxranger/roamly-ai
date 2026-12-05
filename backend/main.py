@@ -14,7 +14,6 @@ from src.config.settings import (
     DEEPSEEK_MODEL,
     GEMINI_API_KEY,
     GEMINI_MODEL,
-    GROQ_API_KEY,
     has_llm_key,
 )
 from src.graph.runner import arun_travel_agent, astream_travel_agent
@@ -69,8 +68,6 @@ async def read_config():
         configured_providers.append("DeepSeek")
     if GEMINI_API_KEY:
         configured_providers.append("Gemini")
-    if GROQ_API_KEY:
-        configured_providers.append("Groq")
 
     return JSONResponse(
         content={
@@ -78,7 +75,7 @@ async def read_config():
             "configured_providers": configured_providers,
             "missing": []
             if is_ready
-            else ["DEEPSEEK_API_KEY, GEMINI_API_KEY or GROQ_API_KEY"],
+            else ["DEEPSEEK_API_KEY or GEMINI_API_KEY"],
             "credentials": {
                 "DEEPSEEK_API_KEY": {
                     "label": "DeepSeek API key (Primary)",
@@ -91,7 +88,7 @@ async def read_config():
                     "source": "env" if DEEPSEEK_API_KEY else None,
                 },
                 "GEMINI_API_KEY": {
-                    "label": "Google Gemini API key (Fallback 1)",
+                    "label": "Google Gemini API key (Fallback)",
                     "hint": (
                         f"Fallback model: {GEMINI_MODEL}. Used when DeepSeek is "
                         "rate limited or unavailable. The free tier is capped "
@@ -101,13 +98,6 @@ async def read_config():
                     "placeholder": "AIzaSy...",
                     "configured": bool(GEMINI_API_KEY),
                     "source": "env" if GEMINI_API_KEY else None,
-                },
-                "GROQ_API_KEY": {
-                    "label": "Groq API key (Fallback 2)",
-                    "hint": "Last fallback: sub-second open-weight inference.",
-                    "placeholder": "gsk_...",
-                    "configured": bool(GROQ_API_KEY),
-                    "source": "env" if GROQ_API_KEY else None,
                 },
             },
         }
@@ -121,7 +111,7 @@ async def health_check():
         "status": "ok",
         "message": "AI Travel Planner API is running",
         "ready": is_ready,
-        "missing": [] if is_ready else ["DEEPSEEK_API_KEY, GEMINI_API_KEY or GROQ_API_KEY"],
+        "missing": [] if is_ready else ["DEEPSEEK_API_KEY or GEMINI_API_KEY"],
     }
 
 
@@ -152,8 +142,8 @@ async def travel_planner_stream(request_data: TravelRequest):
                 yield f"data: {json.dumps(event_payload)}\n\n"
         except ValueError as e:
             missing_keys = []
-            if not DEEPSEEK_API_KEY and not GEMINI_API_KEY and not GROQ_API_KEY:
-                missing_keys = ["DEEPSEEK_API_KEY, GEMINI_API_KEY or GROQ_API_KEY"]
+            if not DEEPSEEK_API_KEY and not GEMINI_API_KEY:
+                missing_keys = ["DEEPSEEK_API_KEY or GEMINI_API_KEY"]
             err_dict = {
                 "event": "error",
                 "status_code": 428,
@@ -233,8 +223,8 @@ async def travel_planner(request_data: TravelRequest):
 
     except ValueError as e:
         missing_keys = []
-        if not DEEPSEEK_API_KEY and not GEMINI_API_KEY and not GROQ_API_KEY:
-            missing_keys = ["DEEPSEEK_API_KEY, GEMINI_API_KEY or GROQ_API_KEY"]
+        if not DEEPSEEK_API_KEY and not GEMINI_API_KEY:
+            missing_keys = ["DEEPSEEK_API_KEY or GEMINI_API_KEY"]
         return JSONResponse(
             status_code=428,
             content={

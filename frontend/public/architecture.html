@@ -446,7 +446,7 @@ svg.architecture-svg {
       </div>
     </div>
     <p class="subtitle">
-      A multi-path LangGraph workflow orchestrating DeepSeek LLMs (Gemini and Groq fallbacks),
+      A multi-path LangGraph workflow orchestrating DeepSeek LLMs (Gemini emergency fallback),
       stdio/HTTP MCP data providers, in-memory checkpointing, and best-effort caching.
     </p>
   </header>
@@ -507,7 +507,7 @@ svg.architecture-svg {
             <g class="svg-node" id="node-cookie" onclick="selectNode('cookie')">
               <rect x="330" y="46" width="190" height="38" rx="6" fill="var(--surface)" stroke="var(--emerald)" stroke-width="1.2"/>
               <text x="345" y="66" fill="var(--text)" font-family="var(--font-sans)" font-size="12" font-weight="600">Direct .env Config</text>
-              <text x="345" y="78" fill="var(--emerald)" font-family="var(--font-mono)" font-size="9">DEEPSEEK, GEMINI, GROQ, TAVILY</text>
+              <text x="345" y="78" fill="var(--emerald)" font-family="var(--font-mono)" font-size="9">DEEPSEEK, GEMINI, TAVILY</text>
             </g>
 
             <!-- Settings / Health Endpoint -->
@@ -593,7 +593,7 @@ svg.architecture-svg {
             <g class="svg-node" id="node-llm" onclick="selectNode('llm')">
               <rect x="680" y="260" width="240" height="46" rx="6" fill="var(--surface)" stroke="var(--rose)" stroke-width="1.2"/>
               <text x="695" y="281" fill="var(--text)" font-family="var(--font-sans)" font-size="12" font-weight="600">LLM Inference Chain</text>
-              <text x="695" y="295" fill="var(--rose)" font-family="var(--font-mono)" font-size="10">deepseek-flash → Gemini → Groq</text>
+              <text x="695" y="295" fill="var(--rose)" font-family="var(--font-mono)" font-size="10">deepseek-flash → Gemini</text>
             </g>
 
             <!-- MCP 1: AviationStack Local stdio -->
@@ -775,8 +775,7 @@ Handles: 429 Rate limits with automatic friendly explanation & 1-click retry.`
     desc: "Configuration is loaded directly from .env at startup, avoiding multi-tenant session cookie overhead and ContextVar request scoping.",
     pills: ["src/config/settings.py", ".env", "Zero Cookie Overhead"],
     code: `DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")`
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")`
   },
   settings: {
     tag: "System Status",
@@ -812,7 +811,7 @@ async def travel_planner(request_data: TravelRequest):
     desc: "Centralizes all configuration reading in src/config/settings.py so individual agents and nodes never touch os.getenv directly.",
     pills: ["src/config/settings.py", "lru_cache", "Deterministic"],
     code: `def has_llm_key() -> bool:
-    return bool(DEEPSEEK_API_KEY or GEMINI_API_KEY or GROQ_API_KEY)`
+    return bool(DEEPSEEK_API_KEY or GEMINI_API_KEY)`
   },
   router: {
     tag: "LangGraph Entry Node",
@@ -914,11 +913,11 @@ return {"messages": [response]}`
     tagColor: "var(--rose)",
     tagBg: "var(--rose-dim)",
     title: "DeepSeek Flash (deepseek-flash)",
-    desc: "Primary provider for every agent call via langchain-openai. Gemini and Groq are attached as automatic fallbacks so an unavailable provider cannot break a request.",
-    pills: ["src/clients/llm.py", "langchain-openai", "DeepSeek → Gemini → Groq"],
+    desc: "Primary provider for every agent call via langchain-openai. Gemini is the sole automatic emergency fallback when DeepSeek is unavailable.",
+    pills: ["src/clients/llm.py", "langchain-openai", "DeepSeek → Gemini"],
     code: `@lru_cache(maxsize=1)
 def _build_available_llms():
-    # DeepSeek first, then Gemini, then Groq
+    # DeepSeek first, then Gemini only
     return clients`
   },
   mcp_aviation: {

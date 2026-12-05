@@ -60,7 +60,7 @@ async def advisor_agent(state: TravelState) -> dict:
 
     try:
         structured_llm = get_structured_llm(
-            AdvisorResponse, prefer="speed", max_tokens=LLM_MAX_TOKENS_GUARDRAIL
+            AdvisorResponse, max_tokens=LLM_MAX_TOKENS_GUARDRAIL
         )
         response = await structured_llm.ainvoke([
             SystemMessage(content=f"You are an expert local guide and travel advisor for {destination}."),

@@ -199,8 +199,8 @@ class TestPydanticArchitecture(unittest.TestCase):
             "mode_recommendation": "For the 140 km Faridabad-Mathura corridor, rail is the fastest option.",
             "duration": None,
             "fare_range": None,
-            "airlines": None,  # Simulated Groq LLM tool output when flight is not viable
-            "airports": None,  # Simulated Groq LLM tool output
+            "airlines": None,  # Simulated LLM LLM tool output when flight is not viable
+            "airports": None,  # Simulated LLM LLM tool output
             "train_option": {
                 "mode": "Train",
                 "duration": "2h 30m",
@@ -222,7 +222,7 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertEqual(model.train_option.operators, [])
         self.assertEqual(model.train_option.terminals, [])
 
-        # Schema verification: anyOf should allow null so Groq tool validator never rejects tool call
+        # Schema verification: anyOf should allow null so LLM tool validator never rejects tool call
         schema = FlightInfo.model_json_schema()
         airlines_schema = schema["properties"]["airlines"]
         self.assertIn("anyOf", airlines_schema)

@@ -30,7 +30,7 @@ async def router_agent(state: TravelState) -> dict:
     try:
         # Structured output backed by Pydantic with native json_schema
         structured_llm = get_structured_llm(
-            TravelIntent, prefer="speed", max_tokens=LLM_MAX_TOKENS_ROUTER
+            TravelIntent, max_tokens=LLM_MAX_TOKENS_ROUTER
         )
         intent: TravelIntent = await structured_llm.ainvoke([
             SystemMessage(content="You are a precise JSON travel router."),

@@ -29,7 +29,7 @@ A team of specialized agents handles the research:
 - **Python >= 3.11**
 - **[uv](https://docs.astral.sh/uv/)** (recommended package manager)
 - **API Keys**:
-  - [DeepSeek](https://platform.deepseek.com/) (Primary LLM: deepseek-flash, paid key) — recommended; receives every call first. [Google Gemini](https://aistudio.google.com/) (fallback 1: gemini-3.6-flash) and [Groq](https://console.groq.com/) (fallback 2: openai/gpt-oss-120b) are optional but recommended
+  - [DeepSeek](https://platform.deepseek.com/) (Primary LLM: deepseek-flash, paid key) receives every call first. [Google Gemini](https://aistudio.google.com/) (gemini-3.6-flash) is the optional emergency fallback. At least one LLM key is required.
   - [Tavily](https://tavily.com/) (Web search for transit and hotels)
   - [OpenWeather](https://openweathermap.org/api) (Multi-day weather forecasts)
 
@@ -74,7 +74,7 @@ docker compose up -d
   - Path 1: Guardrail short-circuit (`router_agent -> guardrail_agent -> END`)
   - Path 2: Fast advisor (`router_agent -> advisor_agent -> END`)
   - Path 3: Planning research fan-out (`router_agent -> scout_fanout -> [flight_agent, hotel_agent, weather_agent] -> itinerary_agent -> END`)
-- **LLM Engine**: Multi-provider with one shared priority chain for every call: DeepSeek (`deepseek-flash`) → Gemini (`gemini-3.6-flash`) → Gemini Flash-Lite (`gemini-3.5-flash-lite`) → Groq (`openai/gpt-oss-120b` → `openai/gpt-oss-20b`). The paid DeepSeek key handles all planning, routing, guardrail and advisory calls first; later providers only run when an earlier one fails. Any provider can drop out without breaking a request.
+- **LLM Engine**: Multi-provider with one shared priority chain for every call: DeepSeek (`deepseek-flash`) → Gemini (`gemini-3.6-flash`). The paid DeepSeek key handles all planning, routing, guardrail and advisory calls first; Gemini is the sole emergency fallback. Either provider can be used alone when the other key is not configured.
 - **Data Integrations**:
   - Live Transit & Hotels: Tavily Search MCP
   - Weather & Forecasts: Custom OpenWeather FastMCP stdio server
