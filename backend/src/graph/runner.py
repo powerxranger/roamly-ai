@@ -62,6 +62,7 @@ def _format_run_result(thread_id: str, result: dict, run_llm_calls: int | None =
     )
 
     return {
+        "success": True,
         "thread_id": thread_id,
         "response_type": result.get("response_type", "plan"),
         "answer": final_answer,

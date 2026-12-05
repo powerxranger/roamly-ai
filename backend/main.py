@@ -1,13 +1,15 @@
 import json
 import os
 import traceback
-import uvicorn
+from contextlib import asynccontextmanager
 
+import uvicorn
 from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
+from src.clients.checkpointer import close_checkpointer, init_checkpointer
 from src.config.settings import (
     CORS_ORIGINS,
     DEEPSEEK_API_KEY,
@@ -19,10 +21,32 @@ from src.config.settings import (
 from src.graph.runner import arun_travel_agent, astream_travel_agent
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Open durable state on startup and close it cleanly on shutdown."""
+    try:
+        await init_checkpointer()
+    except Exception as exc:  # a broken store must not stop the API booting
+        print(
+            f"[Checkpointer] Durable store unavailable ({exc}); "
+            "falling back to in-memory threads."
+        )
+
+    # Rebuild the cached graph so it binds to whichever saver is active.
+    from src.graph.graph import get_travel_graph
+
+    get_travel_graph.cache_clear()
+
+    yield
+
+    await close_checkpointer()
+
+
 app = FastAPI(
     title="Roamly AI",
     description="Multi-Agent AI Travel Planner powered by LangGraph",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
 
 cors_origins = CORS_ORIGINS or ["*"]

@@ -75,6 +75,19 @@ LLM_MAX_TOKENS_PLAN = int(os.getenv("LLM_MAX_TOKENS_PLAN", "8000"))
 
 
 # =========================
+# Persistence
+# =========================
+
+# Durable LangGraph checkpoint store. SQLite keeps local development
+# zero-config; a later DATABASE_URL can swap in a Postgres saver without
+# changing the graph or API layer.
+DATA_DIR = PROJECT_DIR / "data"
+CHECKPOINT_DB_PATH = os.getenv(
+    "CHECKPOINT_DB_PATH", str(DATA_DIR / "roamly.sqlite")
+)
+
+
+# =========================
 # Cross-origin (CORS)
 # =========================
 
