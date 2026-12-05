@@ -473,6 +473,23 @@ export const App: React.FC = () => {
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted/80">
                 Trains · Road trips · Long weekends
               </p>
+
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 220 20"
+                fill="none"
+                className="mx-auto mt-1 h-5 w-44 text-terracotta/40"
+              >
+                <path
+                  d="M3 16C40 4 70 19 108 10s74-6 109 0"
+                  stroke="currentColor"
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                  strokeDasharray="2 6"
+                />
+                <circle cx="3" cy="16" r="2.2" fill="currentColor" />
+                <circle cx="217" cy="10" r="2.2" fill="currentColor" />
+              </svg>
             </div>
 
             {/* Centered Input Box */}

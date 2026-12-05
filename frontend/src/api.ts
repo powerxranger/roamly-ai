@@ -125,6 +125,19 @@ export async function checkHealth(): Promise<HealthResponse> {
   return response.json();
 }
 
+export async function getDestinationImage(name: string): Promise<string | null> {
+  try {
+    const response = await fetch(
+      `${BASE_URL}/api/destination-image?name=${encodeURIComponent(name)}`
+    );
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data?.image ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function planTravel(request: TravelRequest): Promise<TravelSuccessResponse> {
   const url = `${BASE_URL}/api/travel`;
 

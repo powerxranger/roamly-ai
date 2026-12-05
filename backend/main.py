@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from src.clients.checkpointer import close_checkpointer, init_checkpointer
+from src.clients.destination_images import fetch_destination_image
 from src.db.trips import (
     close_trips_db,
     create_guest_user,
@@ -361,6 +362,16 @@ async def travel_planner(
                 "raw_error": err_msg,
             }
         )
+
+
+# =========================
+# Destination Imagery
+# =========================
+
+@app.get("/api/destination-image")
+async def destination_image(name: str):
+    """Resolve a destination's lead photo for the sample postcards."""
+    return {"success": True, "image": await fetch_destination_image(name)}
 
 
 # =========================
