@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   Clock,
-  IndianRupee,
+  Wallet,
   CloudSun,
   Copy,
   Check,
@@ -76,7 +76,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
 
             {plan.estimatedBudget && (
               <div className="flex items-center gap-1.5 rounded-full border border-forest/25 bg-forest/10 px-3 py-1.5 text-xs text-forest">
-                <IndianRupee className="h-3.5 w-3.5" />
+                <Wallet className="h-3.5 w-3.5" />
                 <span>{plan.estimatedBudget}</span>
               </div>
             )}

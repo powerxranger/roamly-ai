@@ -82,5 +82,5 @@ docker compose up -d
 - **State & Memory**: Durable SQLite checkpointer (`AsyncSqliteSaver`) via LangGraph, so threads survive restarts (`backend/data/roamly.sqlite`, override with `CHECKPOINT_DB_PATH`)
 - **Trip History**: Finished plans are saved to `backend/data/trips.sqlite` (`TRIPS_DB_PATH`) and reopened from the frontend's "My Trips" drawer
 - **Device Profiles**: No sign-in required. A browser-scoped bearer token (kept in `localStorage`) ties trips to that device; clearing browser data or switching devices starts a fresh profile
-- **India-first Examples**: Sample journeys showcase INR budgets, rail/road transit, and family or vegetarian preferences, alongside international itineraries
+- **Curated Examples**: Sample journeys span Japan, Thailand, France, and India, with mixed transit and budget styles
 - **Frontend**: Modern React (Vite + TypeScript + Tailwind CSS) with live agent execution pipeline visualization, tabbed travel breakdown, and decoupled deployment (Vercel + Render)

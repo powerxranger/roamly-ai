@@ -469,7 +469,7 @@ export const App: React.FC = () => {
             <div className="space-y-5">
               <div className="inline-flex items-center gap-2 rounded-full border border-terracotta/25 bg-terracotta/5 px-3.5 py-1.5 text-xs font-semibold text-terracotta">
                 <span className="h-1.5 w-1.5 rounded-full bg-marigold" />
-                <span>Made for the way India travels</span>
+                <span>Made for the way you travel</span>
               </div>
 
               <h1 className="font-display text-4xl font-semibold leading-[1.05] tracking-tight text-ink sm:text-6xl lg:text-7xl">
@@ -515,7 +515,7 @@ export const App: React.FC = () => {
                     onKeyDown={handleKeyDown}
                     disabled={isProcessing}
                     rows={3}
-                    placeholder="Where do you want to go? e.g., Plan a 7-day Rajasthan trip from Delhi in November for two, mid-range budget, heritage hotels, forts, local food, and train travel..."
+                    placeholder="Where do you want to go? e.g., Plan a 7-day Japan trip in spring for two, mid-range budget, food, temples, and train travel..."
                     className="w-full resize-none bg-transparent pr-12 text-sm leading-relaxed text-ink placeholder:text-muted/80 focus:outline-none sm:text-base"
                   />
                 </div>
@@ -670,7 +670,7 @@ export const App: React.FC = () => {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
               disabled={isProcessing}
-              placeholder={isProcessing ? "Searching live travel information..." : "Ask a follow-up question... e.g. 'Add a day trip to Hakone on Day 4' or 'Switch to boutique stays under ₹15,000'"}
+              placeholder={isProcessing ? "Searching live travel information..." : "Ask a follow-up question... e.g. 'Add a day trip to Nara on Day 4' or 'Switch to boutique stays under $200/night'"}
               className="flex-1 bg-transparent px-3 py-1.5 text-xs text-ink placeholder:text-muted/80 focus:outline-none sm:text-sm"
             />
 
