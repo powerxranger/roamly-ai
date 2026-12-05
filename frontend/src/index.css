@@ -4,12 +4,22 @@
 
 @layer base {
   html {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'Manrope', system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
   }
 
   body {
-    @apply bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-blue-600 selection:text-white;
+    @apply min-h-screen antialiased;
+    background-color: #FBF6EC;
+    color: #2A211A;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+    background-size: 160px 160px;
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    background: #E9A23B;
+    color: #2A211A;
   }
 
   /* Custom scrollbar */
@@ -19,16 +29,16 @@
   }
 
   ::-webkit-scrollbar-track {
-    background: #090d16;
+    background: #F3E8D8;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #1e293b;
+    background: #D9C7AE;
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #334155;
+    background: #C2542C;
   }
 }
 

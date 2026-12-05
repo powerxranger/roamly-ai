@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Send,
-  Sparkles,
   RefreshCw,
   MapPin,
   ShieldAlert,
@@ -410,11 +409,10 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-blue-500 selection:text-white relative">
+    <div className="min-h-screen bg-paper text-ink flex flex-col font-sans relative">
 
-      {/* Ambient background glow accents */}
-      <div className="fixed top-0 left-1/3 w-[600px] h-[400px] bg-blue-600/10 rounded-full blur-[140px] pointer-events-none" />
-      <div className="fixed bottom-10 right-1/4 w-[500px] h-[400px] bg-indigo-600/10 rounded-full blur-[140px] pointer-events-none" />
+      {/* Warm ambient wash */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 h-72 bg-gradient-to-b from-marigold/15 via-paper to-transparent" />
 
       {/* Navigation */}
       <Navbar
@@ -458,21 +456,22 @@ export const App: React.FC = () => {
           <div className="w-full max-w-3xl mx-auto space-y-8 text-center animate-in fade-in zoom-in-95 duration-500">
 
             {/* Hero Brand & Headline */}
-            <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-xs font-semibold text-blue-400">
-                <Sparkles className="h-3.5 w-3.5 text-blue-400" />
-                <span>AI Travel Planner</span>
+            <div className="space-y-5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-terracotta/25 bg-terracotta/5 px-3.5 py-1.5 text-xs font-semibold text-terracotta">
+                <span className="h-1.5 w-1.5 rounded-full bg-marigold" />
+                <span>Made for the way India travels</span>
               </div>
 
-              <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-tight">
-                Where will your curiosity <br className="hidden sm:inline" />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-indigo-300 to-sky-400">
-                  take you next?
-                </span>
+              <h1 className="font-display text-4xl font-semibold leading-[1.05] tracking-tight text-ink sm:text-6xl lg:text-7xl">
+                Travel, thoughtfully <span className="italic text-terracotta">planned.</span>
               </h1>
 
-              <p className="text-sm sm:text-base text-slate-400 max-w-xl mx-auto leading-relaxed">
-                Describe where you want to go in plain English. We search real-time flights, hotels, weather, and create your complete travel plan.
+              <p className="mx-auto max-w-xl text-sm leading-relaxed text-muted sm:text-base">
+                Tell us where you're dreaming of. We'll think through the trains, flights, stays,
+                weather, and all the little details in between.
+              </p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted/80">
+                Trains · Road trips · Long weekends
               </p>
             </div>
 
@@ -480,7 +479,7 @@ export const App: React.FC = () => {
             <div className="w-full">
               <form
                 onSubmit={(e) => { e.preventDefault(); handlePlanTrip(); }}
-                className="rounded-3xl p-3 sm:p-4 bg-slate-900/90 border border-slate-800 shadow-2xl relative focus-within:border-blue-500/60 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all backdrop-blur-xl text-left"
+                className="rounded-2xl border border-line bg-cream p-3 text-left shadow-paper transition-all focus-within:border-terracotta/50 focus-within:ring-2 focus-within:ring-terracotta/10 sm:p-4"
               >
                 <div className="relative">
                   <textarea
@@ -490,20 +489,26 @@ export const App: React.FC = () => {
                     disabled={isProcessing}
                     rows={3}
                     placeholder="Where do you want to go? e.g., Plan a 7-day Rajasthan trip from Delhi in November for two, mid-range budget, heritage hotels, forts, local food, and train travel..."
-                    className="w-full bg-transparent text-sm sm:text-base text-slate-100 placeholder:text-slate-500 focus:outline-none resize-none pr-12 leading-relaxed"
+                    className="w-full resize-none bg-transparent pr-12 text-sm leading-relaxed text-ink placeholder:text-muted/70 focus:outline-none sm:text-base"
                   />
                 </div>
 
-                <div className="flex items-center justify-between pt-3 border-t border-slate-800/80 mt-2">
-                  <div className="flex items-center gap-2 text-xs text-slate-500 hidden sm:flex">
-                    <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                    <span>Press <kbd className="px-2 py-0.5 rounded-lg bg-slate-950 border border-slate-800 text-[10px] font-mono text-slate-400">Enter</kbd> to plan</span>
+                <div className="mt-2 flex items-center justify-between border-t border-line pt-3">
+                  <div className="hidden items-center gap-2 text-xs text-muted sm:flex">
+                    <MapPin className="h-3.5 w-3.5 text-terracotta" />
+                    <span>
+                      Press{' '}
+                      <kbd className="rounded-md border border-line bg-paper px-2 py-0.5 font-mono text-[10px] text-muted">
+                        Enter
+                      </kbd>{' '}
+                      to plan
+                    </span>
                   </div>
 
                   <button
                     type="submit"
                     disabled={!hasPlanningInput || isProcessing}
-                    className="ml-auto inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-blue-500/25 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+                    className="ml-auto inline-flex items-center gap-2 rounded-xl bg-terracotta px-6 py-2.5 text-xs font-semibold text-cream shadow-lg shadow-terracotta/20 transition-all duration-200 hover:bg-[#A84524] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
                   >
                     {isProcessing ? (
                       <>
@@ -541,9 +546,9 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 onClick={handleResetTrip}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-xs font-semibold text-slate-300 hover:text-white border border-slate-800 hover:border-slate-700 transition shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-3.5 py-2 text-xs font-semibold text-ink shadow-paper transition hover:border-terracotta/40 hover:text-terracotta"
               >
-                <PlusCircle className="h-3.5 w-3.5 text-blue-400" />
+                <PlusCircle className="h-3.5 w-3.5 text-terracotta" />
                 <span>New Trip</span>
               </button>
             </div>
@@ -662,30 +667,33 @@ export const App: React.FC = () => {
 
       {/* Footer */}
       {!hasStarted && (
-        <footer className="border-t border-slate-900 bg-slate-950/80 py-6 text-center text-xs text-slate-500">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-1.5">
-            <div className="flex items-center justify-center gap-4 text-xs font-medium text-slate-400">
-              <span>Roamly AI</span>
-              <span>•</span>
+        <footer className="border-t border-line bg-paper/80 py-6 text-center text-xs text-muted">
+          <div className="mx-auto max-w-7xl space-y-1.5 px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center justify-center gap-4 text-xs font-medium text-muted">
+              <span className="font-display text-sm font-semibold text-ink">Roamly</span>
+              <span>·</span>
               <button
                 type="button"
                 onClick={() => setIsTechSpecsOpen(true)}
-                className="text-blue-400 hover:text-blue-300 transition"
+                className="text-terracotta transition hover:text-[#A84524]"
               >
                 System Specs & Architecture
               </button>
-              <span>•</span>
+              <span>·</span>
               <a
                 href="/architecture.html"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-slate-400 hover:text-white transition"
+                className="text-muted transition hover:text-ink"
               >
                 DAG Topology
               </a>
             </div>
-            <p className="text-[11px] text-slate-600">
-              LangGraph StateGraph • FastMCP • DeepSeek → Gemini Inference
+            <p className="text-[11px] text-muted/90">
+              Travel, thoughtfully planned. Trains, road trips, and long weekends.
+            </p>
+            <p className="font-mono text-[10px] tracking-wide text-muted/60">
+              LangGraph · FastMCP · DeepSeek → Gemini
             </p>
           </div>
         </footer>
