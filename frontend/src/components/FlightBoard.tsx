@@ -99,7 +99,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination }
                   )}
                 </div>
                 {flights.modeRecommendation && (
-                  <p className="max-w-2xl text-xs leading-relaxed text-ink/80 sm:text-sm">
+                  <p className="max-w-2xl text-xs leading-relaxed text-ink/90 sm:text-sm">
                     {flights.modeRecommendation}
                   </p>
                 )}
@@ -244,7 +244,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination }
                 <div className="text-sm font-semibold text-ink">
                   {flights.origin || 'Origin'} <span className="text-muted">to</span> {flights.departureAirport || 'Departure airport'}
                 </div>
-                <p className="text-xs leading-relaxed text-ink/80">
+                <p className="text-xs leading-relaxed text-ink/90">
                   {flights.originToAirportTransit || 'Direct access to departure airport'}
                 </p>
               </div>
@@ -257,7 +257,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination }
                 <div className="text-sm font-semibold text-ink">
                   {flights.departureAirport || 'Departure airport'} <span className="text-muted">to</span> {flights.arrivalAirport || 'Arrival airport'}
                 </div>
-                <p className="text-xs leading-relaxed text-ink/80">
+                <p className="text-xs leading-relaxed text-ink/90">
                   {flights.duration ? `${flights.duration} flight` : 'Scheduled flight'}
                   {flights.airlines && flights.airlines.length > 0 ? ` via ${flights.airlines.slice(0, 2).join(', ')}` : ''}
                 </p>
@@ -271,7 +271,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination }
                 <div className="text-sm font-semibold text-ink">
                   {flights.arrivalAirport || 'Arrival airport'} <span className="text-muted">to</span> {destination}
                 </div>
-                <p className="text-xs leading-relaxed text-ink/80">
+                <p className="text-xs leading-relaxed text-ink/90">
                   {flights.airportToDestinationTransit || 'Direct access to destination'}
                 </p>
               </div>
@@ -395,7 +395,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination }
         {flights.seasonTips && (
           <div className="mt-4 flex items-start gap-3 rounded-xl border border-marigold/30 bg-marigold/10 p-4">
             <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-[#8A5A00]" />
-            <div className="text-xs leading-relaxed text-ink/80">
+            <div className="text-xs leading-relaxed text-ink/90">
               <strong className="font-semibold text-[#8A5A00]">Booking advisory: </strong>
               {flights.seasonTips}
             </div>
@@ -416,7 +416,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination }
       </div>
 
       {showRaw && (
-        <div className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/80">
+        <div className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/90">
           {flights.rawText}
         </div>
       )}

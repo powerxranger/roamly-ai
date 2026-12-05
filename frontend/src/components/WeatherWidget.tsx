@@ -100,7 +100,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
                   <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
                     Current atmospheric conditions
                   </div>
-                  <p className="text-sm text-ink/80">
+                  <p className="text-sm text-ink/90">
                     {weather.currentConditions}
                   </p>
                 </div>
@@ -111,7 +111,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
                   <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
                     Travel window guidance
                   </div>
-                  <p className="text-xs leading-relaxed text-ink/80 sm:text-sm">
+                  <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">
                     {weather.forecastSummary}
                   </p>
                 </div>
@@ -159,7 +159,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
                     className={`flex w-full items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-all duration-200 ${
                       isChecked
                         ? 'border-forest/30 bg-forest/10 text-forest line-through opacity-80'
-                        : 'border-line bg-paper text-ink/80 hover:border-terracotta/30'
+                        : 'border-line bg-paper text-ink/90 hover:border-terracotta/30'
                     }`}
                   >
                     <span className="text-xs font-medium sm:text-sm">
@@ -186,7 +186,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
       </div>
 
       {showRaw && weather.rawText && (
-        <div className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/80">
+        <div className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/90">
           {weather.rawText}
         </div>
       )}

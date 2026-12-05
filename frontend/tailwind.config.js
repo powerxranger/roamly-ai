@@ -15,8 +15,8 @@ export default {
         marigold: '#E9A23B',
         inkblue: '#23395B',
         forest: '#3F6B4F',
-        line: '#E4D5C0',
-        muted: '#8A7A68',
+        line: '#DCCBB4',
+        muted: '#6B5A48',
         brand: {
           50: '#eff6ff',
           100: '#dbeafe',
@@ -36,7 +36,7 @@ export default {
         mono: ['IBM Plex Mono', 'monospace'],
       },
       boxShadow: {
-        paper: '0 1px 2px rgba(42, 33, 26, 0.04), 0 12px 40px rgba(42, 33, 26, 0.07)',
+        paper: '0 1px 2px rgba(42, 33, 26, 0.05), 0 6px 18px rgba(42, 33, 26, 0.05)',
       },
     },
   },

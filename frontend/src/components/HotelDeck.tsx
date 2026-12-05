@@ -92,7 +92,7 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({ hotels, rawText }) => {
                 </div>
               )}
 
-              <p className="mt-2 line-clamp-4 text-xs leading-relaxed text-ink/80">
+              <p className="mt-2 line-clamp-4 text-xs leading-relaxed text-ink/90">
                 {hotel.description.replace(/^(\d+\.|\*\*|\#\#|Hotel:).*/gm, '').trim() || hotel.description}
               </p>
             </div>
@@ -116,7 +116,7 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({ hotels, rawText }) => {
       </div>
 
       {showRaw && rawText && (
-        <div className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/80">
+        <div className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/90">
           {rawText}
         </div>
       )}

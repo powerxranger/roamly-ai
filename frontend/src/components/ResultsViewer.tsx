@@ -215,7 +215,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
                   {parsedPlan.recommendations.map((rec, i) => (
                     <div
                       key={i}
-                      className="flex items-start gap-2.5 rounded-xl border border-line bg-paper p-3.5 text-xs leading-relaxed text-ink/80"
+                      className="flex items-start gap-2.5 rounded-xl border border-line bg-paper p-3.5 text-xs leading-relaxed text-ink/90"
                     >
                       <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-marigold" />
                       <span>{rec}</span>

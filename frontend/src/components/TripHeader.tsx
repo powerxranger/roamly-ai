@@ -64,7 +64,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             {plan.origin ? `${plan.origin} to ${plan.destinationTitle}` : plan.destinationTitle}
           </h2>
 
-          <p className="text-xs leading-relaxed text-ink/80 sm:text-sm">
+          <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">
             {plan.overviewSummary}
           </p>
 

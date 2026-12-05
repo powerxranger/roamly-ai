@@ -101,7 +101,7 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
                     <Sunrise className="h-4 w-4" />
                     <span>Morning</span>
                   </div>
-                  <p className="text-xs leading-relaxed text-ink/80 sm:text-sm">
+                  <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">
                     {activeDayData.morning}
                   </p>
                 </div>
@@ -115,7 +115,7 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
                     <Sun className="h-4 w-4" />
                     <span>Afternoon</span>
                   </div>
-                  <p className="text-xs leading-relaxed text-ink/80 sm:text-sm">
+                  <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">
                     {activeDayData.afternoon}
                   </p>
                 </div>
@@ -129,7 +129,7 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
                     <Moon className="h-4 w-4" />
                     <span>Evening & dinner</span>
                   </div>
-                  <p className="text-xs leading-relaxed text-ink/80 sm:text-sm">
+                  <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">
                     {activeDayData.evening}
                   </p>
                 </div>
@@ -138,7 +138,7 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
           </div>
 
           {(!activeDayData.morning && !activeDayData.afternoon) && (
-            <div className="mt-6 whitespace-pre-line rounded-xl border border-line bg-paper p-4 font-sans text-xs leading-relaxed text-ink/80">
+            <div className="mt-6 whitespace-pre-line rounded-xl border border-line bg-paper p-4 font-sans text-xs leading-relaxed text-ink/90">
               {activeDayData.rawText}
             </div>
           )}
@@ -146,7 +146,7 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
       )}
 
       {showRaw && rawText && (
-        <div className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/80">
+        <div className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/90">
           {rawText}
         </div>
       )}

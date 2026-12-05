@@ -409,10 +409,20 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-paper text-ink flex flex-col font-sans relative">
+    <div className="flex min-h-screen flex-col bg-paper font-sans text-ink relative isolate">
 
-      {/* Warm ambient wash */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 h-72 bg-gradient-to-b from-marigold/15 via-paper to-transparent" />
+      {/* Warm ambient wash (kept behind content so text stays crisp) */}
+      <div className="-z-10 pointer-events-none fixed inset-x-0 top-0 h-64 bg-gradient-to-b from-marigold/10 via-paper/70 to-transparent" />
+
+      {/* Soft sunlit glow behind the hero */}
+      <div
+        aria-hidden="true"
+        className="-z-10 pointer-events-none absolute inset-x-0 top-16 mx-auto h-[30rem] max-w-4xl"
+        style={{
+          background:
+            'radial-gradient(ellipse at center, rgba(233, 162, 59, 0.10) 0%, rgba(233, 162, 59, 0.04) 38%, transparent 70%)',
+        }}
+      />
 
       {/* Navigation */}
       <Navbar
@@ -470,7 +480,7 @@ export const App: React.FC = () => {
                 Tell us where you're dreaming of. We'll think through the trains, flights, stays,
                 weather, and all the little details in between.
               </p>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted/80">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
                 Trains · Road trips · Long weekends
               </p>
 
@@ -506,7 +516,7 @@ export const App: React.FC = () => {
                     disabled={isProcessing}
                     rows={3}
                     placeholder="Where do you want to go? e.g., Plan a 7-day Rajasthan trip from Delhi in November for two, mid-range budget, heritage hotels, forts, local food, and train travel..."
-                    className="w-full resize-none bg-transparent pr-12 text-sm leading-relaxed text-ink placeholder:text-muted/70 focus:outline-none sm:text-base"
+                    className="w-full resize-none bg-transparent pr-12 text-sm leading-relaxed text-ink placeholder:text-muted/80 focus:outline-none sm:text-base"
                   />
                 </div>
 
@@ -525,7 +535,7 @@ export const App: React.FC = () => {
                   <button
                     type="submit"
                     disabled={!hasPlanningInput || isProcessing}
-                    className="ml-auto inline-flex items-center gap-2 rounded-xl bg-terracotta px-6 py-2.5 text-xs font-semibold text-cream shadow-lg shadow-terracotta/20 transition-all duration-200 hover:bg-[#A84524] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                    className="ml-auto inline-flex items-center gap-2 rounded-xl bg-terracotta px-6 py-2.5 text-xs font-semibold text-cream shadow-lg shadow-terracotta/20 transition-all duration-200 hover:bg-[#A84524] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-muted disabled:shadow-none disabled:ring-1 disabled:ring-inset disabled:ring-line sm:text-sm"
                   >
                     {isProcessing ? (
                       <>
@@ -661,13 +671,13 @@ export const App: React.FC = () => {
               onKeyDown={handleKeyDown}
               disabled={isProcessing}
               placeholder={isProcessing ? "Searching live travel information..." : "Ask a follow-up question... e.g. 'Add a day trip to Hakone on Day 4' or 'Switch to boutique stays under ₹15,000'"}
-              className="flex-1 bg-transparent px-3 py-1.5 text-xs text-ink placeholder:text-muted/70 focus:outline-none sm:text-sm"
+              className="flex-1 bg-transparent px-3 py-1.5 text-xs text-ink placeholder:text-muted/80 focus:outline-none sm:text-sm"
             />
 
             <button
               type="submit"
               disabled={!query.trim() || isProcessing}
-              className="flex-shrink-0 inline-flex items-center justify-center rounded-full bg-terracotta p-2.5 text-cream shadow-md shadow-terracotta/20 transition hover:bg-[#A84524] disabled:cursor-not-allowed disabled:opacity-40 sm:px-4 sm:py-2"
+              className="flex-shrink-0 inline-flex items-center justify-center rounded-full bg-terracotta p-2.5 text-cream shadow-md shadow-terracotta/20 transition hover:bg-[#A84524] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-muted disabled:shadow-none disabled:ring-1 disabled:ring-inset disabled:ring-line sm:px-4 sm:py-2"
             >
               {isProcessing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

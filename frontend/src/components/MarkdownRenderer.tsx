@@ -39,7 +39,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, cla
         bodyRows.forEach(r => {
           tableHtml += '<tr>';
           r.forEach(c => {
-            tableHtml += `<td class="border border-line bg-paper px-3 py-2 text-xs text-ink/80">${formatInline(c)}</td>`;
+            tableHtml += `<td class="border border-line bg-paper px-3 py-2 text-xs text-ink/90">${formatInline(c)}</td>`;
           });
           tableHtml += '</tr>';
         });
@@ -64,7 +64,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, cla
         // bold
         .replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-ink">$1</strong>')
         // italic
-        .replace(/\*(.*?)\*/g, '<em class="text-ink/80">$1</em>')
+        .replace(/\*(.*?)\*/g, '<em class="text-ink/90">$1</em>')
         // inline code
         .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-[#F3E8D8] border border-line text-terracotta text-xs font-mono">$1</code>')
         // links
@@ -124,7 +124,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, cla
       if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
         if (!inList || listType !== 'ul') {
           flushList();
-          output.push('<ul class="list-disc list-inside space-y-1 my-2 text-sm text-ink/80">');
+          output.push('<ul class="list-disc list-inside space-y-1 my-2 text-sm text-ink/90">');
           inList = true;
           listType = 'ul';
         }
@@ -137,7 +137,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, cla
       if (orderedMatch) {
         if (!inList || listType !== 'ol') {
           flushList();
-          output.push('<ol class="list-decimal list-inside space-y-1 my-2 text-sm text-ink/80">');
+          output.push('<ol class="list-decimal list-inside space-y-1 my-2 text-sm text-ink/90">');
           inList = true;
           listType = 'ol';
         }
@@ -147,7 +147,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, cla
 
       // Regular paragraph
       flushList();
-      output.push(`<p class="text-sm text-ink/80 leading-relaxed mb-3">${formatInline(trimmed)}</p>`);
+      output.push(`<p class="text-sm text-ink/90 leading-relaxed mb-3">${formatInline(trimmed)}</p>`);
     }
 
     if (inTable) flushTable();

@@ -103,10 +103,10 @@ export const SamplePrompts: React.FC<SamplePromptsProps> = ({ onSelectPrompt, di
 
                 <div className="absolute inset-0 bg-gradient-to-t from-ink/65 via-ink/10 to-transparent" />
 
-                <span className="absolute left-3 top-3 rounded-full border border-cream/30 bg-ink/30 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-cream backdrop-blur-sm">
+                <span className="absolute left-3 top-3 rounded-full border border-cream/30 bg-ink/55 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-cream">
                   {sample.tag}
                 </span>
-                <span className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-sm border border-dashed border-cream/60 bg-ink/25 text-base backdrop-blur-sm">
+                <span className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-sm border border-dashed border-cream/60 bg-ink/50 text-base">
                   {sample.emoji}
                 </span>
               </div>
