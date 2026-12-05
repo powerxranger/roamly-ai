@@ -80,4 +80,5 @@ docker compose up -d
   - Weather & Forecasts: Custom OpenWeather FastMCP stdio server
 - **Cost & Latency Optimization**: Streamlined scout execution with pre-formulated search queries (5 LLM calls per planning request)
 - **State & Memory**: Durable SQLite checkpointer (`AsyncSqliteSaver`) via LangGraph, so threads survive restarts (`backend/data/roamly.sqlite`, override with `CHECKPOINT_DB_PATH`)
+- **Trip History**: Finished plans are saved to `backend/data/trips.sqlite` (`TRIPS_DB_PATH`) and reopened from the frontend's "My Trips" drawer
 - **Frontend**: Modern React (Vite + TypeScript + Tailwind CSS) with live agent execution pipeline visualization, tabbed travel breakdown, and decoupled deployment (Vercel + Render)

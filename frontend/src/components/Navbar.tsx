@@ -1,13 +1,19 @@
 import React from 'react';
-import { Plane, CheckCircle2, AlertTriangle, ExternalLink, GitFork } from 'lucide-react';
+import { Plane, CheckCircle2, AlertTriangle, ExternalLink, GitFork, History } from 'lucide-react';
 
 interface NavbarProps {
   isOnline: boolean | null;
   llmCalls?: number | null;
   onOpenSpecs?: () => void;
+  onOpenTrips?: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ isOnline, llmCalls, onOpenSpecs }) => {
+export const Navbar: React.FC<NavbarProps> = ({
+  isOnline,
+  llmCalls,
+  onOpenSpecs,
+  onOpenTrips,
+}) => {
   return (
     <header className="sticky top-0 z-40 bg-slate-950/80 backdrop-blur-xl border-b border-slate-800/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
@@ -34,6 +40,19 @@ export const Navbar: React.FC<NavbarProps> = ({ isOnline, llmCalls, onOpenSpecs 
 
         {/* Right Navigation & Status Actions */}
         <div className="flex items-center gap-3">
+          {/* Saved Trips Slide-Over Trigger */}
+          {onOpenTrips && (
+            <button
+              type="button"
+              onClick={onOpenTrips}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 text-xs font-semibold text-blue-300 hover:text-white transition shadow-sm"
+              title="Open your saved trips"
+            >
+              <History className="h-3.5 w-3.5 text-blue-400" />
+              <span className="hidden sm:inline">My Trips</span>
+            </button>
+          )}
+
           {/* Tech Specs Slide-Over Trigger */}
           {onOpenSpecs && (
             <button

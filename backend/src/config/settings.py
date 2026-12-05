@@ -86,6 +86,10 @@ CHECKPOINT_DB_PATH = os.getenv(
     "CHECKPOINT_DB_PATH", str(DATA_DIR / "roamly.sqlite")
 )
 
+# Trip history store (saved plans for the "My Trips" list). Kept separate from
+# the checkpoint file so heavy checkpoint writes never contend with history.
+TRIPS_DB_PATH = os.getenv("TRIPS_DB_PATH", str(DATA_DIR / "trips.sqlite"))
+
 
 # =========================
 # Cross-origin (CORS)

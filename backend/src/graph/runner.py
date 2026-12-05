@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator
 from langchain_core.messages import HumanMessage
 
 from src.config.settings import has_llm_key
+from src.db.trips import save_trip_from_result
 from src.graph.graph import get_travel_graph
 from src.graph.state import initial_state
 
@@ -65,6 +66,7 @@ def _format_run_result(thread_id: str, result: dict, run_llm_calls: int | None =
         "success": True,
         "thread_id": thread_id,
         "response_type": result.get("response_type", "plan"),
+        "query": result.get("user_query", ""),
         "answer": final_answer,
         "plan": result.get("plan"),
         "destination": result.get("destination", ""),
@@ -111,7 +113,9 @@ async def arun_travel_agent(user_input: str, thread_id: str | None = None) -> di
     )
 
     run_llm_calls = max(result.get("llm_calls", 0) - initial_llm_calls, 0)
-    return _format_run_result(thread_id, result, run_llm_calls=run_llm_calls)
+    formatted = _format_run_result(thread_id, result, run_llm_calls=run_llm_calls)
+    await save_trip_from_result(formatted)
+    return formatted
 
 
 async def astream_travel_agent(
@@ -181,6 +185,7 @@ async def astream_travel_agent(
     final_values = final_snapshot.values if final_snapshot else {}
     run_llm_calls = max(final_values.get("llm_calls", 0) - initial_llm_calls, 0)
     formatted_result = _format_run_result(thread_id, final_values, run_llm_calls=run_llm_calls)
+    await save_trip_from_result(formatted_result)
 
     yield {
         "event": "complete",

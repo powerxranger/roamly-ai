@@ -25,6 +25,7 @@ The backend service for **Roamly AI**, an agentic travel planning application po
   - Clean Pydantic domain models without regex, string slicing, or static heuristics.
   - Search queries pre-formulated during routing to minimize latency and token spend (5 LLM calls per full plan).
 - **Thread Persistence**: Durable SQLite checkpointer (`AsyncSqliteSaver`) preserving state across conversational turns and restarts, stored at `backend/data/roamly.sqlite` (override with `CHECKPOINT_DB_PATH`). Falls back to in-memory state in tests or if the store cannot be opened.
+- **Trip History**: Finished plans are saved to `backend/data/trips.sqlite` (`TRIPS_DB_PATH`) and exposed through `GET /api/trips`, `GET /api/trips/{thread_id}`, and `DELETE /api/trips/{thread_id}`. The frontend's "My Trips" drawer reopens them into the chat.
 
 ---
 

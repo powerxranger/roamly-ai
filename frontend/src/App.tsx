@@ -12,10 +12,13 @@ import { Navbar } from './components/Navbar';
 import { PlanningRadar } from './components/PlanningRadar';
 import { SamplePrompts } from './components/SamplePrompts';
 import { TechSpecsDrawer } from './components/TechSpecsDrawer';
+import { TripsDrawer } from './components/TripsDrawer';
 import { UserMessageCard } from './components/UserMessageCard';
 import { AssistantMessageCard } from './components/AssistantMessageCard';
-import { PlannerTask, ChatMessage, StreamEvent } from './types';
-import { checkHealth, planTravelStream, ApiError } from './api';
+import { PlannerTask, ChatMessage, StreamEvent, TravelSuccessResponse } from './types';
+import { checkHealth, planTravelStream, ApiError, getTrip } from './api';
+
+const THREAD_STORAGE_KEY = 'roamly_thread_id';
 
 const INITIAL_PLANNING_TASKS: PlannerTask[] = [
   {
@@ -86,16 +89,98 @@ export const App: React.FC = () => {
   const [isOnline, setIsOnline] = useState<boolean | null>(null);
   const [tasks, setTasks] = useState<PlannerTask[]>(INITIAL_PLANNING_TASKS);
   const [error, setError] = useState<string | null>(null);
-  const [threadId, setThreadId] = useState<string | null>(null);
+  const [threadId, setThreadId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(THREAD_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  });
   const [isTechSpecsOpen, setIsTechSpecsOpen] = useState(false);
+  const [isTripsOpen, setIsTripsOpen] = useState(false);
 
   const chatBottomRef = useRef<HTMLDivElement>(null);
+  const hydratedRef = useRef(false);
 
   // When user has submitted a query or messages exist, switch from centered landing to active chat mode
   const hasStarted = messages.length > 0 || isProcessing || !!error;
 
   const latestAssistantMessage = [...messages].reverse().find(m => m.role === 'assistant');
   const latestResults = latestAssistantMessage?.data;
+
+  // Reopen a saved trip from history as a normal user/assistant exchange.
+  const loadTrip = React.useCallback(async (tripThreadId: string) => {
+    try {
+      const trip = await getTrip(tripThreadId);
+
+      const restored: TravelSuccessResponse = {
+        success: true,
+        thread_id: trip.thread_id,
+        response_type: 'plan',
+        answer: trip.answer || '',
+        plan: trip.plan,
+        destination: trip.destination,
+        flight_results: '',
+        hotel_results: '',
+        weather_results: '',
+        itinerary: '',
+        followup_suggestions: trip.plan?.followup_suggestions || [],
+        llm_calls: trip.llm_calls || 0,
+      };
+
+      setThreadId(trip.thread_id);
+      setMessages([
+        {
+          id: `restored_user_${trip.thread_id}`,
+          role: 'user',
+          content: trip.query || `Trip to ${trip.destination}`,
+          timestamp: new Date(trip.updated_at),
+        },
+        {
+          id: `restored_assistant_${trip.thread_id}`,
+          role: 'assistant',
+          content: restored.answer,
+          data: restored,
+          timestamp: new Date(trip.updated_at),
+        },
+      ]);
+      setError(null);
+      setIsTripsOpen(false);
+    } catch (err) {
+      // A stored thread may not have a saved plan (e.g. a chat-only reply).
+      if (err instanceof ApiError && err.status === 404) {
+        setThreadId(null);
+        return;
+      }
+      throw err;
+    }
+  }, []);
+
+  // Keep the active thread id across refreshes so a reload can resume it.
+  useEffect(() => {
+    try {
+      if (threadId) {
+        localStorage.setItem(THREAD_STORAGE_KEY, threadId);
+      } else {
+        localStorage.removeItem(THREAD_STORAGE_KEY);
+      }
+    } catch {
+      // Storage is best effort (private mode, quota).
+    }
+  }, [threadId]);
+
+  // On first load, restore the last trip instead of showing an empty chat.
+  useEffect(() => {
+    if (hydratedRef.current) return;
+    hydratedRef.current = true;
+
+    if (threadId) {
+      void loadTrip(threadId).catch(() => {
+        // Ignore: the thread may not have a finished plan yet.
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Poll backend health on initial load and every 60s
   useEffect(() => {
@@ -136,6 +221,7 @@ export const App: React.FC = () => {
     setQuery('');
     setThreadId(null);
     setTasks(INITIAL_PLANNING_TASKS);
+    setIsTripsOpen(false);
   };
 
   const handlePlanTrip = async (customQuery?: string, isRetry: boolean = false) => {
@@ -291,6 +377,7 @@ export const App: React.FC = () => {
         isOnline={isOnline}
         llmCalls={latestResults?.llm_calls}
         onOpenSpecs={() => setIsTechSpecsOpen(true)}
+        onOpenTrips={() => setIsTripsOpen(true)}
       />
 
       {/* Technical Architecture Drawer */}
@@ -299,6 +386,19 @@ export const App: React.FC = () => {
         onClose={() => setIsTechSpecsOpen(false)}
         llmCalls={latestResults?.llm_calls ?? 0}
         threadId={threadId || undefined}
+      />
+
+      {/* Saved Trips Drawer */}
+      <TripsDrawer
+        isOpen={isTripsOpen}
+        onClose={() => setIsTripsOpen(false)}
+        onSelectTrip={(id) => {
+          void loadTrip(id).catch((err) => {
+            setError(
+              err instanceof ApiError ? err.message : 'Could not open that saved trip.'
+            );
+          });
+        }}
       />
 
       {/* Main Content Area */}

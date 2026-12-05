@@ -10,6 +10,13 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from src.clients.checkpointer import close_checkpointer, init_checkpointer
+from src.db.trips import (
+    close_trips_db,
+    delete_trip,
+    get_trip,
+    init_trips_db,
+    list_trips,
+)
 from src.config.settings import (
     CORS_ORIGINS,
     DEEPSEEK_API_KEY,
@@ -32,6 +39,11 @@ async def lifespan(app: FastAPI):
             "falling back to in-memory threads."
         )
 
+    try:
+        await init_trips_db()
+    except Exception as exc:  # history is optional; planning must still work
+        print(f"[Trips] History store unavailable ({exc}); saving is disabled.")
+
     # Rebuild the cached graph so it binds to whichever saver is active.
     from src.graph.graph import get_travel_graph
 
@@ -39,6 +51,7 @@ async def lifespan(app: FastAPI):
 
     yield
 
+    await close_trips_db()
     await close_checkpointer()
 
 
@@ -281,6 +294,39 @@ async def travel_planner(request_data: TravelRequest):
                 "raw_error": err_msg,
             }
         )
+
+
+# =========================
+# Trip History
+# =========================
+
+@app.get("/api/trips")
+async def read_trips(limit: int = 50):
+    """List saved trips, newest first."""
+    return {"success": True, "trips": await list_trips(limit)}
+
+
+@app.get("/api/trips/{thread_id}")
+async def read_trip(thread_id: str):
+    """Return one saved trip, including its full structured plan."""
+    trip = await get_trip(thread_id)
+    if trip is None:
+        return JSONResponse(
+            status_code=404,
+            content={"success": False, "error": "Trip not found."},
+        )
+    return {"success": True, "trip": trip}
+
+
+@app.delete("/api/trips/{thread_id}")
+async def remove_trip(thread_id: str):
+    """Delete a saved trip."""
+    if not await delete_trip(thread_id):
+        return JSONResponse(
+            status_code=404,
+            content={"success": False, "error": "Trip not found."},
+        )
+    return {"success": True}
 
 
 @app.head("/", include_in_schema=False)

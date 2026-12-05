@@ -209,3 +209,22 @@ export interface ChatMessage {
   data?: TravelSuccessResponse;
   timestamp: Date;
 }
+
+export interface TripSummary {
+  thread_id: string;
+  title: string;
+  destination: string;
+  origin?: string | null;
+  duration_label?: string | null;
+  estimated_budget?: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TripRecord extends TripSummary {
+  query?: string | null;
+  answer?: string | null;
+  llm_calls?: number;
+  plan: TravelPlanPayload;
+}

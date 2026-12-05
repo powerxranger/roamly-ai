@@ -1,4 +1,11 @@
-import { HealthResponse, StreamEvent, TravelRequest, TravelSuccessResponse } from './types';
+import {
+  HealthResponse,
+  StreamEvent,
+  TravelRequest,
+  TravelSuccessResponse,
+  TripRecord,
+  TripSummary,
+} from './types';
 
 // In production on Vercel, VITE_API_BASE_URL points to the Render backend URL (e.g., https://roamly-backend.onrender.com)
 // In local dev, an empty string uses Vite's proxy configured in vite.config.ts
@@ -63,6 +70,56 @@ export async function planTravel(request: TravelRequest): Promise<TravelSuccessR
   }
 
   return data as TravelSuccessResponse;
+}
+
+export async function listTrips(): Promise<TripSummary[]> {
+  const response = await fetch(`${BASE_URL}/api/trips`);
+
+  let data: any;
+  try {
+    data = await response.json();
+  } catch {
+    throw new ApiError(`Could not load saved trips (HTTP ${response.status}).`, response.status);
+  }
+
+  if (!response.ok || !data?.success) {
+    throw new ApiError(data?.error || 'Could not load saved trips.', response.status);
+  }
+
+  return (data.trips || []) as TripSummary[];
+}
+
+export async function getTrip(threadId: string): Promise<TripRecord> {
+  const response = await fetch(`${BASE_URL}/api/trips/${encodeURIComponent(threadId)}`);
+
+  let data: any;
+  try {
+    data = await response.json();
+  } catch {
+    throw new ApiError(`Could not load trip (HTTP ${response.status}).`, response.status);
+  }
+
+  if (!response.ok || !data?.success || !data?.trip) {
+    throw new ApiError(data?.error || 'Trip not found.', response.status);
+  }
+
+  return data.trip as TripRecord;
+}
+
+export async function deleteTrip(threadId: string): Promise<void> {
+  const response = await fetch(`${BASE_URL}/api/trips/${encodeURIComponent(threadId)}`, {
+    method: 'DELETE',
+  });
+
+  if (!response.ok) {
+    let data: any;
+    try {
+      data = await response.json();
+    } catch {
+      // ignore
+    }
+    throw new ApiError(data?.error || 'Could not delete trip.', response.status);
+  }
 }
 
 export async function planTravelStream(
