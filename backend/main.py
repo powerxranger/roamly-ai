@@ -49,6 +49,14 @@ async def lifespan(app: FastAPI):
 
     get_travel_graph.cache_clear()
 
+    # Recover transcripts for trips saved before they were persisted.
+    try:
+        from src.db.backfill import backfill_trip_transcripts
+
+        await backfill_trip_transcripts()
+    except Exception as exc:
+        print(f"[Trips] Transcript backfill skipped: {exc}")
+
     yield
 
     await close_trips_db()

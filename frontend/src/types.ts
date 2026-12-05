@@ -222,9 +222,19 @@ export interface TripSummary {
   updated_at: string;
 }
 
+export interface StoredTurn {
+  role: 'user' | 'assistant';
+  content: string;
+  ts?: string;
+  response_type?: 'plan' | 'conversation';
+  llm_calls?: number;
+  plan?: TravelPlanPayload | null;
+}
+
 export interface TripRecord extends TripSummary {
   query?: string | null;
   answer?: string | null;
   llm_calls?: number;
-  plan: TravelPlanPayload;
+  messages?: StoredTurn[];
+  plan: TravelPlanPayload | null;
 }

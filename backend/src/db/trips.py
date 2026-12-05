@@ -1,12 +1,13 @@
-"""SQLite-backed trip history.
+"""SQLite-backed trip history and conversation transcript.
 
-Each conversation thread stores its latest structured ``TripPlan`` so the UI
-can list and reopen past trips. This module is the persistence seam: a
-Postgres implementation can replace it later without changing the graph, the
-runner, or the API layer.
+Each conversation thread stores its latest structured ``TripPlan`` plus the
+full user/assistant transcript, so reopening a trip restores every turn -
+including clarification questions and later chat-only follow-ups - rather
+than only the last exchange.
 
-Writes are best effort. If the store has not been initialised (tests) or a
-write fails, history is simply skipped and the travel response is unaffected.
+This module is the persistence seam: a Postgres implementation can replace it
+later without changing the graph, the runner, or the API layer. Writes are
+best effort; history never fails a travel response.
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ CREATE TABLE IF NOT EXISTS trips (
     answer TEXT,
     llm_calls INTEGER NOT NULL DEFAULT 0,
     plan_json TEXT NOT NULL,
+    messages_json TEXT NOT NULL DEFAULT '[]',
     status TEXT NOT NULL DEFAULT 'completed',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -48,7 +50,7 @@ CREATE INDEX IF NOT EXISTS idx_trips_updated_at ON trips (updated_at DESC);
 
 
 async def init_trips_db(db_path: str | None = None) -> None:
-    """Open the trip history store and create its schema if needed."""
+    """Open the trip history store, creating or upgrading its schema."""
     global _connection, _write_lock
 
     if _connection is not None:
@@ -62,11 +64,26 @@ async def init_trips_db(db_path: str | None = None) -> None:
     await conn.execute("PRAGMA journal_mode=WAL")
     await conn.execute("PRAGMA busy_timeout=5000")
     await conn.executescript(_SCHEMA)
+    await _migrate(conn)
     await conn.commit()
 
     _connection = conn
     _write_lock = asyncio.Lock()
     print(f"[Trips] Using trip history store at {path}")
+
+
+async def _migrate(conn: aiosqlite.Connection) -> None:
+    """Add columns introduced after the first release, in place."""
+    cursor = await conn.execute("PRAGMA table_info(trips)")
+    columns = {row[1] for row in await cursor.fetchall()}
+    await cursor.close()
+
+    if "messages_json" not in columns:
+        await conn.execute(
+            "ALTER TABLE trips ADD COLUMN messages_json TEXT NOT NULL DEFAULT '[]'"
+        )
+        await conn.commit()
+        print("[Trips] Migrated store: added conversation transcript column")
 
 
 async def close_trips_db() -> None:
@@ -93,73 +110,44 @@ def _get_lock() -> asyncio.Lock:
     return _write_lock
 
 
-async def upsert_trip(
-    *,
-    thread_id: str,
-    title: str,
-    destination: str,
-    plan: dict[str, Any],
-    query: str | None = None,
-    origin: str | None = None,
-    duration_label: str | None = None,
-    estimated_budget: str | None = None,
-    answer: str | None = None,
-    llm_calls: int = 0,
-    user_id: str | None = None,
-    status: str = "completed",
-) -> None:
-    """Insert a trip or replace the stored plan for an existing thread."""
-    conn = _get_connection()
-    if conn is None:
-        return
+def _parse_json(value: Any, fallback: Any) -> Any:
+    if not value:
+        return fallback
+    try:
+        parsed = json.loads(value)
+    except (TypeError, json.JSONDecodeError):
+        return fallback
+    return parsed
 
-    now = datetime.now(timezone.utc).isoformat()
 
-    async with _get_lock():
-        await conn.execute(
-            """
-            INSERT INTO trips (
-                thread_id, user_id, query, title, destination, origin,
-                duration_label, estimated_budget, answer, llm_calls,
-                plan_json, status, created_at, updated_at
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(thread_id) DO UPDATE SET
-                user_id = excluded.user_id,
-                query = excluded.query,
-                title = excluded.title,
-                destination = excluded.destination,
-                origin = excluded.origin,
-                duration_label = excluded.duration_label,
-                estimated_budget = excluded.estimated_budget,
-                answer = excluded.answer,
-                llm_calls = excluded.llm_calls,
-                plan_json = excluded.plan_json,
-                status = excluded.status,
-                updated_at = excluded.updated_at
-            """,
-            (
-                thread_id,
-                user_id,
-                query,
-                title,
-                destination,
-                origin,
-                duration_label,
-                estimated_budget,
-                answer,
-                int(llm_calls or 0),
-                json.dumps(plan, ensure_ascii=False),
-                status,
-                now,
-                now,
-            ),
-        )
-        await conn.commit()
+def _transcript(row: dict[str, Any], plan: Any) -> list[dict[str, Any]]:
+    """Return the stored transcript, or synthesize one for older rows."""
+    messages = _parse_json(row.get("messages_json"), [])
+    if isinstance(messages, list) and messages:
+        return messages
+
+    if row.get("query") or row.get("answer"):
+        return [
+            {
+                "role": "user",
+                "content": row.get("query") or "",
+                "ts": row.get("created_at") or "",
+            },
+            {
+                "role": "assistant",
+                "content": row.get("answer") or "",
+                "ts": row.get("updated_at") or "",
+                "response_type": "plan" if plan else "conversation",
+                "plan": plan,
+                "llm_calls": row.get("llm_calls") or 0,
+            },
+        ]
+
+    return []
 
 
 async def list_trips(limit: int = 50) -> list[dict[str, Any]]:
-    """Return recent trips, newest first, without their full plan payload."""
+    """Return completed trips, newest first, without their plan payloads."""
     conn = _get_connection()
     if conn is None:
         return []
@@ -171,6 +159,7 @@ async def list_trips(limit: int = 50) -> list[dict[str, Any]]:
         SELECT thread_id, title, destination, origin, duration_label,
                estimated_budget, status, created_at, updated_at
         FROM trips
+        WHERE status = 'completed'
         ORDER BY updated_at DESC
         LIMIT ?
         """,
@@ -183,7 +172,7 @@ async def list_trips(limit: int = 50) -> list[dict[str, Any]]:
 
 
 async def get_trip(thread_id: str) -> dict[str, Any] | None:
-    """Return a trip including its parsed plan, or ``None`` if missing."""
+    """Return a trip including its parsed plan and full transcript."""
     conn = _get_connection()
     if conn is None:
         return None
@@ -199,14 +188,49 @@ async def get_trip(thread_id: str) -> dict[str, Any] | None:
         return None
 
     trip = dict(row)
-    plan_json = trip.pop("plan_json", None)
+    plan = _parse_json(trip.pop("plan_json", None), None)
+    messages = _transcript(trip, plan)
+    trip.pop("messages_json", None)
 
-    try:
-        trip["plan"] = json.loads(plan_json) if plan_json else None
-    except (TypeError, json.JSONDecodeError):
-        trip["plan"] = None
+    trip["plan"] = plan
+    trip["messages"] = messages
 
     return trip
+
+
+async def list_thread_ids_without_transcript() -> list[dict[str, Any]]:
+    """Rows written before transcripts were persisted (empty transcript)."""
+    conn = _get_connection()
+    if conn is None:
+        return []
+
+    cursor = await conn.execute(
+        """
+        SELECT thread_id, answer
+        FROM trips
+        WHERE messages_json IS NULL OR messages_json = '[]'
+        """
+    )
+    rows = await cursor.fetchall()
+    await cursor.close()
+
+    return [dict(row) for row in rows]
+
+
+async def update_trip_transcript(
+    thread_id: str, messages: list[dict[str, Any]]
+) -> None:
+    """Set a trip's transcript without touching its plan or timestamps."""
+    conn = _get_connection()
+    if conn is None:
+        return
+
+    async with _get_lock():
+        await conn.execute(
+            "UPDATE trips SET messages_json = ? WHERE thread_id = ?",
+            (json.dumps(messages, ensure_ascii=False), thread_id),
+        )
+        await conn.commit()
 
 
 async def delete_trip(thread_id: str) -> bool:
@@ -227,40 +251,164 @@ async def delete_trip(thread_id: str) -> bool:
     return removed
 
 
+def _new_assistant_turn(result: dict[str, Any], now: str) -> dict[str, Any]:
+    plan = result.get("plan") if result.get("response_type") != "conversation" else None
+
+    turn: dict[str, Any] = {
+        "role": "assistant",
+        "content": result.get("answer") or "",
+        "ts": now,
+        "response_type": "plan" if plan else "conversation",
+        "llm_calls": int(result.get("llm_calls") or 0),
+    }
+
+    if plan:
+        turn["plan"] = plan
+
+    return turn
+
+
+def _is_duplicate_turn(
+    messages: list[dict[str, Any]],
+    query: str,
+    answer: str,
+) -> bool:
+    """Ignore an identical retried turn (same question and same answer)."""
+    if len(messages) < 2:
+        return False
+
+    last_user, last_assistant = messages[-2], messages[-1]
+
+    return (
+        last_user.get("role") == "user"
+        and last_user.get("content") == query
+        and last_assistant.get("role") == "assistant"
+        and last_assistant.get("content") == answer
+    )
+
+
 async def save_trip_from_result(result: dict[str, Any]) -> None:
-    """Persist the finished plan carried in a runner response, if any.
+    """Append one conversation turn and, when present, update the trip plan.
 
-    Conversation-only replies (guardrail, advisor) intentionally do not
-    overwrite an existing trip.
+    Planning runs update the structured plan and mark the trip completed.
+    Clarification and chat-only runs still append their turn so the transcript
+    stays complete, but they never replace the saved plan.
     """
-    if _get_connection() is None:
+    conn = _get_connection()
+
+    if conn is None:
         return
 
-    # Advisor/guardrail replies can retain the previous plan in graph state.
-    # They must not overwrite the saved trip with a chat answer.
-    if result.get("response_type") == "conversation":
-        return
-
-    plan = result.get("plan")
     thread_id = result.get("thread_id")
+    query = (result.get("query") or "").strip()
+    answer = (result.get("answer") or "").strip()
 
-    if not plan or not thread_id:
+    if not thread_id or (not query and not answer):
         return
 
-    destination = plan.get("destination_title") or result.get("destination") or ""
+    is_plan = result.get("response_type") != "conversation" and bool(result.get("plan"))
+    now = datetime.now(timezone.utc).isoformat()
 
     try:
-        await upsert_trip(
-            thread_id=thread_id,
-            query=result.get("query") or None,
-            title=destination or "Untitled trip",
-            destination=destination or "Unknown destination",
-            origin=plan.get("origin") or None,
-            duration_label=plan.get("duration_label") or None,
-            estimated_budget=plan.get("estimated_budget") or None,
-            answer=result.get("answer") or None,
-            llm_calls=int(result.get("llm_calls") or 0),
-            plan=plan,
-        )
+        async with _get_lock():
+            cursor = await conn.execute(
+                "SELECT * FROM trips WHERE thread_id = ?",
+                (thread_id,),
+            )
+            row = await cursor.fetchone()
+            await cursor.close()
+            existing = dict(row) if row else None
+
+            messages = (
+                _parse_json(existing.get("messages_json"), []) if existing else []
+            )
+            if not isinstance(messages, list):
+                messages = []
+
+            if not _is_duplicate_turn(messages, query, answer):
+                messages.append({"role": "user", "content": query, "ts": now})
+                messages.append(_new_assistant_turn(result, now))
+
+            if is_plan:
+                plan = result["plan"]
+                destination = (
+                    plan.get("destination_title")
+                    or result.get("destination")
+                    or (existing or {}).get("destination")
+                    or "Unknown destination"
+                )
+                title = destination or "Untitled trip"
+                origin = plan.get("origin") or (existing or {}).get("origin")
+                duration_label = (
+                    plan.get("duration_label") or (existing or {}).get("duration_label")
+                )
+                estimated_budget = (
+                    plan.get("estimated_budget")
+                    or (existing or {}).get("estimated_budget")
+                )
+                plan_json = json.dumps(plan, ensure_ascii=False)
+                status = "completed"
+                latest_query = query or (existing or {}).get("query")
+                latest_answer = answer or (existing or {}).get("answer")
+                llm_calls = int(result.get("llm_calls") or 0)
+            else:
+                destination = (
+                    (existing or {}).get("destination")
+                    or result.get("destination")
+                    or "Unknown destination"
+                )
+                title = (existing or {}).get("title") or destination
+                origin = (existing or {}).get("origin")
+                duration_label = (existing or {}).get("duration_label")
+                estimated_budget = (existing or {}).get("estimated_budget")
+                plan_json = (existing or {}).get("plan_json") or "null"
+                status = (existing or {}).get("status") or "draft"
+                latest_query = (existing or {}).get("query") or query
+                latest_answer = (existing or {}).get("answer") or answer
+                llm_calls = int((existing or {}).get("llm_calls") or 0)
+
+            created_at = (existing or {}).get("created_at") or now
+
+            await conn.execute(
+                """
+                INSERT INTO trips (
+                    thread_id, user_id, query, title, destination, origin,
+                    duration_label, estimated_budget, answer, llm_calls,
+                    plan_json, messages_json, status, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(thread_id) DO UPDATE SET
+                    query = excluded.query,
+                    title = excluded.title,
+                    destination = excluded.destination,
+                    origin = excluded.origin,
+                    duration_label = excluded.duration_label,
+                    estimated_budget = excluded.estimated_budget,
+                    answer = excluded.answer,
+                    llm_calls = excluded.llm_calls,
+                    plan_json = excluded.plan_json,
+                    messages_json = excluded.messages_json,
+                    status = excluded.status,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    thread_id,
+                    (existing or {}).get("user_id"),
+                    latest_query,
+                    title,
+                    destination,
+                    origin,
+                    duration_label,
+                    estimated_budget,
+                    latest_answer,
+                    llm_calls,
+                    plan_json,
+                    json.dumps(messages, ensure_ascii=False),
+                    status,
+                    created_at,
+                    now,
+                ),
+            )
+            await conn.commit()
     except Exception as exc:  # history must never fail a travel response
         print(f"[Trips] Failed to persist trip '{thread_id}': {exc}")

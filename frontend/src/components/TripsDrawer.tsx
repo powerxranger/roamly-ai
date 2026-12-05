@@ -17,6 +17,7 @@ interface TripsDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectTrip: (threadId: string) => void;
+  onTripDeleted?: (threadId: string) => void;
 }
 
 const formatDate = (iso: string) => {
@@ -36,6 +37,7 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
   isOpen,
   onClose,
   onSelectTrip,
+  onTripDeleted,
 }) => {
   const [trips, setTrips] = useState<TripSummary[]>([]);
   const [loading, setLoading] = useState(false);
@@ -67,6 +69,7 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
     try {
       await deleteTrip(threadId);
       setTrips((prev) => prev.filter((trip) => trip.thread_id !== threadId));
+      onTripDeleted?.(threadId);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not delete this trip.');
     } finally {

@@ -108,42 +108,71 @@ export const App: React.FC = () => {
   const latestAssistantMessage = [...messages].reverse().find(m => m.role === 'assistant');
   const latestResults = latestAssistantMessage?.data;
 
-  // Reopen a saved trip from history as a normal user/assistant exchange.
+  // Reopen a saved trip, restoring the full transcript rather than one turn.
   const loadTrip = React.useCallback(async (tripThreadId: string) => {
     try {
       const trip = await getTrip(tripThreadId);
 
-      const restored: TravelSuccessResponse = {
-        success: true,
-        thread_id: trip.thread_id,
-        response_type: 'plan',
-        answer: trip.answer || '',
-        plan: trip.plan,
-        destination: trip.destination,
-        flight_results: '',
-        hotel_results: '',
-        weather_results: '',
-        itinerary: '',
-        followup_suggestions: trip.plan?.followup_suggestions || [],
-        llm_calls: trip.llm_calls || 0,
-      };
+      const turns =
+        trip.messages && trip.messages.length > 0
+          ? trip.messages
+          : [
+              {
+                role: 'user' as const,
+                content: trip.query || `Trip to ${trip.destination}`,
+                ts: trip.created_at,
+              },
+              {
+                role: 'assistant' as const,
+                content: trip.answer || '',
+                ts: trip.updated_at,
+                response_type: trip.plan ? ('plan' as const) : ('conversation' as const),
+                plan: trip.plan,
+                llm_calls: trip.llm_calls || 0,
+              },
+            ];
+
+      const restoredMessages: ChatMessage[] = turns.map((turn, index) => {
+        const timestamp = new Date(turn.ts || trip.updated_at);
+
+        if (turn.role === 'user') {
+          return {
+            id: `restored_user_${trip.thread_id}_${index}`,
+            role: 'user' as const,
+            content: turn.content,
+            timestamp,
+          };
+        }
+
+        const plan = turn.plan || null;
+        const data: TravelSuccessResponse | undefined = plan
+          ? {
+              success: true,
+              thread_id: trip.thread_id,
+              response_type: 'plan',
+              answer: turn.content,
+              plan,
+              destination: plan.destination_title || trip.destination,
+              flight_results: '',
+              hotel_results: '',
+              weather_results: '',
+              itinerary: '',
+              followup_suggestions: plan.followup_suggestions || [],
+              llm_calls: turn.llm_calls ?? trip.llm_calls ?? 0,
+            }
+          : undefined;
+
+        return {
+          id: `restored_assistant_${trip.thread_id}_${index}`,
+          role: 'assistant' as const,
+          content: turn.content,
+          data,
+          timestamp,
+        };
+      });
 
       setThreadId(trip.thread_id);
-      setMessages([
-        {
-          id: `restored_user_${trip.thread_id}`,
-          role: 'user',
-          content: trip.query || `Trip to ${trip.destination}`,
-          timestamp: new Date(trip.updated_at),
-        },
-        {
-          id: `restored_assistant_${trip.thread_id}`,
-          role: 'assistant',
-          content: restored.answer,
-          data: restored,
-          timestamp: new Date(trip.updated_at),
-        },
-      ]);
+      setMessages(restoredMessages);
       setError(null);
       setIsTripsOpen(false);
     } catch (err) {
@@ -222,6 +251,13 @@ export const App: React.FC = () => {
     setThreadId(null);
     setTasks(INITIAL_PLANNING_TASKS);
     setIsTripsOpen(false);
+  };
+
+  const handleTripDeleted = (deletedThreadId: string) => {
+    // Deleting the trip currently on screen should return to the home state.
+    if (deletedThreadId === threadId) {
+      handleResetTrip();
+    }
   };
 
   const handlePlanTrip = async (customQuery?: string, isRetry: boolean = false) => {
@@ -392,6 +428,7 @@ export const App: React.FC = () => {
       <TripsDrawer
         isOpen={isTripsOpen}
         onClose={() => setIsTripsOpen(false)}
+        onTripDeleted={handleTripDeleted}
         onSelectTrip={(id) => {
           void loadTrip(id).catch((err) => {
             setError(
