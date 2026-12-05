@@ -109,9 +109,12 @@ class _ProviderLogHandler(BaseCallbackHandler):
         )
 
 
-@lru_cache(maxsize=1)
-def _build_available_llms() -> list[tuple[str, Any]]:
-    """Build the shared clients in priority order: DeepSeek, then Gemini."""
+@lru_cache(maxsize=16)
+def _build_available_llms(
+    request_timeout: float = LLM_REQUEST_TIMEOUT,
+    deepseek_thinking: bool = False,
+) -> list[tuple[str, Any]]:
+    """Build clients for the requested timeout and DeepSeek thinking mode."""
     clients: list[tuple[str, Any]] = []
 
     # Priority 1: DeepSeek (paid key, OpenAI-compatible endpoint)
@@ -128,11 +131,14 @@ def _build_available_llms() -> list[tuple[str, Any]]:
                         api_key=DEEPSEEK_API_KEY,
                         temperature=0.2,
                         max_retries=0,
-                        timeout=LLM_REQUEST_TIMEOUT,
-                        # Thinking mode is on by default at "high" effort, which
-                        # would triple latency on a five-call plan. Off keeps the
-                        # responses fast without hurting structured output.
-                        extra_body={"thinking": {"type": "disabled"}},
+                        timeout=request_timeout,
+                        # Thinking is opt-in per call path. Itinerary synthesis
+                        # enables it; routing and short responses stay fast.
+                        extra_body={
+                            "thinking": {
+                                "type": "enabled" if deepseek_thinking else "disabled"
+                            }
+                        },
                     ),
                 )
             )
@@ -153,7 +159,7 @@ def _build_available_llms() -> list[tuple[str, Any]]:
                         temperature=0.2,
                         max_output_tokens=_DEFAULT_MAX_TOKENS,
                         max_retries=0,
-                        timeout=LLM_REQUEST_TIMEOUT,
+                        timeout=request_timeout,
                     ),
                 )
             )
@@ -177,9 +183,14 @@ def _with_cap(name: str, runnable: Any, max_tokens: int | None):
 
 
 @lru_cache(maxsize=16)
-def get_llm(max_tokens: int | None = None):
+def get_llm(
+    max_tokens: int | None = None,
+    timeout: float | None = None,
+    thinking: bool = False,
+):
     """Return DeepSeek with Gemini as its sole automatic fallback."""
-    available = _build_available_llms()
+    request_timeout = LLM_REQUEST_TIMEOUT if timeout is None else timeout
+    available = _build_available_llms(request_timeout, thinking)
     if not available:
         raise ValueError(
             "No LLM API keys found. Please set DEEPSEEK_API_KEY or "
@@ -243,9 +254,15 @@ def _structured_runnable(
 
 
 @lru_cache(maxsize=32)
-def get_structured_llm(schema, max_tokens: int | None = None):
+def get_structured_llm(
+    schema,
+    max_tokens: int | None = None,
+    timeout: float | None = None,
+    thinking: bool = False,
+):
     """Return structured DeepSeek output with Gemini as the sole fallback."""
-    available = _build_available_llms()
+    request_timeout = LLM_REQUEST_TIMEOUT if timeout is None else timeout
+    available = _build_available_llms(request_timeout, thinking)
     if not available:
         raise ValueError(
             "No LLM API keys found. Please set DEEPSEEK_API_KEY or "

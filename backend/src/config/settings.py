@@ -52,14 +52,26 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
 # provider that is rate limited, overloaded, or silently hanging blocks the
 # fallback chain and the user waits a minute or more for nothing.
 LLM_REQUEST_TIMEOUT = float(os.getenv("LLM_REQUEST_TIMEOUT", "15"))
+# Itinerary synthesis can include extended thinking and up to 8,000 output
+# tokens, so it gets a separate quality-first timeout.
+LLM_REQUEST_TIMEOUT_PLAN = float(os.getenv("LLM_REQUEST_TIMEOUT_PLAN", "90"))
+# Extended reasoning is reserved for complex itinerary synthesis; routing and
+# short conversational responses stay on the faster non-thinking path.
+LLM_THINKING_PLAN = os.getenv("LLM_THINKING_PLAN", "true").lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
 
 # Per-agent output caps control cost and prevent small tasks from requesting
 # unnecessarily large completions. The LLM client maps these limits to each
 # provider's supported parameter.
 LLM_MAX_TOKENS_ROUTER = int(os.getenv("LLM_MAX_TOKENS_ROUTER", "300"))
 LLM_MAX_TOKENS_GUARDRAIL = int(os.getenv("LLM_MAX_TOKENS_GUARDRAIL", "800"))
-LLM_MAX_TOKENS_RESEARCH = int(os.getenv("LLM_MAX_TOKENS_RESEARCH", "1500"))
-LLM_MAX_TOKENS_PLAN = int(os.getenv("LLM_MAX_TOKENS_PLAN", "4000"))
+LLM_MAX_TOKENS_RESEARCH = int(os.getenv("LLM_MAX_TOKENS_RESEARCH", "2000"))
+LLM_MAX_TOKENS_ADVISOR = int(os.getenv("LLM_MAX_TOKENS_ADVISOR", "2000"))
+LLM_MAX_TOKENS_PLAN = int(os.getenv("LLM_MAX_TOKENS_PLAN", "8000"))
 
 
 # =========================

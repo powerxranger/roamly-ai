@@ -4,7 +4,11 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from src.agents.prompts import ITINERARY_STRUCTURED_PROMPT
 from src.clients.llm import get_structured_llm
-from src.config.settings import LLM_MAX_TOKENS_PLAN
+from src.config.settings import (
+    LLM_MAX_TOKENS_PLAN,
+    LLM_REQUEST_TIMEOUT_PLAN,
+    LLM_THINKING_PLAN,
+)
 from src.graph.state import TravelState
 from src.models.travel_models import ItineraryDayPlan, ItineraryPlan
 from src.utils.async_utils import bump_llm_calls
@@ -58,7 +62,10 @@ async def itinerary_agent(state: TravelState):
 
         try:
             structured_llm = get_structured_llm(
-                ItineraryPlan, max_tokens=LLM_MAX_TOKENS_PLAN
+                ItineraryPlan,
+                max_tokens=LLM_MAX_TOKENS_PLAN,
+                timeout=LLM_REQUEST_TIMEOUT_PLAN,
+                thinking=LLM_THINKING_PLAN,
             )
             prompt = ITINERARY_STRUCTURED_PROMPT.format(
                 destination=destination,

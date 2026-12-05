@@ -19,7 +19,8 @@ The backend service for **Roamly AI**, an agentic travel planning application po
   - **Shared priority chain for all calls** (planning, router, guardrail, advisor): DeepSeek `deepseek-flash` → Gemini `gemini-3.6-flash`.
   - The paid DeepSeek key receives every call first; Gemini is the sole emergency fallback and only runs when DeepSeek fails.
   - Without `DEEPSEEK_API_KEY`, Gemini handles requests directly. Without `GEMINI_API_KEY`, the backend runs DeepSeek-only.
-  - Every agent requests only the output tokens it needs (router 300, guardrail 800, research 1,500, plan 4,000), mapped to the appropriate DeepSeek or Gemini parameter.
+  - Generous output ceilings prevent truncation without forcing token usage: router 300, guardrail 800, research 2,000, advisor 2,000, and itinerary 8,000. Limits map to the appropriate DeepSeek or Gemini parameter.
+  - Quality-first itinerary synthesis uses DeepSeek extended thinking and a 90-second timeout. Other agents keep thinking disabled and use the 15-second default timeout.
 - **Zero Hardcoding & Pre-Formulated Queries**:
   - Clean Pydantic domain models without regex, string slicing, or static heuristics.
   - Search queries pre-formulated during routing to minimize latency and token spend (5 LLM calls per full plan).

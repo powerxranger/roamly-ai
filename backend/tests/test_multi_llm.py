@@ -84,6 +84,31 @@ def test_get_structured_llm_has_exactly_one_fallback():
         assert len(runnable.fallbacks) == 1
 
 
+def test_custom_request_timeout_is_forwarded_to_both_providers():
+    with patch("src.clients.llm.DEEPSEEK_API_KEY", "test_deepseek_key"), patch(
+        "src.clients.llm.GEMINI_API_KEY", "test_gemini_key"
+    ), patch("langchain_openai.ChatOpenAI") as deepseek_client, patch(
+        "langchain_google_genai.ChatGoogleGenerativeAI"
+    ) as gemini_client:
+        _build_available_llms(90)
+
+        assert deepseek_client.call_args.kwargs["timeout"] == 90
+        assert gemini_client.call_args.kwargs["timeout"] == 90
+
+
+def test_deepseek_thinking_is_opt_in_per_call_path():
+    with patch("src.clients.llm.DEEPSEEK_API_KEY", "test_deepseek_key"), patch(
+        "src.clients.llm.GEMINI_API_KEY", None
+    ), patch("langchain_openai.ChatOpenAI") as deepseek_client:
+        _build_available_llms(15, False)
+        _build_available_llms(90, True)
+
+        fast_kwargs = deepseek_client.call_args_list[0].kwargs
+        planning_kwargs = deepseek_client.call_args_list[1].kwargs
+        assert fast_kwargs["extra_body"] == {"thinking": {"type": "disabled"}}
+        assert planning_kwargs["extra_body"] == {"thinking": {"type": "enabled"}}
+
+
 def test_output_cap_uses_deepseek_parameter():
     runnable = Mock()
     runnable.bind.return_value = runnable
