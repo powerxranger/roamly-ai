@@ -20,19 +20,20 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = async () => {
-    const fullText = `# Travel Plan: ${plan.destinationTitle}\n\n` +
-      `**Duration**: ${plan.durationLabel}\n` +
-      (plan.estimatedBudget ? `**Estimated Budget**: ${plan.estimatedBudget}\n\n` : '\n') +
-      `## Overview\n${rawResponse.answer}\n\n` +
-      `## Day-by-Day Itinerary\n${rawResponse.itinerary}\n\n` +
-      `## Flights\n${rawResponse.flight_results}\n\n` +
-      `## Accommodations\n${rawResponse.hotel_results}\n\n` +
-      `## Weather & Advice\n${rawResponse.weather_results}\n\n` +
-      `---\nCreated by Roamly AI`;
+  const buildPlanText = () =>
+    `# Travel Plan: ${plan.destinationTitle}\n\n` +
+    `**Duration**: ${plan.durationLabel}\n` +
+    (plan.estimatedBudget ? `**Estimated Budget**: ${plan.estimatedBudget}\n\n` : '\n') +
+    `## Overview\n${rawResponse.answer}\n\n` +
+    `## Day-by-Day Itinerary\n${rawResponse.itinerary}\n\n` +
+    `## Flights\n${rawResponse.flight_results}\n\n` +
+    `## Accommodations\n${rawResponse.hotel_results}\n\n` +
+    `## Weather & Advice\n${rawResponse.weather_results}\n\n` +
+    `---\nCreated by Roamly`;
 
+  const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(fullText);
+      await navigator.clipboard.writeText(buildPlanText());
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -41,17 +42,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
   };
 
   const handleDownload = () => {
-    const fullText = `# Travel Plan: ${plan.destinationTitle}\n\n` +
-      `**Duration**: ${plan.durationLabel}\n` +
-      (plan.estimatedBudget ? `**Estimated Budget**: ${plan.estimatedBudget}\n\n` : '\n') +
-      `## Overview\n${rawResponse.answer}\n\n` +
-      `## Day-by-Day Itinerary\n${rawResponse.itinerary}\n\n` +
-      `## Flights\n${rawResponse.flight_results}\n\n` +
-      `## Accommodations\n${rawResponse.hotel_results}\n\n` +
-      `## Weather & Advice\n${rawResponse.weather_results}\n\n` +
-      `---\nCreated by Roamly AI`;
-
-    const blob = new Blob([fullText], { type: 'text/markdown;charset=utf-8' });
+    const blob = new Blob([buildPlanText()], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -63,58 +54,58 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
   };
 
   return (
-    <div className="w-full relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900/90 via-slate-900/80 to-slate-950/90 border border-slate-800 p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
-      <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+    <div className="relative w-full overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-cream to-paper p-6 shadow-paper sm:p-8">
+      <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-marigold/10 blur-3xl" />
 
-        {/* Left: Destination Info & Summary */}
-        <div className="space-y-3 max-w-2xl">
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white font-sans">
+      <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+        {/* Destination & summary */}
+        <div className="max-w-2xl space-y-3">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
             {plan.origin ? `${plan.origin} to ${plan.destinationTitle}` : plan.destinationTitle}
           </h2>
 
-          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          <p className="text-xs leading-relaxed text-ink/80 sm:text-sm">
             {plan.overviewSummary}
           </p>
 
-          {/* Key Stat Pills */}
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-200">
-              <Clock className="h-3.5 w-3.5 text-blue-400" />
+            <div className="flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-xs text-ink">
+              <Clock className="h-3.5 w-3.5 text-terracotta" />
               <span>{plan.durationLabel}</span>
             </div>
 
             {plan.estimatedBudget && (
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-emerald-300">
-                <IndianRupee className="h-3.5 w-3.5 text-emerald-400" />
+              <div className="flex items-center gap-1.5 rounded-full border border-forest/25 bg-forest/10 px-3 py-1.5 text-xs text-forest">
+                <IndianRupee className="h-3.5 w-3.5" />
                 <span>{plan.estimatedBudget}</span>
               </div>
             )}
 
             {plan.weather.temperature && (
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-amber-300">
-                <CloudSun className="h-3.5 w-3.5 text-amber-400" />
+              <div className="flex items-center gap-1.5 rounded-full border border-marigold/30 bg-marigold/10 px-3 py-1.5 text-xs text-[#8A5A00]">
+                <CloudSun className="h-3.5 w-3.5" />
                 <span>{plan.weather.temperature}</span>
               </div>
             )}
           </div>
         </div>
 
-        {/* Right: Quick Actions */}
-        <div className="flex flex-row lg:flex-col items-center lg:items-end gap-2.5 self-start">
+        {/* Actions */}
+        <div className="flex flex-row items-center gap-2.5 self-start lg:flex-col lg:items-end">
           <button
             type="button"
             onClick={handleCopy}
-            className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white transition border border-slate-700 shadow-md"
+            className="flex flex-1 items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 lg:flex-none"
           >
             {copied ? (
               <>
-                <Check className="h-3.5 w-3.5 text-emerald-400" />
-                <span className="text-emerald-300">Copied</span>
+                <Check className="h-3.5 w-3.5 text-forest" />
+                <span className="text-forest">Copied</span>
               </>
             ) : (
               <>
-                <Copy className="h-3.5 w-3.5 text-slate-400" />
-                <span>Copy Plan</span>
+                <Copy className="h-3.5 w-3.5 text-muted" />
+                <span>Copy plan</span>
               </>
             )}
           </button>
@@ -122,13 +113,12 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
           <button
             type="button"
             onClick={handleDownload}
-            className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-950 hover:bg-slate-900 text-xs font-semibold text-slate-300 hover:text-white transition border border-slate-800"
+            className="flex flex-1 items-center justify-center gap-2 rounded-full border border-terracotta bg-terracotta px-4 py-2.5 text-xs font-semibold text-cream transition hover:bg-[#A84524] lg:flex-none"
           >
-            <Download className="h-3.5 w-3.5 text-slate-400" />
+            <Download className="h-3.5 w-3.5" />
             <span>Export .md</span>
           </button>
         </div>
-
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Sparkles,
+  Compass,
   Calendar,
   Hotel,
   CloudSun,
@@ -26,14 +26,13 @@ interface ResultsViewerProps {
 export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQuery, onSelectPrompt }) => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
 
-  // Parse structured data from raw LLM responses
   const parsedPlan = React.useMemo(() => parseTripResponse(query, data, baseQuery), [query, data, baseQuery]);
 
   const tabs: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
     {
       id: 'overview',
       label: 'Trip Overview',
-      icon: <Sparkles className="h-4 w-4" />,
+      icon: <Compass className="h-4 w-4" />,
     },
     {
       id: 'itinerary',
@@ -58,16 +57,12 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
   ];
 
   return (
-    <div className="w-full space-y-6">
-      {/* 1. Trip Header */}
-      <TripHeader
-        plan={parsedPlan}
-        rawResponse={data}
-      />
+    <div className="w-full space-y-5">
+      <TripHeader plan={parsedPlan} rawResponse={data} />
 
-      {/* 2. Visual Navigation Tabs */}
-      <div className="bg-slate-900/60 p-1.5 rounded-2xl border border-slate-800/80 backdrop-blur-xl overflow-x-auto scrollbar-none">
-        <nav className="flex space-x-1.5 min-w-max">
+      {/* Tabs */}
+      <div className="overflow-x-auto scrollbar-none rounded-full border border-line bg-cream p-1.5 shadow-paper">
+        <nav className="flex min-w-max space-x-1.5">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -75,10 +70,10 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 ${
+                className={`flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition-all duration-200 sm:text-sm ${
                   isActive
-                    ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20 border border-blue-500'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent'
+                    ? 'border border-terracotta bg-terracotta text-cream shadow-paper'
+                    : 'border border-transparent text-muted hover:bg-paper hover:text-ink'
                 }`}
               >
                 {tab.icon}
@@ -89,141 +84,140 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
         </nav>
       </div>
 
-      {/* 3. Visual Content Panels */}
       <div className="transition-all duration-300">
         {activeTab === 'overview' && (
-          <div className="space-y-6">
-            {/* Quick Glimpse Cards: Itinerary + Transit + Stays + Climate */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="space-y-5">
+            {/* Quick glimpse cards */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 
-              {/* Daily Schedule Preview */}
+              {/* Itinerary */}
               <div
                 onClick={() => setActiveTab('itinerary')}
-                className="cursor-pointer group p-5 rounded-3xl bg-slate-900/80 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 transition-all duration-200 flex flex-col justify-between"
+                className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
               >
                 <div>
-                  <div className="flex items-center justify-between text-xs text-blue-400 font-bold uppercase tracking-wider mb-2">
+                  <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-terracotta">
                     <span className="flex items-center gap-1.5">
                       <Calendar className="h-3.5 w-3.5" />
                       <span>Itinerary</span>
                     </span>
-                    <span className="text-slate-500 font-normal">{parsedPlan.durationLabel}</span>
+                    <span className="font-normal text-muted">{parsedPlan.durationLabel}</span>
                   </div>
-                  <h4 className="text-base font-bold text-white group-hover:text-blue-300 transition-colors">
+                  <h4 className="font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
                     {parsedPlan.itineraryDays[0]?.title || 'Day-by-Day Itinerary'}
                   </h4>
-                  <p className="text-xs text-slate-400 mt-1 line-clamp-3 leading-relaxed">
+                  <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
                     {parsedPlan.itineraryDays[0]?.morning || parsedPlan.itineraryDays[0]?.rawText.slice(0, 120) || ''}
                   </p>
                 </div>
-                <div className="pt-4 mt-4 border-t border-slate-800/80 flex items-center justify-between text-xs text-blue-400 font-semibold group-hover:translate-x-0.5 transition-transform">
-                  <span>Explore Schedule</span>
+                <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs font-semibold text-terracotta transition-transform group-hover:translate-x-0.5">
+                  <span>Explore schedule</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </div>
               </div>
 
-              {/* Transit & Flights Preview */}
+              {/* Transit */}
               <div
                 onClick={() => setActiveTab('flights')}
-                className="cursor-pointer group p-5 rounded-3xl bg-slate-900/80 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 transition-all duration-200 flex flex-col justify-between"
+                className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
               >
                 <div>
-                  <div className="flex items-center justify-between text-xs text-blue-400 font-bold uppercase tracking-wider mb-2">
+                  <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-inkblue">
                     <span className="flex items-center gap-1.5">
                       <Route className="h-3.5 w-3.5" />
                       <span>{parsedPlan.flights.primaryMode ? `Transit (${parsedPlan.flights.primaryMode})` : 'Transit & Flights'}</span>
                     </span>
                     {(parsedPlan.flights.fareRange || parsedPlan.flights.trainOption?.fareRange) && (
-                      <span className="text-emerald-400 font-semibold">
+                      <span className="font-semibold text-forest">
                         {parsedPlan.flights.fareRange || parsedPlan.flights.trainOption?.fareRange}
                       </span>
                     )}
                   </div>
-                  <h4 className="text-base font-bold text-white group-hover:text-blue-300 transition-colors">
+                  <h4 className="font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
                     {parsedPlan.flights.modeRecommendation
                       ? (parsedPlan.flights.primaryMode ? `Recommended: ${parsedPlan.flights.primaryMode}` : parsedPlan.flights.duration || 'Transit Route')
                       : parsedPlan.flights.duration || 'Transit Information'}
                   </h4>
-                  <p className="text-xs text-slate-400 mt-1 line-clamp-3 leading-relaxed">
+                  <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
                     {parsedPlan.flights.modeRecommendation || parsedPlan.flights.airlines?.join(', ') || parsedPlan.flights.seasonTips || ''}
                   </p>
                 </div>
-                <div className="pt-4 mt-4 border-t border-slate-800/80 flex items-center justify-between text-xs text-blue-400 font-semibold group-hover:translate-x-0.5 transition-transform">
-                  <span>View Transit Details</span>
+                <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs font-semibold text-terracotta transition-transform group-hover:translate-x-0.5">
+                  <span>View transit details</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </div>
               </div>
 
-              {/* Accommodations Preview */}
+              {/* Stays */}
               <div
                 onClick={() => setActiveTab('hotels')}
-                className="cursor-pointer group p-5 rounded-3xl bg-slate-900/80 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 transition-all duration-200 flex flex-col justify-between"
+                className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
               >
                 <div>
-                  <div className="flex items-center justify-between text-xs text-purple-400 font-bold uppercase tracking-wider mb-2">
+                  <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#8A5A00]">
                     <span className="flex items-center gap-1.5">
                       <Hotel className="h-3.5 w-3.5" />
                       <span>Stays</span>
                     </span>
-                    <span className="text-slate-500 font-normal">{parsedPlan.hotels.length} Options</span>
+                    <span className="font-normal text-muted">{parsedPlan.hotels.length} options</span>
                   </div>
-                  <h4 className="text-base font-bold text-white group-hover:text-purple-300 transition-colors">
+                  <h4 className="font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
                     {parsedPlan.hotels[0]?.name || 'Accommodations'}
                   </h4>
-                  <p className="text-xs text-slate-400 mt-1 line-clamp-3 leading-relaxed">
+                  <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
                     {parsedPlan.hotels[0]?.location || parsedPlan.hotels[0]?.description.slice(0, 120) || ''}
                   </p>
                 </div>
-                <div className="pt-4 mt-4 border-t border-slate-800/80 flex items-center justify-between text-xs text-purple-400 font-semibold group-hover:translate-x-0.5 transition-transform">
-                  <span>Browse Stays</span>
+                <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs font-semibold text-terracotta transition-transform group-hover:translate-x-0.5">
+                  <span>Browse stays</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </div>
               </div>
 
-              {/* Climate & Packing Preview */}
+              {/* Climate */}
               <div
                 onClick={() => setActiveTab('weather')}
-                className="cursor-pointer group p-5 rounded-3xl bg-slate-900/80 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 transition-all duration-200 flex flex-col justify-between"
+                className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
               >
                 <div>
-                  <div className="flex items-center justify-between text-xs text-amber-400 font-bold uppercase tracking-wider mb-2">
+                  <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#8A5A00]">
                     <span className="flex items-center gap-1.5">
                       <CloudSun className="h-3.5 w-3.5" />
                       <span>Climate</span>
                     </span>
                     {parsedPlan.weather.temperature && (
-                      <span className="text-amber-300 font-semibold">{parsedPlan.weather.temperature}</span>
+                      <span className="font-semibold text-[#8A5A00]">{parsedPlan.weather.temperature}</span>
                     )}
                   </div>
-                  <h4 className="text-base font-bold text-white group-hover:text-amber-300 transition-colors">
+                  <h4 className="font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
                     {parsedPlan.weather.currentConditions || 'Weather & Packing'}
                   </h4>
-                  <p className="text-xs text-slate-400 mt-1 line-clamp-3 leading-relaxed">
+                  <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
                     {parsedPlan.weather.forecastSummary || `${parsedPlan.weather.packingList.length} essential items in packing list`}
                   </p>
                 </div>
-                <div className="pt-4 mt-4 border-t border-slate-800/80 flex items-center justify-between text-xs text-amber-400 font-semibold group-hover:translate-x-0.5 transition-transform">
-                  <span>Check Packing List</span>
+                <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs font-semibold text-terracotta transition-transform group-hover:translate-x-0.5">
+                  <span>Check packing list</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </div>
               </div>
 
             </div>
 
-            {/* Recommendations & Tips */}
+            {/* Tips */}
             {parsedPlan.recommendations && parsedPlan.recommendations.length > 0 && (
-              <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-4">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-400">
-                  <Sparkles className="h-4 w-4" />
-                  <span>Helpful Travel Tips</span>
+              <div className="space-y-4 rounded-2xl border border-line bg-cream p-6 shadow-paper">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-terracotta">
+                  <Compass className="h-4 w-4" />
+                  <span>Travel notes</span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {parsedPlan.recommendations.map((rec, i) => (
                     <div
                       key={i}
-                      className="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800/80 text-xs text-slate-300 leading-relaxed flex items-start gap-2.5"
+                      className="flex items-start gap-2.5 rounded-xl border border-line bg-paper p-3.5 text-xs leading-relaxed text-ink/80"
                     >
-                      <span className="h-1.5 w-1.5 rounded-full bg-blue-400 mt-1.5 flex-shrink-0" />
+                      <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-marigold" />
                       <span>{rec}</span>
                     </div>
                   ))}
@@ -231,15 +225,15 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
               </div>
             )}
 
-            {/* Suggested Next Steps / Follow-up Suggestions */}
+            {/* Suggested next steps */}
             {parsedPlan.followupSuggestions && parsedPlan.followupSuggestions.length > 0 && (
-              <div className="p-6 rounded-3xl bg-gradient-to-br from-indigo-950/30 to-slate-900/90 border border-indigo-500/20 shadow-xl space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-400">
+              <div className="space-y-3 rounded-2xl border border-line bg-cream p-6 shadow-paper">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-terracotta">
                   <Sliders className="h-4 w-4" />
-                  <span>Suggested Next Steps</span>
+                  <span>Suggested next steps</span>
                 </div>
-                <p className="text-xs text-slate-400">
-                  Click a suggestion to explore local spots or adjust your schedule:
+                <p className="text-xs text-muted">
+                  Click a suggestion to explore local spots or adjust your schedule.
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1">
                   {parsedPlan.followupSuggestions.map((suggestion, i) => (
@@ -247,10 +241,10 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
                       key={i}
                       type="button"
                       onClick={() => onSelectPrompt?.(suggestion)}
-                      className="text-left px-3.5 py-2 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/25 hover:border-indigo-500/50 text-xs font-medium text-indigo-200 transition-all flex items-center gap-2 group cursor-pointer"
+                      className="group flex cursor-pointer items-center gap-2 rounded-full border border-terracotta/20 bg-terracotta/5 px-3.5 py-2 text-left text-xs font-medium text-ink transition-all hover:border-terracotta/40 hover:text-terracotta"
                     >
                       <span>{suggestion}</span>
-                      <ArrowRight className="h-3 w-3 text-indigo-400 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                      <ArrowRight className="h-3 w-3 text-terracotta opacity-60 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
                     </button>
                   ))}
                 </div>
@@ -290,4 +284,3 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
     </div>
   );
 };
-
