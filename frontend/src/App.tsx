@@ -104,6 +104,7 @@ export const App: React.FC = () => {
 
   // When user has submitted a query or messages exist, switch from centered landing to active chat mode
   const hasStarted = messages.length > 0 || isProcessing || !!error;
+  const hasPlanningInput = Boolean(query.trim());
 
   const latestAssistantMessage = [...messages].reverse().find(m => m.role === 'assistant');
   const latestResults = latestAssistantMessage?.data;
@@ -488,7 +489,7 @@ export const App: React.FC = () => {
                     onKeyDown={handleKeyDown}
                     disabled={isProcessing}
                     rows={3}
-                    placeholder="Where do you want to go? e.g., Plan a 7-day trip to Tokyo and Kyoto in late October for 2 people, mid-range budget, interested in food, shrines, and scenic rail trips..."
+                    placeholder="Where do you want to go? e.g., Plan a 7-day Rajasthan trip from Delhi in November for two, mid-range budget, heritage hotels, forts, local food, and train travel..."
                     className="w-full bg-transparent text-sm sm:text-base text-slate-100 placeholder:text-slate-500 focus:outline-none resize-none pr-12 leading-relaxed"
                   />
                 </div>
@@ -501,7 +502,7 @@ export const App: React.FC = () => {
 
                   <button
                     type="submit"
-                    disabled={!query.trim() || isProcessing}
+                    disabled={!hasPlanningInput || isProcessing}
                     className="ml-auto inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-blue-500/25 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
                   >
                     {isProcessing ? (

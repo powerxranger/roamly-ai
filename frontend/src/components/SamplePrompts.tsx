@@ -8,28 +8,28 @@ interface SamplePromptsProps {
 
 const SAMPLE_PROMPTS = [
   {
-    title: 'Tokyo & Kyoto Culture',
-    query: 'Plan a 7-day trip to Tokyo and Kyoto in late October for two people, mid-range budget, interested in food, shrines, and scenic rail trips.',
-    emoji: '⛩️',
+    title: 'Rajasthan Heritage Trail',
+    query: 'Plan a 7-day trip to Rajasthan from Delhi in November for two people, mid-range INR budget, interested in heritage hotels, forts, and local food. Prefer trains and road travel between Jaipur, Jodhpur, and Udaipur.',
+    emoji: '🏰',
+    tag: 'Heritage & Rail',
+  },
+  {
+    title: 'Goa Weekend Escape',
+    query: 'Plan a 4-day Goa weekend from Mumbai in December for a couple, boutique stay, beaches, seafood, and nightlife, with a budget of ₹40,000.',
+    emoji: '🏖️',
+    tag: 'Weekend',
+  },
+  {
+    title: 'Japan Cherry Blossoms',
+    query: 'Plan a 7-day trip to Tokyo and Kyoto from Delhi in late March for two people, mid-range budget, interested in food, temples, and cherry blossoms.',
+    emoji: '🌸',
     tag: 'Culture & Food',
   },
   {
-    title: 'Amalfi Coast & Rome',
-    query: 'Plan a 5-day romantic trip to Rome and the Amalfi Coast for a couple, focusing on coastal views, local pasta, and historic sights.',
-    emoji: '🍋',
-    tag: 'Romantic',
-  },
-  {
-    title: 'Iceland Aurora & Springs',
-    query: 'Plan a 6-day adventure around Iceland in November for 2 friends, seeking northern lights, geothermal springs, and waterfalls.',
-    emoji: '🌌',
-    tag: 'Adventure',
-  },
-  {
-    title: 'Bali Villa Getaway',
-    query: 'Plan a 4-day tropical vacation to Bali (Ubud and Seminyak) with private villa recommendations, beaches, and cafe culture.',
-    emoji: '🌿',
-    tag: 'Retreat',
+    title: 'Kerala Family Escape',
+    query: 'Plan a 5-day Kerala trip from Bangalore in January for a family with two kids, mid-range budget, vegetarian food, a houseboat stay, and a relaxed pace.',
+    emoji: '🛶',
+    tag: 'Family & Nature',
   },
 ];
 

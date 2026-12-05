@@ -238,3 +238,5 @@ export interface TripRecord extends TripSummary {
   messages?: StoredTurn[];
   plan: TravelPlanPayload | null;
 }
+
+
