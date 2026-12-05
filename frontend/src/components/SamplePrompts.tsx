@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { getDestinationImage } from '../api';
 
 interface SamplePromptsProps {
   onSelectPrompt: (prompt: string) => void;
@@ -13,50 +12,33 @@ const SAMPLE_PROMPTS = [
     query: 'Plan a 5-day romantic trip to Paris from New York in April for a couple, mid-range budget around $2,800, boutique hotel, cafés, museums, and a Seine evening cruise.',
     emoji: '🗼',
     tag: 'Romantic',
-    imageQuery: 'Paris',
+    image: '/postcards/paris.jpg',
   },
   {
     title: 'Thailand Island Escape',
     query: 'Plan a 10-day Thailand trip from Sydney in February for two people, mid-range budget around $2,000, Bangkok, Phuket, and Koh Lanta, with beaches, street food, and island hopping.',
     emoji: '🏝️',
     tag: 'Coastal',
-    imageQuery: 'Phuket',
+    image: '/postcards/thailand.jpg',
   },
   {
     title: 'Japan Cherry Blossoms',
     query: 'Plan a 7-day trip to Tokyo and Kyoto from Singapore in late March for two people, mid-range budget, interested in food, temples, and cherry blossoms. Prefer trains between cities.',
     emoji: '🌸',
     tag: 'Spring',
-    imageQuery: 'Kyoto',
+    image: '/postcards/japan.jpg',
   },
   {
     title: 'Rajasthan Heritage Trail',
     query: 'Plan a 7-day trip to Rajasthan from Delhi in November for two people, mid-range budget, interested in heritage hotels, forts, and local food. Prefer trains and road travel between Jaipur, Jodhpur, and Udaipur.',
     emoji: '🏰',
     tag: 'Heritage & Rail',
-    imageQuery: 'Jaipur',
+    image: '/postcards/rajasthan.jpg',
   },
 ];
 
 export const SamplePrompts: React.FC<SamplePromptsProps> = ({ onSelectPrompt, disabled }) => {
-  const [images, setImages] = useState<Record<string, string | null>>({});
   const [failed, setFailed] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    let cancelled = false;
-
-    SAMPLE_PROMPTS.forEach((sample) => {
-      getDestinationImage(sample.imageQuery).then((url) => {
-        if (!cancelled) {
-          setImages((prev) => ({ ...prev, [sample.imageQuery]: url }));
-        }
-      });
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   return (
     <div className="w-full">
@@ -72,8 +54,7 @@ export const SamplePrompts: React.FC<SamplePromptsProps> = ({ onSelectPrompt, di
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {SAMPLE_PROMPTS.map((sample) => {
-          const image = images[sample.imageQuery];
-          const showImage = Boolean(image) && !failed[sample.imageQuery];
+          const showImage = Boolean(sample.image) && !failed[sample.title];
 
           return (
             <button
@@ -86,12 +67,12 @@ export const SamplePrompts: React.FC<SamplePromptsProps> = ({ onSelectPrompt, di
               <div className="relative h-32 w-full overflow-hidden bg-paper">
                 {showImage ? (
                   <img
-                    src={image as string}
-                    alt={sample.imageQuery}
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
+                    src={sample.image}
+                    alt={sample.title}
+                    loading="eager"
+                    decoding="async"
                     onError={() =>
-                      setFailed((prev) => ({ ...prev, [sample.imageQuery]: true }))
+                      setFailed((prev) => ({ ...prev, [sample.title]: true }))
                     }
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
@@ -129,6 +110,19 @@ export const SamplePrompts: React.FC<SamplePromptsProps> = ({ onSelectPrompt, di
           );
         })}
       </div>
+
+      <p className="mt-2.5 px-1 text-[10px] text-muted/80">
+        Photos via{' '}
+        <a
+          href="https://commons.wikimedia.org"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 hover:text-terracotta"
+        >
+          Wikimedia Commons
+        </a>
+        .
+      </p>
     </div>
   );
 };
