@@ -1,86 +1,200 @@
 # Roamly AI ✈️
 
-A multi-agent AI travel planner powered by LangGraph. Describe the trip you want in plain English and get back flights, hotels, weather, and a complete day-by-day itinerary - researched for you in about a minute.
+**Describe a trip in plain English. Roamly researches flights, stays, and weather in parallel, then builds a complete day-by-day plan.**
+
+**Live demo →** [roamly-frontend-eight.vercel.app](https://roamly-frontend-eight.vercel.app/)
+
+[![Live demo](https://img.shields.io/badge/Live_demo-Visit-2F5D3A?style=flat-square)](https://roamly-frontend-eight.vercel.app/)
+
+[![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C)](https://langchain-ai.github.io/langgraph/)
+[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=0B1220)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+
+![Roamly landing page](docs/screenshots/landing.png)
 
 ---
 
 ## 🧐 About
 
-Planning a trip usually means juggling multiple browser tabs: one for flights, another for hotels, a third for weather, and a notes app trying to fit it all together. **Roamly AI** streamlines this into a unified agentic workflow.
+Planning a trip usually means juggling browser tabs: flights in one, hotels in another, weather in a third, and a notes app trying to hold it together. Roamly turns that into one conversation.
 
-You describe your travel desires in natural language:
-> *"Plan a 7-day trip to Tokyo and Kyoto in late October for two people, mid-range budget, interested in food and temples"*
+> *"Plan a 7-day trip to Tokyo and Kyoto in late spring for two people, mid-range budget, interested in food, temples, and cherry blossoms."*
 
-A team of specialized agents handles the research:
-- 🧭 **Router Agent**: Analyzes travel intent, pre-formulates search queries, and selects the ideal execution path.
-- 🛡️ **Guardrail Agent**: Intercepts out-of-scope queries and asks clarifying questions for ambiguous requests (e.g. missing origins).
-- 💡 **Local Advisor Agent**: Fast 1-hop local recommendations and travel Q&A grounded in active itinerary context without full pipeline re-runs.
-- ✈️ **Transit Agent**: Identifies multi-modal transit options across air, rail, and driving with fare ranges and route logistics.
-- 🏨 **Hotel Agent**: Discovers accommodations matching destination, style, and budget parameters.
-- 🌤️ **Weather Agent**: FastMCP-powered meteorological forecasts and climate-grounded packing tips.
-- 🗺️ **Itinerary Agent**: Creates realistic daily schedules and directly synthesizes the complete, structured `TripPlan`.
+A semantic router decides what kind of request it is, then either asks a clarifying question, answers from local context, or sends three research scouts out in parallel. The result streams back as a structured plan with transit, hotels, weather, a day-by-day itinerary, and follow-up suggestions.
+
+**Architecture page:** run the app and open **`/architecture.html`** for the full system map (also embedded below).
+
+![Roamly system architecture](docs/screenshots/architecture.png)
 
 ---
 
-## 🚀 Getting Started
+## ✨ What makes it interesting
+
+- **Semantic routing, not keyword matching.** A structured LLM call classifies intent and picks one of three execution paths.
+- **Parallel research with a barrier fan-in.** Flight, hotel, and weather scouts run concurrently; the itinerary agent waits for all three before synthesizing.
+- **Typed state end to end.** Pydantic models replace regex scraping, so every agent reads and writes the same validated shape.
+- **MCP at the edges.** Tavily is called over streamable HTTP; weather runs against a local FastMCP stdio server.
+- **Provider fallback with hard timeouts.** DeepSeek Flash is primary; Gemini Flash is the emergency fallback. A slow provider cannot hang the request indefinitely.
+- **Durable, browser-scoped state.** LangGraph checkpoints and saved trips live in SQLite. No sign-in: a bearer guest token ties trips to the device, and cross-profile thread access is rejected.
+- **Streaming UX.** Server-Sent Events report each node as it completes, so the UI can show the pipeline moving instead of a blank spinner.
+
+---
+
+## 🧠 Execution paths
+
+| Path | Trigger | Flow | Cost |
+| --- | --- | --- | --- |
+| **Guardrail** | Off-topic, prompt injection, vague region, missing origin | `router → guardrail → END` | 2 LLM calls |
+| **Advisor** | Food, neighborhoods, follow-up Q&A | `router → advisor → END` | 2 LLM calls |
+| **Planning** | New trip or surgical modification | `router → fan-out → [flight, hotel, weather] → itinerary → END` | 5 LLM calls |
+
+The three research scouts only depend on the initial intent, which is why they can fan out. The itinerary agent is the fan-in barrier: it combines all three streams into the final `TripPlan`, budget, and next-step suggestions.
+
+### Agents
+
+| Agent | Responsibility |
+| --- | --- |
+| **Router** | Classifies intent, extracts destination/origin, chooses the path |
+| **Guardrail** | Declines out-of-scope work, narrows broad regions, asks for missing origin |
+| **Advisor** | Grounded local recommendations using the active itinerary + Tavily |
+| **Flight & transit** | Compares air, rail, and road options with fares and terminals |
+| **Hotel scout** | Three stays across luxury, boutique, and value tiers |
+| **Weather** | Primary-city extraction, OpenWeather forecast, packing notes |
+| **Itinerary** | Fan-in synthesis of the full structured plan |
+
+---
+
+## 🛠️ Tech stack
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| Orchestration | **LangGraph** | Conditional routing, parallel fan-out, checkpointed threads |
+| API | **FastAPI** | Async streaming, typed request models, simple deployment |
+| Models | **DeepSeek Flash → Gemini Flash** | Paid primary with a single, explicit fallback |
+| Tooling | **FastMCP** | Typed tools over stdio (weather) and HTTP (Tavily) |
+| State | **SQLite + aiosqlite** | Zero-config local persistence behind a swappable seam |
+| Frontend | **React + Vite + TypeScript + Tailwind** | Fast iteration and a component-driven results view |
+| Streaming | **SSE** | Node-by-node progress without WebSocket overhead |
+
+---
+
+## 🚀 Quick start
 
 ### Prerequisites
 
-- **Python >= 3.11**
-- **[uv](https://docs.astral.sh/uv/)** (recommended package manager)
-- **API Keys**:
-  - [DeepSeek](https://platform.deepseek.com/) (Primary LLM: deepseek-flash, paid key) receives every call first. [Google Gemini](https://aistudio.google.com/) (gemini-3.6-flash) is the optional emergency fallback. At least one LLM key is required.
-  - [Tavily](https://tavily.com/) (Web search for transit and hotels)
-  - [OpenWeather](https://openweathermap.org/api) (Multi-day weather forecasts)
+- **Python ≥ 3.11** and **[uv](https://docs.astral.sh/uv/)**
+- **Node.js 18+**
+- API keys: [DeepSeek](https://platform.deepseek.com/) (primary), optional [Gemini](https://aistudio.google.com/) fallback, [Tavily](https://tavily.com/), and [OpenWeather](https://openweathermap.org/api)
 
-### Quick Start
+### 1. Backend
 
-#### 1. Backend (FastAPI + LangGraph)
 ```bash
 cd backend
-# Fill in your API keys in .env
-cp .env.example .env
-
-# Run FastAPI backend server
+cp .env.example .env      # Windows: copy .env.example .env
+# Fill in DEEPSEEK_API_KEY, TAVILY_API_KEY, OPENWEATHER_API_KEY
 uv run python main.py
 ```
-Backend API will be running at **http://127.0.0.1:8000** (Swagger docs at `/docs`).
 
-#### 2. Frontend (React + Vite + TypeScript)
+The API runs at **http://127.0.0.1:8000** with Swagger at `/docs`.
+
+### 2. Frontend
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Frontend will be running at **http://localhost:5173**.
+
+The app runs at **http://localhost:5173**. Vite proxies `/api` and `/health` to the backend, so no local CORS setup is needed.
+
+> Bare minimum to boot: one LLM key, plus Tavily and OpenWeather for the full planning path. Missing research keys degrade individual sections rather than crashing the request.
 
 ---
 
-## 🐳 Docker Deployment
-
-To run via Docker Compose:
+## 🧪 Tests
 
 ```bash
 cd backend
-docker compose up -d
+uv run python -m unittest discover -s tests -q
+```
+
+48 backend tests cover persistence, trip history, transcripts, model fallback, the Pydantic architecture, destination imagery, and API behavior.
+
+```bash
+cd frontend
+npm run build
 ```
 
 ---
 
-## 🛠️ Architecture
+## 🚢 Deployment
 
-- **Backend**: FastAPI, LangGraph, LangChain, FastMCP (Model Context Protocol)
-- **Agent Orchestration**: Dynamic 3-path state machine:
-  - Path 1: Guardrail short-circuit (`router_agent -> guardrail_agent -> END`)
-  - Path 2: Fast advisor (`router_agent -> advisor_agent -> END`)
-  - Path 3: Planning research fan-out (`router_agent -> scout_fanout -> [flight_agent, hotel_agent, weather_agent] -> itinerary_agent -> END`)
-- **LLM Engine**: Multi-provider with one shared priority chain for every call: DeepSeek (`deepseek-flash`) → Gemini (`gemini-3.6-flash`). The paid DeepSeek key handles all planning, routing, guardrail and advisory calls first; Gemini is the sole emergency fallback. Either provider can be used alone when the other key is not configured.
-- **Data Integrations**:
-  - Live Transit & Hotels: Tavily Search MCP
-  - Weather & Forecasts: Custom OpenWeather FastMCP stdio server
-- **Cost & Latency Optimization**: Streamlined scout execution with pre-formulated search queries (5 LLM calls per planning request)
-- **State & Memory**: Durable SQLite checkpointer (`AsyncSqliteSaver`) via LangGraph, so threads survive restarts (`backend/data/roamly.sqlite`, override with `CHECKPOINT_DB_PATH`)
-- **Trip History**: Finished plans are saved to `backend/data/trips.sqlite` (`TRIPS_DB_PATH`) and reopened from the frontend's "My Trips" drawer
-- **Device Profiles**: No sign-in required. A browser-scoped bearer token (kept in `localStorage`) ties trips to that device; clearing browser data or switching devices starts a fresh profile
-- **Curated Examples**: Sample journeys span Japan, Thailand, France, and India, with mixed transit and budget styles
-- **Frontend**: Modern React (Vite + TypeScript + Tailwind CSS) with live agent execution pipeline visualization, tabbed travel breakdown, and decoupled deployment (Vercel + Render)
+The project is designed for a split deployment.
+
+| Piece | Platform | Configuration |
+| --- | --- | --- |
+| Frontend | **Vercel** | Root directory `frontend`; set `VITE_API_BASE_URL` to the Render API URL |
+| Backend | **Render** | Root directory `backend`; start `uvicorn main:app --host 0.0.0.0 --port $PORT`; health check `/health` |
+| State | **SQLite files** | `backend/data/roamly.sqlite` and `backend/data/trips.sqlite` |
+
+`render.yaml` and `frontend/vercel.json` are included. Environment variables for the backend:
+
+```env
+DEEPSEEK_API_KEY=...
+GEMINI_API_KEY=...            # optional fallback
+TAVILY_API_KEY=...
+OPENWEATHER_API_KEY=...
+CORS_ORIGINS=*                # or your Vercel origin
+```
+
+**Persistence caveat:** Render's default filesystem is ephemeral. For durable production history, attach a persistent disk or replace the SQLite stores with Postgres. Both are isolated behind `src/clients/checkpointer.py` and `src/db/trips.py`, so the graph and API do not change.
+
+---
+
+## 🧭 Design decisions
+
+- **Three paths instead of one pipeline.** Most travel messages do not need full research. Short-circuiting guardrails and local Q&A keeps latency and cost down.
+- **Pydantic over parsing.** Every agent boundary is a validated model, which makes the graph debuggable and removes fragile string handling.
+- **Fan-out, then a barrier.** Parallel scouts cut wall-clock time, while the itinerary agent still receives a complete picture.
+- **Explicit fallback, not a router.** DeepSeek is always first, Gemini is always second. One predictable order is easier to reason about than provider scoring.
+- **Guest tokens instead of accounts.** The demo stays frictionless while still scoping trips to a browser profile. The storage layer can be swapped for real auth later.
+- **Best-effort everything at the edges.** History, imagery, and individual research tools must never take down a planning request.
+
+---
+
+## 📁 Project structure
+
+```text
+roamly-ai/
+├── backend/
+│   ├── main.py                 # FastAPI app, SSE endpoint, guest auth
+│   ├── src/
+│   │   ├── agents/             # router, guardrail, advisor, scouts, itinerary
+│   │   ├── graph/              # graph wiring, shared state, runner
+│   │   ├── clients/            # LLM chain, SQLite checkpointer, images
+│   │   ├── db/                 # trip history + transcript store
+│   │   └── mcp_servers/        # Tavily HTTP and weather stdio servers
+│   └── tests/                  # 48 unit/integration tests
+├── frontend/
+│   ├── src/components/         # landing, chat, results, drawers
+│   ├── public/architecture.html
+│   └── vercel.json
+├── docs/screenshots/
+└── render.yaml
+```
+
+---
+
+## 🚧 Known limits / next steps
+
+- SQLite is ideal for a portfolio demo but not for multi-instance production; Postgres is the next persistence step.
+- Guest profiles are device-scoped by design. Real accounts and shareable public trip links are not implemented yet.
+- The four sample postcards use CC-licensed Wikimedia photos, resized and bundled locally. See [`frontend/public/postcards/CREDITS.md`](frontend/public/postcards/CREDITS.md). A production build would use a licensed image provider.
+- The sample set is intentionally small: Paris, Thailand, Japan, and Rajasthan.
+
+---
+
+Built as an exploration of agentic orchestration, typed state, and streaming UX.
