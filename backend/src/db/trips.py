@@ -13,7 +13,9 @@ best effort; history never fails a travel response.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
+import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -46,6 +48,14 @@ CREATE TABLE IF NOT EXISTS trips (
     updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_trips_updated_at ON trips (updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    is_guest INTEGER NOT NULL DEFAULT 1,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    last_seen_at TEXT
+);
 """
 
 
@@ -110,6 +120,73 @@ def _get_lock() -> asyncio.Lock:
     return _write_lock
 
 
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+async def create_guest_user() -> dict[str, str]:
+    """Create a guest profile and return its one-time bearer token.
+
+    Only the token hash is stored. The first guest created on a store claims
+    any trips that were saved before profiles existed, so upgrading does not
+    orphan local history.
+    """
+    conn = _get_connection()
+
+    if conn is None:
+        raise RuntimeError("Trip store is not initialized.")
+
+    token = secrets.token_urlsafe(32)
+    token_hash = _hash_token(token)
+    user_id = f"usr_{secrets.token_hex(12)}"
+    now = datetime.now(timezone.utc).isoformat()
+
+    async with _get_lock():
+        cursor = await conn.execute("SELECT COUNT(*) FROM users")
+        row = await cursor.fetchone()
+        await cursor.close()
+        existing_users = int(row[0]) if row else 0
+
+        await conn.execute(
+            """
+            INSERT INTO users (id, is_guest, token_hash, created_at, last_seen_at)
+            VALUES (?, 1, ?, ?, ?)
+            """,
+            (user_id, token_hash, now, now),
+        )
+
+        if existing_users == 0:
+            cursor = await conn.execute(
+                "UPDATE trips SET user_id = ? WHERE user_id IS NULL",
+                (user_id,),
+            )
+            claimed = cursor.rowcount
+            await cursor.close()
+            if claimed:
+                print(f"[Trips] Claimed {claimed} legacy trip(s) for the first guest")
+
+        await conn.commit()
+
+    return {"id": user_id, "token": token}
+
+
+async def get_user_by_token(token: str) -> dict[str, Any] | None:
+    """Resolve a guest bearer token, or None when it is unknown."""
+    conn = _get_connection()
+
+    if conn is None or not token:
+        return None
+
+    cursor = await conn.execute(
+        "SELECT id, is_guest, created_at, last_seen_at FROM users WHERE token_hash = ?",
+        (_hash_token(token),),
+    )
+    row = await cursor.fetchone()
+    await cursor.close()
+
+    return dict(row) if row else None
+
+
 def _parse_json(value: Any, fallback: Any) -> Any:
     if not value:
         return fallback
@@ -146,8 +223,8 @@ def _transcript(row: dict[str, Any], plan: Any) -> list[dict[str, Any]]:
     return []
 
 
-async def list_trips(limit: int = 50) -> list[dict[str, Any]]:
-    """Return completed trips, newest first, without their plan payloads."""
+async def list_trips(user_id: str, limit: int = 50) -> list[dict[str, Any]]:
+    """Return this guest's trips, newest first, without plan payloads."""
     conn = _get_connection()
     if conn is None:
         return []
@@ -160,10 +237,11 @@ async def list_trips(limit: int = 50) -> list[dict[str, Any]]:
                estimated_budget, status, created_at, updated_at, query,
                messages_json
         FROM trips
+        WHERE user_id = ?
         ORDER BY updated_at DESC
         LIMIT ?
         """,
-        (safe_limit,),
+        (user_id, safe_limit),
     )
     rows = await cursor.fetchall()
     await cursor.close()
@@ -204,16 +282,28 @@ async def list_trips(limit: int = 50) -> list[dict[str, Any]]:
     return trips
 
 
-async def get_trip(thread_id: str) -> dict[str, Any] | None:
-    """Return a trip including its parsed plan and full transcript."""
+async def get_trip(
+    thread_id: str, user_id: str | None = None
+) -> dict[str, Any] | None:
+    """Return a trip including its parsed plan and full transcript.
+
+    Pass ``user_id`` for request-facing reads; omit it for internal jobs.
+    """
     conn = _get_connection()
     if conn is None:
         return None
 
-    cursor = await conn.execute(
-        "SELECT * FROM trips WHERE thread_id = ?",
-        (thread_id,),
-    )
+    if user_id is None:
+        cursor = await conn.execute(
+            "SELECT * FROM trips WHERE thread_id = ?",
+            (thread_id,),
+        )
+    else:
+        cursor = await conn.execute(
+            "SELECT * FROM trips WHERE thread_id = ? AND user_id = ?",
+            (thread_id, user_id),
+        )
+
     row = await cursor.fetchone()
     await cursor.close()
 
@@ -266,17 +356,21 @@ async def update_trip_transcript(
         await conn.commit()
 
 
-async def delete_trip(thread_id: str) -> bool:
+async def delete_trip(thread_id: str, user_id: str | None = None) -> bool:
     """Delete a trip. Returns True when a row was removed."""
     conn = _get_connection()
     if conn is None:
         return False
 
+    if user_id is None:
+        query = "DELETE FROM trips WHERE thread_id = ?"
+        params: tuple[Any, ...] = (thread_id,)
+    else:
+        query = "DELETE FROM trips WHERE thread_id = ? AND user_id = ?"
+        params = (thread_id, user_id)
+
     async with _get_lock():
-        cursor = await conn.execute(
-            "DELETE FROM trips WHERE thread_id = ?",
-            (thread_id,),
-        )
+        cursor = await conn.execute(query, params)
         await conn.commit()
         removed = cursor.rowcount > 0
         await cursor.close()
@@ -330,7 +424,7 @@ def _draft_title(query: str, destination: str) -> str:
     return text if len(text) <= 60 else text[:57].rstrip() + "..."
 
 
-async def save_trip_from_result(result: dict[str, Any]) -> None:
+async def save_trip_from_result(result: dict[str, Any], user_id: str) -> None:
     """Append one conversation turn and, when present, update the trip plan.
 
     Planning runs update the structured plan and mark the trip completed.
@@ -339,7 +433,7 @@ async def save_trip_from_result(result: dict[str, Any]) -> None:
     """
     conn = _get_connection()
 
-    if conn is None:
+    if conn is None or not user_id:
         return
 
     thread_id = result.get("thread_id")
@@ -361,6 +455,17 @@ async def save_trip_from_result(result: dict[str, Any]) -> None:
             row = await cursor.fetchone()
             await cursor.close()
             existing = dict(row) if row else None
+
+            if (
+                existing
+                and existing.get("user_id")
+                and existing["user_id"] != user_id
+            ):
+                print(
+                    f"[Trips] Refusing to overwrite trip '{thread_id}' "
+                    "owned by another profile"
+                )
+                return
 
             messages = (
                 _parse_json(existing.get("messages_json"), []) if existing else []
@@ -423,6 +528,7 @@ async def save_trip_from_result(result: dict[str, Any]) -> None:
                 )
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(thread_id) DO UPDATE SET
+                    user_id = excluded.user_id,
                     query = excluded.query,
                     title = excluded.title,
                     destination = excluded.destination,
@@ -438,7 +544,7 @@ async def save_trip_from_result(result: dict[str, Any]) -> None:
                 """,
                 (
                     thread_id,
-                    (existing or {}).get("user_id"),
+                    user_id,
                     latest_query,
                     title,
                     destination,

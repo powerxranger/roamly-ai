@@ -223,7 +223,7 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
         </div>
 
         <p className="pt-4 mt-4 border-t border-slate-800 text-[11px] text-slate-500 leading-relaxed">
-          Sessions are saved automatically after each turn. Reopen a draft to continue where you left off, or a completed trip to restore its full plan.
+          Sessions are saved automatically after each turn. Trips are stored on this device; clearing browser data or switching devices starts a fresh profile.
         </p>
       </div>
     </div>

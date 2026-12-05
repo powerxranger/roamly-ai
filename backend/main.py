@@ -4,7 +4,7 @@ import traceback
 from contextlib import asynccontextmanager
 
 import uvicorn
-from fastapi import FastAPI, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
@@ -12,8 +12,10 @@ from pydantic import BaseModel
 from src.clients.checkpointer import close_checkpointer, init_checkpointer
 from src.db.trips import (
     close_trips_db,
+    create_guest_user,
     delete_trip,
     get_trip,
+    get_user_by_token,
     init_trips_db,
     list_trips,
 )
@@ -89,6 +91,20 @@ class TravelRequest(BaseModel):
     stream: bool = False
 
 
+async def require_user(authorization: str | None = Header(default=None)) -> dict:
+    """Resolve the browser-scoped guest token on protected endpoints."""
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="A guest token is required.")
+
+    token = authorization.split(" ", 1)[1].strip()
+    user = await get_user_by_token(token)
+
+    if user is None:
+        raise HTTPException(status_code=401, detail="Invalid guest token.")
+
+    return user
+
+
 @app.get("/")
 async def root():
     return {
@@ -161,11 +177,36 @@ async def health_check():
 
 
 # =========================
+# Guest profiles
+# =========================
+
+@app.post("/api/guest")
+async def create_guest():
+    """Create a browser-scoped guest profile and return its bearer token."""
+    try:
+        guest = await create_guest_user()
+    except RuntimeError as exc:
+        return JSONResponse(
+            status_code=503,
+            content={"success": False, "error": str(exc)},
+        )
+
+    return {
+        "success": True,
+        "user_id": guest["id"],
+        "token": guest["token"],
+    }
+
+
+# =========================
 # Planning
 # =========================
 
 @app.post("/api/travel/stream")
-async def travel_planner_stream(request_data: TravelRequest):
+async def travel_planner_stream(
+    request_data: TravelRequest,
+    user=Depends(require_user),
+):
     """Server-Sent Events (SSE) streaming endpoint for real-time multi-agent execution."""
     user_message = request_data.message.strip()
 
@@ -182,9 +223,17 @@ async def travel_planner_stream(request_data: TravelRequest):
         try:
             async for event_payload in astream_travel_agent(
                 user_input=user_message,
-                thread_id=request_data.thread_id
+                thread_id=request_data.thread_id,
+                user_id=user["id"],
             ):
                 yield f"data: {json.dumps(event_payload)}\n\n"
+        except PermissionError as e:
+            err_dict = {
+                "event": "error",
+                "status_code": 403,
+                "error": str(e),
+            }
+            yield f"data: {json.dumps(err_dict)}\n\n"
         except ValueError as e:
             missing_keys = []
             if not DEEPSEEK_API_KEY and not GEMINI_API_KEY:
@@ -228,9 +277,12 @@ async def travel_planner_stream(request_data: TravelRequest):
 
 
 @app.post("/api/travel")
-async def travel_planner(request_data: TravelRequest):
+async def travel_planner(
+    request_data: TravelRequest,
+    user=Depends(require_user),
+):
     if request_data.stream:
-        return await travel_planner_stream(request_data)
+        return await travel_planner_stream(request_data, user)
 
     try:
         user_message = request_data.message.strip()
@@ -246,7 +298,8 @@ async def travel_planner(request_data: TravelRequest):
 
         result = await arun_travel_agent(
             user_input=user_message,
-            thread_id=request_data.thread_id
+            thread_id=request_data.thread_id,
+            user_id=user["id"],
         )
 
         return JSONResponse(
@@ -264,6 +317,12 @@ async def travel_planner(request_data: TravelRequest):
                 "followup_suggestions": result.get("followup_suggestions", []),
                 "llm_calls": result["llm_calls"],
             }
+        )
+
+    except PermissionError as e:
+        return JSONResponse(
+            status_code=403,
+            content={"success": False, "error": str(e)},
         )
 
     except ValueError as e:
@@ -309,15 +368,15 @@ async def travel_planner(request_data: TravelRequest):
 # =========================
 
 @app.get("/api/trips")
-async def read_trips(limit: int = 50):
-    """List saved trips, newest first."""
-    return {"success": True, "trips": await list_trips(limit)}
+async def read_trips(user=Depends(require_user), limit: int = 50):
+    """List this guest's saved trips, newest first."""
+    return {"success": True, "trips": await list_trips(user["id"], limit)}
 
 
 @app.get("/api/trips/{thread_id}")
-async def read_trip(thread_id: str):
+async def read_trip(thread_id: str, user=Depends(require_user)):
     """Return one saved trip, including its full structured plan."""
-    trip = await get_trip(thread_id)
+    trip = await get_trip(thread_id, user["id"])
     if trip is None:
         return JSONResponse(
             status_code=404,
@@ -327,9 +386,9 @@ async def read_trip(thread_id: str):
 
 
 @app.delete("/api/trips/{thread_id}")
-async def remove_trip(thread_id: str):
-    """Delete a saved trip."""
-    if not await delete_trip(thread_id):
+async def remove_trip(thread_id: str, user=Depends(require_user)):
+    """Delete one of this guest's saved trips."""
+    if not await delete_trip(thread_id, user["id"]):
         return JSONResponse(
             status_code=404,
             content={"success": False, "error": "Trip not found."},

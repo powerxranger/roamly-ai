@@ -9,6 +9,7 @@ from langchain_core.messages import AnyMessage, HumanMessage
 class TravelState(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], operator.add]
     user_query: str
+    user_id: str
     flight_results: str
     hotel_results: str
     weather_results: str
@@ -33,11 +34,12 @@ class TravelState(TypedDict, total=False):
     response_type: Optional[str]
 
 
-def initial_state(user_query: str) -> TravelState:
+def initial_state(user_query: str, user_id: str = "") -> TravelState:
     """Build the empty state the graph starts from."""
     return {
         "messages": [HumanMessage(content=user_query)],
         "user_query": user_query,
+        "user_id": user_id,
         "flight_results": "",
         "hotel_results": "",
         "weather_results": "",

@@ -1,5 +1,6 @@
-"""Tests for the saved-trip history and transcript repository (Phase 1b)."""
+"""Tests for trip history, transcripts, and guest-profile scoping."""
 
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,6 +8,9 @@ from pathlib import Path
 import aiosqlite
 
 from src.db import trips as trips_db
+from src.graph.runner import _prepare_graph_input
+
+USER = "user-1"
 
 
 def _plan(**overrides):
@@ -22,6 +26,10 @@ def _plan(**overrides):
     return plan
 
 
+async def _save(result, user_id=USER):
+    await trips_db.save_trip_from_result(result, user_id)
+
+
 class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         await trips_db.close_trips_db()
@@ -31,7 +39,7 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
             try:
                 await trips_db.init_trips_db(str(Path(tmp) / "trips.sqlite"))
 
-                await trips_db.save_trip_from_result(
+                await _save(
                     {
                         "thread_id": "thread-1",
                         "query": "Plan a trip to Kyoto",
@@ -41,8 +49,7 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
                     }
                 )
 
-                # Same thread should update the trip and append a new turn pair.
-                await trips_db.save_trip_from_result(
+                await _save(
                     {
                         "thread_id": "thread-1",
                         "query": "Make it two days longer",
@@ -52,12 +59,12 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
                     }
                 )
 
-                listed = await trips_db.list_trips()
+                listed = await trips_db.list_trips(USER)
                 self.assertEqual(len(listed), 1)
                 self.assertEqual(listed[0]["destination"], "Kyoto")
                 self.assertEqual(listed[0]["duration_label"], "7 Days")
 
-                trip = await trips_db.get_trip("thread-1")
+                trip = await trips_db.get_trip("thread-1", USER)
                 self.assertIsNotNone(trip)
                 self.assertEqual(trip["plan"]["estimated_budget"], "$1,500")
                 self.assertEqual(trip["query"], "Make it two days longer")
@@ -74,21 +81,18 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(messages[1]["plan"]["estimated_budget"], "$1,200")
                 self.assertEqual(messages[3]["plan"]["estimated_budget"], "$1,500")
 
-                self.assertTrue(await trips_db.delete_trip("thread-1"))
-                self.assertIsNone(await trips_db.get_trip("thread-1"))
-                self.assertFalse(await trips_db.delete_trip("thread-1"))
+                self.assertTrue(await trips_db.delete_trip("thread-1", USER))
+                self.assertIsNone(await trips_db.get_trip("thread-1", USER))
+                self.assertFalse(await trips_db.delete_trip("thread-1", USER))
             finally:
-                # Windows cannot delete the temp file while aiosqlite holds it.
                 await trips_db.close_trips_db()
 
     async def test_clarification_before_plan_is_kept(self):
-        """A clarification turn must survive into the final saved transcript."""
         with tempfile.TemporaryDirectory() as tmp:
             try:
                 await trips_db.init_trips_db(str(Path(tmp) / "trips.sqlite"))
 
-                # First turn: incomplete request -> clarification, no plan yet.
-                await trips_db.save_trip_from_result(
+                await _save(
                     {
                         "thread_id": "thread-3",
                         "query": "Plan a trip to Boston",
@@ -99,14 +103,12 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
                     }
                 )
 
-                # The conversation is saved as a resumable draft.
-                drafts = await trips_db.list_trips()
+                drafts = await trips_db.list_trips(USER)
                 self.assertEqual(len(drafts), 1)
                 self.assertEqual(drafts[0]["status"], "draft")
                 self.assertIn("Boston", drafts[0]["title"])
 
-                # Second turn: details supplied -> plan generated.
-                await trips_db.save_trip_from_result(
+                await _save(
                     {
                         "thread_id": "thread-3",
                         "query": "From Delhi, 4 days, moderate budget",
@@ -118,11 +120,11 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
                     }
                 )
 
-                listed = await trips_db.list_trips()
+                listed = await trips_db.list_trips(USER)
                 self.assertEqual(len(listed), 1)
                 self.assertEqual(listed[0]["status"], "completed")
 
-                trip = await trips_db.get_trip("thread-3")
+                trip = await trips_db.get_trip("thread-3", USER)
                 self.assertEqual(len(trip["messages"]), 4)
                 self.assertEqual(trip["messages"][0]["content"], "Plan a trip to Boston")
                 self.assertEqual(
@@ -142,7 +144,7 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             try:
                 await trips_db.init_trips_db(str(Path(tmp) / "trips.sqlite"))
-                await trips_db.save_trip_from_result(
+                await _save(
                     {
                         "thread_id": "thread-2",
                         "query": "Plan Kyoto",
@@ -151,9 +153,7 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
                     }
                 )
 
-                # A chat follow-up can retain the previous plan in graph state,
-                # but it must not overwrite the saved plan.
-                await trips_db.save_trip_from_result(
+                await _save(
                     {
                         "thread_id": "thread-2",
                         "query": "What is the weather?",
@@ -163,7 +163,7 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
                     }
                 )
 
-                trip = await trips_db.get_trip("thread-2")
+                trip = await trips_db.get_trip("thread-2", USER)
                 self.assertEqual(trip["query"], "Plan Kyoto")
                 self.assertEqual(trip["plan"]["estimated_budget"], "$1,200")
                 self.assertEqual(len(trip["messages"]), 4)
@@ -178,7 +178,7 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             try:
                 await trips_db.init_trips_db(str(Path(tmp) / "trips.sqlite"))
-                await trips_db.save_trip_from_result(
+                await _save(
                     {
                         "thread_id": "thread-chat",
                         "query": "What are the best ramen spots in Tokyo?",
@@ -189,7 +189,7 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
                     }
                 )
 
-                listed = await trips_db.list_trips()
+                listed = await trips_db.list_trips(USER)
                 self.assertEqual(len(listed), 1)
                 self.assertEqual(listed[0]["status"], "draft")
                 self.assertEqual(
@@ -197,7 +197,7 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
                     "What are the best ramen spots in Tokyo?",
                 )
 
-                trip = await trips_db.get_trip("thread-chat")
+                trip = await trips_db.get_trip("thread-chat", USER)
                 self.assertIsNone(trip["plan"])
                 self.assertEqual(len(trip["messages"]), 2)
                 self.assertEqual(trip["messages"][0]["role"], "user")
@@ -217,19 +217,135 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
                     "answer": "Here is your plan.",
                     "plan": _plan(),
                 }
-                await trips_db.save_trip_from_result(payload)
-                await trips_db.save_trip_from_result(payload)
+                await _save(payload)
+                await _save(payload)
 
-                trip = await trips_db.get_trip("thread-4")
+                trip = await trips_db.get_trip("thread-4", USER)
                 self.assertEqual(len(trip["messages"]), 2)
             finally:
                 await trips_db.close_trips_db()
+
+    async def test_guest_token_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                await trips_db.init_trips_db(str(Path(tmp) / "trips.sqlite"))
+
+                guest = await trips_db.create_guest_user()
+                self.assertTrue(guest["token"])
+                self.assertTrue(guest["id"].startswith("usr_"))
+
+                user = await trips_db.get_user_by_token(guest["token"])
+                self.assertIsNotNone(user)
+                self.assertEqual(user["id"], guest["id"])
+                self.assertEqual(user["is_guest"], 1)
+
+                self.assertIsNone(await trips_db.get_user_by_token("not-a-token"))
+
+                # The raw token must never be stored.
+                async with aiosqlite.connect(str(Path(tmp) / "trips.sqlite")) as conn:
+                    cursor = await conn.execute("SELECT token_hash FROM users")
+                    stored = (await cursor.fetchone())[0]
+                    await cursor.close()
+                self.assertEqual(stored, hashlib.sha256(guest["token"].encode()).hexdigest())
+                self.assertNotEqual(stored, guest["token"])
+            finally:
+                await trips_db.close_trips_db()
+
+    async def test_trips_are_scoped_to_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                await trips_db.init_trips_db(str(Path(tmp) / "trips.sqlite"))
+
+                alice = await trips_db.create_guest_user()
+                bob = await trips_db.create_guest_user()
+
+                await _save(
+                    {
+                        "thread_id": "alice-thread",
+                        "query": "Plan Kyoto",
+                        "answer": "Alice plan",
+                        "plan": _plan(),
+                    },
+                    alice["id"],
+                )
+                await _save(
+                    {
+                        "thread_id": "bob-thread",
+                        "query": "Plan Rome",
+                        "answer": "Bob plan",
+                        "plan": _plan(destination_title="Rome"),
+                    },
+                    bob["id"],
+                )
+
+                alice_trips = await trips_db.list_trips(alice["id"])
+                bob_trips = await trips_db.list_trips(bob["id"])
+                self.assertEqual([t["thread_id"] for t in alice_trips], ["alice-thread"])
+                self.assertEqual([t["thread_id"] for t in bob_trips], ["bob-thread"])
+
+                self.assertIsNone(await trips_db.get_trip("alice-thread", bob["id"]))
+                self.assertFalse(await trips_db.delete_trip("alice-thread", bob["id"]))
+                self.assertIsNotNone(await trips_db.get_trip("alice-thread", alice["id"]))
+
+                # Bob cannot overwrite Alice's trip even with the right thread id.
+                await _save(
+                    {
+                        "thread_id": "alice-thread",
+                        "query": "Hijack",
+                        "answer": "Hijacked",
+                        "plan": _plan(),
+                    },
+                    bob["id"],
+                )
+                alice_trip = await trips_db.get_trip("alice-thread", alice["id"])
+                self.assertEqual(alice_trip["query"], "Plan Kyoto")
+            finally:
+                await trips_db.close_trips_db()
+
+    async def test_first_guest_claims_legacy_trips(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                db_path = str(Path(tmp) / "trips.sqlite")
+                await trips_db.init_trips_db(db_path)
+
+                await _save(
+                    {
+                        "thread_id": "legacy-thread",
+                        "query": "Old trip",
+                        "answer": "Old answer",
+                        "plan": _plan(),
+                    },
+                    "legacy-user",
+                )
+
+                async with aiosqlite.connect(db_path) as conn:
+                    await conn.execute(
+                        "UPDATE trips SET user_id = NULL WHERE thread_id = ?",
+                        ("legacy-thread",),
+                    )
+                    await conn.commit()
+
+                guest = await trips_db.create_guest_user()
+
+                claimed = await trips_db.get_trip("legacy-thread", guest["id"])
+                self.assertIsNotNone(claimed)
+                listed = await trips_db.list_trips(guest["id"])
+                self.assertEqual([t["thread_id"] for t in listed], ["legacy-thread"])
+            finally:
+                await trips_db.close_trips_db()
+
+    def test_prepare_graph_input_rejects_other_profile(self):
+        with self.assertRaises(PermissionError):
+            _prepare_graph_input(
+                "hello",
+                {"user_id": "alice", "user_query": "hi"},
+                "bob",
+            )
 
     async def test_migrates_old_store_and_synthesizes_transcript(self):
         with tempfile.TemporaryDirectory() as tmp:
             db_path = str(Path(tmp) / "trips.sqlite")
 
-            # Simulate a database created before the transcript column existed.
             async with aiosqlite.connect(db_path) as conn:
                 await conn.executescript(
                     """

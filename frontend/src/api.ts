@@ -25,6 +25,97 @@ export class ApiError extends Error {
   }
 }
 
+// Browser-scoped guest profile. The token is a bearer secret: clearing site
+// data or switching browsers/devices starts a fresh profile.
+const GUEST_TOKEN_KEY = 'roamly_guest_token';
+let guestTokenPromise: Promise<string> | null = null;
+
+function readGuestToken(): string | null {
+  try {
+    return localStorage.getItem(GUEST_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function clearGuestToken(): void {
+  try {
+    localStorage.removeItem(GUEST_TOKEN_KEY);
+  } catch {
+    // Storage is best effort (private mode, quota).
+  }
+}
+
+async function requestGuestToken(): Promise<string> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${BASE_URL}/api/guest`, { method: 'POST' });
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'Network error';
+    throw new ApiError(`Could not start a guest profile. (${errorMsg})`, 0);
+  }
+
+  let data: any;
+  try {
+    data = await response.json();
+  } catch {
+    // fall through to the status error below
+  }
+
+  if (!response.ok || !data?.success || !data?.token) {
+    throw new ApiError(
+      data?.error || `Could not start a guest profile (HTTP ${response.status}).`,
+      response.status
+    );
+  }
+
+  try {
+    localStorage.setItem(GUEST_TOKEN_KEY, data.token);
+  } catch {
+    // Storage is best effort; the in-memory request still succeeds.
+  }
+
+  return data.token as string;
+}
+
+export async function ensureGuestToken(): Promise<string> {
+  const existing = readGuestToken();
+  if (existing) return existing;
+
+  if (!guestTokenPromise) {
+    guestTokenPromise = requestGuestToken().finally(() => {
+      guestTokenPromise = null;
+    });
+  }
+
+  return guestTokenPromise;
+}
+
+async function authFetch(
+  input: string,
+  init: RequestInit = {},
+  retry = true
+): Promise<Response> {
+  const token = await ensureGuestToken();
+  const headers = new Headers(init.headers || {});
+  headers.set('Authorization', `Bearer ${token}`);
+
+  const response = await fetch(input, { ...init, headers });
+
+  // A server reset or cleared profile store invalidates the old token. Mint a
+  // fresh guest once and retry the request.
+  if (response.status === 401 && retry) {
+    clearGuestToken();
+    const fresh = await ensureGuestToken();
+    const retryHeaders = new Headers(init.headers || {});
+    retryHeaders.set('Authorization', `Bearer ${fresh}`);
+    return fetch(input, { ...init, headers: retryHeaders });
+  }
+
+  return response;
+}
+
 export async function checkHealth(): Promise<HealthResponse> {
   const url = `${BASE_URL}/health`;
   const response = await fetch(url);
@@ -39,7 +130,7 @@ export async function planTravel(request: TravelRequest): Promise<TravelSuccessR
 
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await authFetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -73,7 +164,7 @@ export async function planTravel(request: TravelRequest): Promise<TravelSuccessR
 }
 
 export async function listTrips(): Promise<TripSummary[]> {
-  const response = await fetch(`${BASE_URL}/api/trips`);
+  const response = await authFetch(`${BASE_URL}/api/trips`);
 
   let data: any;
   try {
@@ -90,7 +181,9 @@ export async function listTrips(): Promise<TripSummary[]> {
 }
 
 export async function getTrip(threadId: string): Promise<TripRecord> {
-  const response = await fetch(`${BASE_URL}/api/trips/${encodeURIComponent(threadId)}`);
+  const response = await authFetch(
+    `${BASE_URL}/api/trips/${encodeURIComponent(threadId)}`
+  );
 
   let data: any;
   try {
@@ -107,9 +200,10 @@ export async function getTrip(threadId: string): Promise<TripRecord> {
 }
 
 export async function deleteTrip(threadId: string): Promise<void> {
-  const response = await fetch(`${BASE_URL}/api/trips/${encodeURIComponent(threadId)}`, {
-    method: 'DELETE',
-  });
+  const response = await authFetch(
+    `${BASE_URL}/api/trips/${encodeURIComponent(threadId)}`,
+    { method: 'DELETE' }
+  );
 
   if (!response.ok) {
     let data: any;
@@ -130,7 +224,7 @@ export async function planTravelStream(
 
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await authFetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

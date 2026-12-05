@@ -1079,7 +1079,11 @@ class TestPydanticArchitecture(unittest.TestCase):
 
         async def collect_events():
             events = []
-            async for ev in astream_travel_agent("Plan a trip to Kyoto", thread_id="test_stream_123"):
+            async for ev in astream_travel_agent(
+                "Plan a trip to Kyoto",
+                thread_id="test_stream_123",
+                user_id="test-user",
+            ):
                 events.append(ev)
             return events
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plane, CheckCircle2, AlertTriangle, ExternalLink, GitFork, History } from 'lucide-react';
+import { Plane, CheckCircle2, AlertTriangle, ExternalLink, GitFork, History, Laptop } from 'lucide-react';
 
 interface NavbarProps {
   isOnline: boolean | null;
@@ -40,6 +40,15 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Right Navigation & Status Actions */}
         <div className="flex items-center gap-3">
+          {/* Device Profile Indicator */}
+          <span
+            title="No account needed. Trips are saved on this device. Clearing browser data or switching devices starts a fresh profile."
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-medium text-slate-400"
+          >
+            <Laptop className="h-3.5 w-3.5 text-slate-500" />
+            <span>This device</span>
+          </span>
+
           {/* Saved Trips Slide-Over Trigger */}
           {onOpenTrips && (
             <button

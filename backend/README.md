@@ -26,6 +26,7 @@ The backend service for **Roamly AI**, an agentic travel planning application po
   - Search queries pre-formulated during routing to minimize latency and token spend (5 LLM calls per full plan).
 - **Thread Persistence**: Durable SQLite checkpointer (`AsyncSqliteSaver`) preserving state across conversational turns and restarts, stored at `backend/data/roamly.sqlite` (override with `CHECKPOINT_DB_PATH`). Falls back to in-memory state in tests or if the store cannot be opened.
 - **Trip History**: Finished plans are saved to `backend/data/trips.sqlite` (`TRIPS_DB_PATH`) and exposed through `GET /api/trips`, `GET /api/trips/{thread_id}`, and `DELETE /api/trips/{thread_id}`. The frontend's "My Trips" drawer reopens them into the chat.
+- **Device Profiles**: `POST /api/guest` issues a high-entropy bearer token whose hash is stored in `users`. The browser keeps the raw token in `localStorage` and sends it as `Authorization: Bearer`. Travel and history endpoints require it and scope every query to that profile; the first profile claims trips created before profiles existed. Clear browser data or switch devices and you start a fresh profile.
 
 ---
 

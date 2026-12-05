@@ -16,7 +16,7 @@ import { TripsDrawer } from './components/TripsDrawer';
 import { UserMessageCard } from './components/UserMessageCard';
 import { AssistantMessageCard } from './components/AssistantMessageCard';
 import { PlannerTask, ChatMessage, StreamEvent, TravelSuccessResponse } from './types';
-import { checkHealth, planTravelStream, ApiError, getTrip } from './api';
+import { checkHealth, planTravelStream, ApiError, getTrip, ensureGuestToken } from './api';
 
 const THREAD_STORAGE_KEY = 'roamly_thread_id';
 
@@ -209,6 +209,13 @@ export const App: React.FC = () => {
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Create the browser-scoped guest profile before the first protected call.
+  useEffect(() => {
+    void ensureGuestToken().catch(() => {
+      // Requests retry / surface an error when the user acts.
+    });
   }, []);
 
   // Poll backend health on initial load and every 60s

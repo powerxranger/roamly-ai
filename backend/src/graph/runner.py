@@ -19,15 +19,28 @@ def _verify_llm_configured():
         )
 
 
-def _prepare_graph_input(user_input: str, existing_state: dict | None) -> dict:
+def _prepare_graph_input(
+    user_input: str,
+    existing_state: dict | None,
+    user_id: str,
+) -> dict:
     """Construct the graph input dictionary, preserving existing trip state on follow-ups."""
     if existing_state:
+        existing_user = existing_state.get("user_id")
+
+        # A thread id is not a secret. Refuse to load another profile's state.
+        if existing_user and existing_user != user_id:
+            raise PermissionError(
+                "This conversation belongs to a different profile."
+            )
+
         followup_history = list(existing_state.get("followup_history", []))
         followup_history.append(user_input)
 
         return {
             "messages": [HumanMessage(content=user_input)],
             "user_query": user_input,
+            "user_id": user_id,
             "destination": existing_state.get("destination", ""),
             "origin": existing_state.get("origin", ""),
             "travel_dates": existing_state.get("travel_dates"),
@@ -49,7 +62,7 @@ def _prepare_graph_input(user_input: str, existing_state: dict | None) -> dict:
             "response_type": "plan",
         }
 
-    return initial_state(user_input)
+    return initial_state(user_input, user_id)
 
 
 def _format_run_result(thread_id: str, result: dict, run_llm_calls: int | None = None) -> dict:
@@ -79,9 +92,16 @@ def _format_run_result(thread_id: str, result: dict, run_llm_calls: int | None =
     }
 
 
-async def arun_travel_agent(user_input: str, thread_id: str | None = None) -> dict:
+async def arun_travel_agent(
+    user_input: str,
+    thread_id: str | None = None,
+    user_id: str | None = None,
+) -> dict:
     """Async entry point running graph nodes in parallel."""
     _verify_llm_configured()
+
+    if not user_id:
+        raise PermissionError("A guest profile is required.")
 
     if not thread_id:
         thread_id = f"user_{uuid.uuid4().hex}"
@@ -105,7 +125,7 @@ async def arun_travel_agent(user_input: str, thread_id: str | None = None) -> di
         existing_state = None
         initial_llm_calls = 0
 
-    input_data = _prepare_graph_input(user_input, existing_state)
+    input_data = _prepare_graph_input(user_input, existing_state, user_id)
 
     result = await graph.ainvoke(
         input_data,
@@ -114,16 +134,20 @@ async def arun_travel_agent(user_input: str, thread_id: str | None = None) -> di
 
     run_llm_calls = max(result.get("llm_calls", 0) - initial_llm_calls, 0)
     formatted = _format_run_result(thread_id, result, run_llm_calls=run_llm_calls)
-    await save_trip_from_result(formatted)
+    await save_trip_from_result(formatted, user_id)
     return formatted
 
 
 async def astream_travel_agent(
     user_input: str,
     thread_id: str | None = None,
+    user_id: str | None = None,
 ) -> AsyncGenerator[dict, None]:
     """Async generator yielding real-time execution events as nodes complete in LangGraph."""
     _verify_llm_configured()
+
+    if not user_id:
+        raise PermissionError("A guest profile is required.")
 
     if not thread_id:
         thread_id = f"user_{uuid.uuid4().hex}"
@@ -147,7 +171,7 @@ async def astream_travel_agent(
         existing_state = None
         initial_llm_calls = 0
 
-    input_data = _prepare_graph_input(user_input, existing_state)
+    input_data = _prepare_graph_input(user_input, existing_state, user_id)
 
     yield {
         "event": "start",
@@ -185,7 +209,7 @@ async def astream_travel_agent(
     final_values = final_snapshot.values if final_snapshot else {}
     run_llm_calls = max(final_values.get("llm_calls", 0) - initial_llm_calls, 0)
     formatted_result = _format_run_result(thread_id, final_values, run_llm_calls=run_llm_calls)
-    await save_trip_from_result(formatted_result)
+    await save_trip_from_result(formatted_result, user_id)
 
     yield {
         "event": "complete",
@@ -193,6 +217,10 @@ async def astream_travel_agent(
     }
 
 
-def run_travel_agent(user_input: str, thread_id: str | None = None) -> dict:
+def run_travel_agent(
+    user_input: str,
+    thread_id: str | None = None,
+    user_id: str | None = None,
+) -> dict:
     """Synchronous convenience wrapper around arun_travel_agent."""
-    return asyncio.run(arun_travel_agent(user_input, thread_id))
+    return asyncio.run(arun_travel_agent(user_input, thread_id, user_id))
