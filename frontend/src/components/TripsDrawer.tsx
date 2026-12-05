@@ -95,7 +95,7 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-white tracking-tight">My Trips</h3>
-              <p className="text-xs text-slate-400">Saved plans you can reopen and refine</p>
+              <p className="text-xs text-slate-400">Saved plans and conversations you can reopen</p>
             </div>
           </div>
 
@@ -141,8 +141,8 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
                 <History className="h-6 w-6 text-slate-500" />
               </div>
               <p className="text-sm font-semibold text-slate-300">No saved trips yet</p>
-              <p className="mt-1 max-w-[240px] text-xs text-slate-500 leading-relaxed">
-                Generate a plan and it will appear here automatically. Then reopen it any time to keep refining.
+              <p className="mt-1 max-w-[250px] text-xs text-slate-500 leading-relaxed">
+                Start a conversation or generate a plan and it will appear here automatically. You can reopen it any time to continue.
               </p>
             </div>
           )}
@@ -171,6 +171,11 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
                       <h4 className="truncate text-sm font-semibold text-white group-hover:text-blue-200">
                         {trip.title || trip.destination}
                       </h4>
+                      {trip.status !== 'completed' && (
+                        <span className="flex-shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
+                          Draft
+                        </span>
+                      )}
                     </div>
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
@@ -218,7 +223,7 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
         </div>
 
         <p className="pt-4 mt-4 border-t border-slate-800 text-[11px] text-slate-500 leading-relaxed">
-          Trips are saved automatically after each plan. Reopening one restores its day-by-day itinerary, transit, stays, and climate.
+          Sessions are saved automatically after each turn. Reopen a draft to continue where you left off, or a completed trip to restore its full plan.
         </p>
       </div>
     </div>

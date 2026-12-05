@@ -157,9 +157,9 @@ async def list_trips(limit: int = 50) -> list[dict[str, Any]]:
     cursor = await conn.execute(
         """
         SELECT thread_id, title, destination, origin, duration_label,
-               estimated_budget, status, created_at, updated_at
+               estimated_budget, status, created_at, updated_at, query,
+               messages_json
         FROM trips
-        WHERE status = 'completed'
         ORDER BY updated_at DESC
         LIMIT ?
         """,
@@ -168,7 +168,40 @@ async def list_trips(limit: int = 50) -> list[dict[str, Any]]:
     rows = await cursor.fetchall()
     await cursor.close()
 
-    return [dict(row) for row in rows]
+    trips: list[dict[str, Any]] = []
+
+    for row in rows:
+        trip = dict(row)
+        messages = _parse_json(trip.pop("messages_json", None), [])
+        query = trip.pop("query", None)
+
+        # Older drafts may still carry a placeholder title; name them after
+        # the first thing the traveler asked so history stays recognisable.
+        if trip.get("status") != "completed" and trip.get("title") in (
+            None,
+            "",
+            "Unknown destination",
+            "Conversation",
+            "Untitled trip",
+        ):
+            first_user = next(
+                (
+                    message.get("content")
+                    for message in messages
+                    if isinstance(message, dict)
+                    and message.get("role") == "user"
+                    and message.get("content")
+                ),
+                None,
+            )
+            trip["title"] = _draft_title(
+                first_user or query or "",
+                trip.get("destination") or "Conversation",
+            )
+
+        trips.append(trip)
+
+    return trips
 
 
 async def get_trip(thread_id: str) -> dict[str, Any] | None:
@@ -287,6 +320,16 @@ def _is_duplicate_turn(
     )
 
 
+def _draft_title(query: str, destination: str) -> str:
+    """Name a plan-less session after the question that started it."""
+    text = (query or "").strip()
+
+    if not text:
+        return destination
+
+    return text if len(text) <= 60 else text[:57].rstrip() + "..."
+
+
 async def save_trip_from_result(result: dict[str, Any]) -> None:
     """Append one conversation turn and, when present, update the trip plan.
 
@@ -355,9 +398,11 @@ async def save_trip_from_result(result: dict[str, Any]) -> None:
                 destination = (
                     (existing or {}).get("destination")
                     or result.get("destination")
-                    or "Unknown destination"
+                    or "Conversation"
                 )
-                title = (existing or {}).get("title") or destination
+                title = (existing or {}).get("title") or _draft_title(
+                    query, destination
+                )
                 origin = (existing or {}).get("origin")
                 duration_label = (existing or {}).get("duration_label")
                 estimated_budget = (existing or {}).get("estimated_budget")

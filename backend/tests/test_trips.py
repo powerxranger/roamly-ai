@@ -99,8 +99,11 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
                     }
                 )
 
-                # Drafts are hidden until a plan exists.
-                self.assertEqual(await trips_db.list_trips(), [])
+                # The conversation is saved as a resumable draft.
+                drafts = await trips_db.list_trips()
+                self.assertEqual(len(drafts), 1)
+                self.assertEqual(drafts[0]["status"], "draft")
+                self.assertIn("Boston", drafts[0]["title"])
 
                 # Second turn: details supplied -> plan generated.
                 await trips_db.save_trip_from_result(
@@ -117,6 +120,7 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
 
                 listed = await trips_db.list_trips()
                 self.assertEqual(len(listed), 1)
+                self.assertEqual(listed[0]["status"], "completed")
 
                 trip = await trips_db.get_trip("thread-3")
                 self.assertEqual(len(trip["messages"]), 4)
@@ -167,6 +171,39 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(trip["messages"][3]["content"], "Sunny.")
                 self.assertEqual(trip["messages"][3]["response_type"], "conversation")
                 self.assertNotIn("plan", trip["messages"][3])
+            finally:
+                await trips_db.close_trips_db()
+
+    async def test_conversation_only_thread_is_a_resumable_draft(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                await trips_db.init_trips_db(str(Path(tmp) / "trips.sqlite"))
+                await trips_db.save_trip_from_result(
+                    {
+                        "thread_id": "thread-chat",
+                        "query": "What are the best ramen spots in Tokyo?",
+                        "answer": "Here are five spots...",
+                        "response_type": "conversation",
+                        "destination": "Tokyo",
+                        "plan": None,
+                    }
+                )
+
+                listed = await trips_db.list_trips()
+                self.assertEqual(len(listed), 1)
+                self.assertEqual(listed[0]["status"], "draft")
+                self.assertEqual(
+                    listed[0]["title"],
+                    "What are the best ramen spots in Tokyo?",
+                )
+
+                trip = await trips_db.get_trip("thread-chat")
+                self.assertIsNone(trip["plan"])
+                self.assertEqual(len(trip["messages"]), 2)
+                self.assertEqual(trip["messages"][0]["role"], "user")
+                self.assertEqual(
+                    trip["messages"][1]["response_type"], "conversation"
+                )
             finally:
                 await trips_db.close_trips_db()
 
