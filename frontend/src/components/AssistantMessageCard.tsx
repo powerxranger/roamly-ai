@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, GitFork, ArrowRight } from 'lucide-react';
+import { ArrowRight, Compass, GitFork } from 'lucide-react';
 import { TravelSuccessResponse } from '../types';
 import { ResultsViewer } from './ResultsViewer';
 import { MarkdownRenderer } from './MarkdownRenderer';
@@ -30,37 +30,37 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
 
   return (
     <div className="w-full space-y-4">
-      {/* Assistant Header Badge */}
+      {/* Assistant header */}
       <div className="flex items-center justify-between px-2">
         <div className="flex items-center gap-2">
-          <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-blue-500/20 to-indigo-500/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shadow-sm">
-            <Sparkles className="h-3.5 w-3.5" />
+          <div className="flex h-7 w-7 items-center justify-center rounded-full border border-terracotta/25 bg-terracotta/10 text-terracotta">
+            <Compass className="h-3.5 w-3.5" />
           </div>
-          <span className="text-xs font-bold text-white">Roamly AI</span>
-          <span className="text-xs text-slate-600">•</span>
-          <span className="text-[11px] text-slate-500 font-mono">{formattedTime}</span>
+          <span className="font-display text-sm font-semibold text-ink">Roamly</span>
+          <span className="text-xs text-muted/50">•</span>
+          <span className="font-mono text-[11px] text-muted">{formattedTime}</span>
         </div>
 
         {data && (
           <button
             type="button"
             onClick={onOpenSpecs}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-[11px] text-slate-300 hover:text-white transition"
-            title="Inspect Execution DAG and System Specs"
+            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-2.5 py-1 text-[11px] text-muted transition hover:border-terracotta/30 hover:text-ink"
+            title="Inspect the execution DAG and system specs"
           >
-            <GitFork className="h-3 w-3 text-indigo-400" />
+            <GitFork className="h-3 w-3 text-terracotta" />
             <span>
               {data.response_type === 'conversation'
                 ? data.llm_calls <= 1
-                  ? 'Guardrail Filter (Direct)'
-                  : 'Fast Advisor (1-Hop)'
+                  ? 'Guardrail filter'
+                  : 'Fast advisor'
                 : `${data.llm_calls} nodes executed`}
             </span>
           </button>
         )}
       </div>
 
-      {/* Structured Results or Conversational Markdown Response */}
+      {/* Structured plan or conversational markdown */}
       {data && data.response_type !== 'conversation' && data.plan ? (
         <ResultsViewer
           data={data}
@@ -70,15 +70,15 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
         />
       ) : (
         <div className="space-y-3">
-          <div className="rounded-3xl bg-slate-900/90 border border-slate-800 p-6 sm:p-7 shadow-2xl">
+          <div className="rounded-2xl border border-line bg-cream p-6 shadow-paper sm:p-7">
             <MarkdownRenderer content={content} />
           </div>
 
           {data?.followup_suggestions && data.followup_suggestions.length > 0 && (
-            <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/60 border border-slate-800/80 shadow-lg space-y-2.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-400">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Suggested Follow-ups</span>
+            <div className="space-y-2.5 rounded-2xl border border-line bg-cream/70 p-4 shadow-paper sm:p-5">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-terracotta">
+                <Compass className="h-3.5 w-3.5" />
+                <span>Suggested next stops</span>
               </div>
               <div className="flex flex-wrap gap-2 pt-0.5">
                 {data.followup_suggestions.map((suggestion, idx) => (
@@ -86,10 +86,10 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
                     key={idx}
                     type="button"
                     onClick={() => onSelectPrompt?.(suggestion)}
-                    className="text-left px-3.5 py-2 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 hover:border-blue-500/40 text-xs font-medium text-blue-200 hover:text-white transition-all flex items-center gap-2 group cursor-pointer"
+                    className="group flex cursor-pointer items-center gap-2 rounded-full border border-terracotta/20 bg-terracotta/5 px-3.5 py-2 text-left text-xs font-medium text-ink transition-all hover:border-terracotta/40 hover:text-terracotta"
                   >
                     <span>{suggestion}</span>
-                    <ArrowRight className="h-3 w-3 text-blue-400 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                    <ArrowRight className="h-3 w-3 text-terracotta opacity-60 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
                   </button>
                 ))}
               </div>

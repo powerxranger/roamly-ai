@@ -599,18 +599,18 @@ export const App: React.FC = () => {
 
               {/* Error Alert Card */}
               {error && (
-                <div className="p-5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 flex items-start gap-3 shadow-lg">
-                  <ShieldAlert className="h-5 w-5 text-rose-400 flex-shrink-0 mt-0.5" />
+                <div className="flex items-start gap-3 rounded-2xl border border-terracotta/30 bg-terracotta/[0.06] p-5 text-ink shadow-paper">
+                  <ShieldAlert className="mt-0.5 h-5 w-5 flex-shrink-0 text-terracotta" />
                   <div className="flex-1 text-xs sm:text-sm">
-                    <div className="font-semibold text-rose-200 mb-0.5">Planning Request Interrupted</div>
-                    <p className="text-rose-300/90 leading-relaxed">{error}</p>
+                    <div className="mb-0.5 font-display text-base font-semibold text-terracotta">Planning interrupted</div>
+                    <p className="leading-relaxed text-muted">{error}</p>
                     <button
                       type="button"
                       onClick={() => {
                         const lastUserMsg = [...messages].reverse().find(m => m.role === 'user');
                         if (lastUserMsg) handlePlanTrip(lastUserMsg.content, true);
                       }}
-                      className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-xs font-semibold text-rose-200 border border-rose-500/30 transition"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 py-1.5 text-xs font-semibold text-terracotta transition hover:bg-terracotta/15"
                     >
                       <RefreshCw className="h-3 w-3" />
                       <span>Retry Request</span>
@@ -635,7 +635,7 @@ export const App: React.FC = () => {
         <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 w-full max-w-3xl px-4 z-40 animate-in slide-in-from-bottom-6 duration-300">
           <form
             onSubmit={(e) => { e.preventDefault(); handlePlanTrip(); }}
-            className="flex items-center gap-2 p-2 sm:p-2.5 rounded-2xl bg-slate-900/95 border border-slate-700/80 shadow-2xl backdrop-blur-2xl ring-1 ring-white/10"
+            className="flex items-center gap-2 rounded-full border border-line bg-cream p-2 shadow-paper sm:p-2.5"
           >
             <input
               type="text"
@@ -644,13 +644,13 @@ export const App: React.FC = () => {
               onKeyDown={handleKeyDown}
               disabled={isProcessing}
               placeholder={isProcessing ? "Searching live travel information..." : "Ask a follow-up question... e.g. 'Add a day trip to Hakone on Day 4' or 'Switch to boutique stays under ₹15,000'"}
-              className="flex-1 bg-transparent px-3 py-1.5 text-xs sm:text-sm text-slate-100 placeholder:text-slate-400 focus:outline-none"
+              className="flex-1 bg-transparent px-3 py-1.5 text-xs text-ink placeholder:text-muted/70 focus:outline-none sm:text-sm"
             />
 
             <button
               type="submit"
               disabled={!query.trim() || isProcessing}
-              className="flex-shrink-0 inline-flex items-center justify-center p-2.5 sm:px-4 sm:py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md shadow-blue-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition"
+              className="flex-shrink-0 inline-flex items-center justify-center rounded-full bg-terracotta p-2.5 text-cream shadow-md shadow-terracotta/20 transition hover:bg-[#A84524] disabled:cursor-not-allowed disabled:opacity-40 sm:px-4 sm:py-2"
             >
               {isProcessing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

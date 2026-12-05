@@ -16,17 +16,17 @@ export const UserMessageCard: React.FC<UserMessageCardProps> = ({
   });
 
   return (
-    <div className="w-full rounded-2xl bg-slate-900/80 border border-slate-800 p-4 sm:p-5 shadow-lg backdrop-blur-md">
-      <div className="flex items-center justify-between pb-2.5 border-b border-slate-800/60 mb-2.5">
+    <div className="ml-auto w-full max-w-3xl rounded-2xl border border-terracotta/20 bg-terracotta/[0.06] p-4 shadow-paper sm:p-5">
+      <div className="mb-2.5 flex items-center justify-between border-b border-terracotta/15 pb-2.5">
         <div className="flex items-center gap-2">
-          <div className="h-6 w-6 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
+          <div className="flex h-6 w-6 items-center justify-center rounded-full border border-terracotta/25 bg-terracotta/10 text-terracotta">
             <User className="h-3.5 w-3.5" />
           </div>
-          <span className="text-xs font-semibold text-white">You</span>
+          <span className="text-xs font-semibold text-ink">You</span>
         </div>
-        <span className="text-[11px] text-slate-500 font-mono">{formattedTime}</span>
+        <span className="font-mono text-[11px] text-muted">{formattedTime}</span>
       </div>
-      <p className="text-sm sm:text-base text-slate-100 leading-relaxed whitespace-pre-wrap">
+      <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink sm:text-base">
         {content}
       </p>
     </div>

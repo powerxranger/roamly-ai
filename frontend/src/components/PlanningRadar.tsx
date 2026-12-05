@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plane, Hotel, CloudSun, Compass, CheckCircle2, Loader2 } from 'lucide-react';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import { PlannerTask } from '../types';
 
 interface PlanningRadarProps {
@@ -11,111 +11,94 @@ export const PlanningRadar: React.FC<PlanningRadarProps> = ({
   tasks,
   isProcessing,
 }) => {
-  const getIcon = (type: PlannerTask['icon']) => {
-    switch (type) {
-      case 'flight':
-        return <Plane className="h-4 w-4" />;
-      case 'hotel':
-        return <Hotel className="h-4 w-4" />;
-      case 'weather':
-        return <CloudSun className="h-4 w-4" />;
-      case 'itinerary':
-        return <Compass className="h-4 w-4" />;
-    }
-  };
-
-  const completedCount = tasks.filter(t => t.status === 'completed').length;
-  const progressPercent = Math.round((completedCount / tasks.length) * 100);
+  const completedCount = tasks.filter((task) => task.status === 'completed').length;
+  const progressPercent = tasks.length
+    ? Math.round((completedCount / tasks.length) * 100)
+    : 0;
 
   return (
-    <div className="w-full relative overflow-hidden rounded-3xl bg-gradient-to-b from-slate-900/90 to-slate-950/95 border border-slate-800/80 p-5 sm:p-7 shadow-2xl backdrop-blur-xl">
-      {/* Decorative ambient background glow */}
-      <div className="absolute top-0 right-1/4 w-72 h-72 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-1/4 w-72 h-72 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-
-      {/* Top Status Bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-800/60 relative z-10">
+    <div className="w-full rounded-2xl border border-line bg-cream p-5 shadow-paper sm:p-7">
+      <div className="mb-6 flex flex-col items-start justify-between gap-3 border-b border-line pb-4 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2.5">
-            <span className="flex h-2.5 w-2.5 relative">
+            <span className="relative flex h-2.5 w-2.5">
               {isProcessing && (
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-marigold opacity-75" />
               )}
-              <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${isProcessing ? 'bg-blue-500' : 'bg-emerald-500'}`} />
+              <span
+                className={`relative inline-flex h-2.5 w-2.5 rounded-full ${
+                  isProcessing ? 'bg-terracotta' : 'bg-forest'
+                }`}
+              />
             </span>
-            <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
-              {isProcessing ? 'Planning Your Trip' : 'Trip Plan Ready'}
+            <h3 className="font-display text-lg font-semibold text-ink">
+              {isProcessing ? 'On the way' : 'Plan ready'}
             </h3>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="mt-1 text-xs text-muted">
             {isProcessing
-              ? 'Searching live flights, hotels, weather, and daily activities.'
-              : 'All travel details gathered and organized into your plan.'}
+              ? 'Understanding the request, researching the route, then shaping the days.'
+              : 'Every stop on the route is complete.'}
           </p>
         </div>
 
-        {/* Progress pill */}
-        <div className="flex items-center gap-2 self-stretch sm:self-auto justify-end">
-          <div className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-800/80 text-blue-300 border border-slate-700/60">
-            {progressPercent}% Complete
-          </div>
-        </div>
+        <span className="rounded-full border border-line bg-paper px-3 py-1 font-mono text-[11px] font-semibold text-terracotta">
+          {progressPercent}%
+        </span>
       </div>
 
-      {/* Task Streams Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 relative z-10">
-        {tasks.map((task) => {
-          const isActive = task.status === 'in_progress';
-          const isDone = task.status === 'completed';
+      {/* Rail line */}
+      <div className="relative">
+        <div className="absolute bottom-4 left-4 top-4 border-l border-dashed border-line sm:bottom-auto sm:left-4 sm:right-4 sm:top-4 sm:h-px sm:border-l-0 sm:border-t" />
 
-          return (
-            <div
-              key={task.id}
-              className={`p-3.5 sm:p-4 rounded-2xl border transition-all duration-300 relative ${
-                isActive
-                  ? 'bg-blue-950/20 border-blue-500/50 shadow-lg shadow-blue-500/10'
-                  : isDone
-                  ? 'bg-slate-900/60 border-emerald-500/30'
-                  : 'bg-slate-900/30 border-slate-800/50 opacity-60'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3 min-w-0">
-                  <div
-                    className={`p-2.5 rounded-xl transition-colors ${
-                      isActive
-                        ? 'bg-blue-500 text-white shadow-md shadow-blue-500/30'
-                        : isDone
-                        ? 'bg-emerald-500/20 text-emerald-400'
-                        : 'bg-slate-800 text-slate-400'
-                    }`}
-                  >
-                    {getIcon(task.icon)}
-                  </div>
-                  <div className="min-w-0">
-                    <h4 className="text-xs sm:text-sm font-semibold text-white truncate">
-                      {task.label}
-                    </h4>
-                    <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-2 leading-relaxed">
-                      {task.sublabel}
-                    </p>
-                  </div>
-                </div>
+        <div className="relative grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {tasks.map((task, index) => {
+            const isActive = task.status === 'in_progress';
+            const isDone = task.status === 'completed';
 
-                {/* Status Icon */}
-                <div className="flex-shrink-0 pt-1">
-                  {isActive ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-blue-400" />
-                  ) : isDone ? (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            return (
+              <div key={task.id} className="relative flex gap-3 sm:flex-col">
+                <div
+                  className={`relative z-10 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border-2 ${
+                    isDone
+                      ? 'border-forest bg-forest text-cream'
+                      : isActive
+                      ? 'border-terracotta bg-terracotta text-cream'
+                      : 'border-line bg-paper text-muted'
+                  }`}
+                >
+                  {isDone ? (
+                    <CheckCircle2 className="h-4 w-4" />
+                  ) : isActive ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <div className="h-2 w-2 rounded-full bg-slate-700" />
+                    <span className="h-2 w-2 rounded-full bg-current" />
                   )}
                 </div>
+
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
+                    Stop {index + 1}
+                  </div>
+                  <h4
+                    className={`mt-1 text-sm font-semibold ${
+                      isActive
+                        ? 'text-terracotta'
+                        : isDone
+                        ? 'text-ink'
+                        : 'text-muted'
+                    }`}
+                  >
+                    {task.label}
+                  </h4>
+                  <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-muted">
+                    {task.sublabel}
+                  </p>
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
     </div>
   );

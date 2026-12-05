@@ -62,7 +62,7 @@
   @apply bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-indigo-300 to-sky-400;
 }
 
-/* Markdown prose rendering */
+/* Markdown prose rendering (on cream cards) */
 .markdown-content {
   line-height: 1.7;
 }
@@ -71,21 +71,22 @@
 .markdown-content h2,
 .markdown-content h3,
 .markdown-content h4 {
-  font-weight: 700;
-  color: #f1f5f9;
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 600;
+  color: #2A211A;
   margin-top: 1.5rem;
   margin-bottom: 0.75rem;
   letter-spacing: -0.015em;
 }
 
 .markdown-content h1 { font-size: 1.5rem; }
-.markdown-content h2 { font-size: 1.25rem; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 0.4rem; }
-.markdown-content h3 { font-size: 1.1rem; color: #93c5fd; }
-.markdown-content h4 { font-size: 1.0rem; color: #cbd5e1; }
+.markdown-content h2 { font-size: 1.25rem; border-bottom: 1px solid #E4D5C0; padding-bottom: 0.4rem; }
+.markdown-content h3 { font-size: 1.1rem; color: #C2542C; }
+.markdown-content h4 { font-size: 1rem; color: #5C4B3A; }
 
 .markdown-content p {
   margin-bottom: 0.9rem;
-  color: #cbd5e1;
+  color: #4A3C2E;
 }
 
 .markdown-content ul,
@@ -104,21 +105,27 @@
 
 .markdown-content li {
   margin-bottom: 0.4rem;
-  color: #cbd5e1;
+  color: #4A3C2E;
 }
 
 .markdown-content strong {
   font-weight: 600;
-  color: #ffffff;
+  color: #2A211A;
+}
+
+.markdown-content a {
+  color: #C2542C;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .markdown-content blockquote {
-  border-left: 3px solid #3b82f6;
+  border-left: 3px solid #C2542C;
   padding-left: 1rem;
   margin: 1rem 0;
-  color: #94a3b8;
+  color: #6B5A48;
   font-style: italic;
-  background: rgba(59, 130, 246, 0.05);
+  background: rgba(194, 84, 44, 0.06);
   border-radius: 0 0.5rem 0.5rem 0;
   padding-block: 0.5rem;
 }
@@ -133,25 +140,25 @@
 .markdown-content th,
 .markdown-content td {
   padding: 0.6rem 0.8rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid #E4D5C0;
 }
 
 .markdown-content th {
-  background: rgba(30, 41, 59, 0.7);
+  background: #F3E8D8;
   font-weight: 600;
-  color: #e2e8f0;
+  color: #2A211A;
   text-align: left;
 }
 
 .markdown-content td {
-  background: rgba(15, 23, 42, 0.4);
+  background: rgba(251, 246, 236, 0.6);
 }
 
 .markdown-content code {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'IBM Plex Mono', monospace;
   font-size: 0.85em;
-  background: rgba(30, 41, 59, 0.8);
-  color: #93c5fd;
+  background: #F3E8D8;
+  color: #A84524;
   padding: 0.15rem 0.4rem;
   border-radius: 0.25rem;
 }
