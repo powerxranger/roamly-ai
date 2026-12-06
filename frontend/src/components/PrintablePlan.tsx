@@ -18,6 +18,7 @@ import { TripOverview } from './TripOverview';
 import { FlightBoard } from './FlightBoard';
 import { HotelDeck } from './HotelDeck';
 import { WeatherWidget } from './WeatherWidget';
+import { EssentialsPanel, hasEssentialsContent } from './EssentialsPanel';
 
 interface PrintablePlanProps {
   plan: ParsedTripPlan;
@@ -242,6 +243,16 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
           printMode
         />
       </section>
+
+      {hasEssentialsContent(plan.essentials) && (
+        <section className="print-avoid mt-7">
+          <EssentialsPanel
+            essentials={plan.essentials}
+            destination={plan.destinationTitle}
+            printMode
+          />
+        </section>
+      )}
 
       {plan.recommendations.length > 0 && (
         <section className="print-avoid mt-7">

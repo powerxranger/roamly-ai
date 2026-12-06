@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { TravelSuccessResponse } from '../types';
+import { parseTripResponse } from './parser';
+
+function responseWithPlan(plan: TravelSuccessResponse['plan']): TravelSuccessResponse {
+  return {
+    success: true,
+    thread_id: 'thread-1',
+    answer: '',
+    plan,
+    flight_results: '',
+    hotel_results: '',
+    weather_results: '',
+    itinerary: '',
+    llm_calls: 1,
+  };
+}
+
+const basePlan = {
+  destination_title: 'Tokyo, Japan',
+  duration_label: '3 Days',
+  overview_summary: '',
+  flights: { raw_text: '' },
+  hotels: [],
+  itinerary_days: [],
+  weather: { packing_list: [], raw_text: '' },
+  recommendations: [],
+} satisfies NonNullable<TravelSuccessResponse['plan']>;
+
+describe('parseTripResponse essentials', () => {
+  it('maps the destination essentials payload', () => {
+    const data = responseWithPlan({
+      ...basePlan,
+      essentials: {
+        country_code: 'JP',
+        phrases: [
+          {
+            local: 'ありがとう',
+            english: 'Thank you',
+            pronunciation: 'a-ri-ga-to',
+            usage: 'Use it after a meal or a favor.',
+          },
+        ],
+        etiquette: ['Do not tip; good service is expected.'],
+        souvenirs: [
+          { item: 'Tenugui', where_to_buy: 'Asakusa', note: 'Light and packable.' },
+        ],
+        cash: {
+          currency: 'Japanese yen (JPY)',
+          daily_range: '¥8,000 - ¥12,000',
+          card_acceptance: 'Cards work in most shops, but many temples and small stalls are cash-only.',
+          notes: ['Withdraw from 7-Eleven ATMs.'],
+        },
+        emergency: [{ label: 'Police', number: '110' }],
+        emergency_note: 'Confirm locally on arrival.',
+      },
+    });
+
+    const parsed = parseTripResponse('Tokyo', data);
+
+    expect(parsed.essentials.countryCode).toBe('JP');
+    expect(parsed.essentials.phrases[0]).toEqual({
+      local: 'ありがとう',
+      english: 'Thank you',
+      pronunciation: 'a-ri-ga-to',
+      usage: 'Use it after a meal or a favor.',
+    });
+    expect(parsed.essentials.etiquette).toHaveLength(1);
+    expect(parsed.essentials.souvenirs[0].whereToBuy).toBe('Asakusa');
+    expect(parsed.essentials.cash.dailyRange).toBe('¥8,000 - ¥12,000');
+    expect(parsed.essentials.cash.notes).toHaveLength(1);
+    expect(parsed.essentials.emergency[0]).toEqual({ label: 'Police', number: '110' });
+    expect(parsed.essentials.emergencyNote).toBe('Confirm locally on arrival.');
+  });
+
+  it('defaults essentials for legacy plans without the field', () => {
+    const parsed = parseTripResponse('Tokyo', responseWithPlan(basePlan));
+
+    expect(parsed.essentials.phrases).toEqual([]);
+    expect(parsed.essentials.etiquette).toEqual([]);
+    expect(parsed.essentials.souvenirs).toEqual([]);
+    expect(parsed.essentials.cash.notes).toEqual([]);
+    expect(parsed.essentials.emergency).toEqual([]);
+  });
+});

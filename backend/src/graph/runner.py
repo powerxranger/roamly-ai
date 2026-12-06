@@ -112,6 +112,7 @@ def _build_input(
             "estimated_budget": existing_state.get("estimated_budget", ""),
             "recommendations": existing_state.get("recommendations", []),
             "followup_suggestions": existing_state.get("followup_suggestions", []),
+            "essentials": existing_state.get("essentials"),
             "plan": existing_state.get("plan"),
             "history": history,
             "llm_calls": 0,

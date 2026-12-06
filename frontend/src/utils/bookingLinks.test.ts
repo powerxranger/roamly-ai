@@ -186,6 +186,13 @@ describe('buildPlanBookingLinks', () => {
     })),
     weather: { packingList: [], rawText: '' },
     recommendations: [],
+    essentials: {
+      phrases: [],
+      etiquette: [],
+      souvenirs: [],
+      cash: { notes: [] },
+      emergency: [],
+    },
   } satisfies ParsedTripPlan;
 
   it('exposes both flight and stay shortcuts for the header', () => {

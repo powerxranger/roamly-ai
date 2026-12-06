@@ -10,7 +10,8 @@ from src.config.settings import (
     LLM_THINKING_PLAN,
 )
 from src.graph.state import TripState
-from src.models.trip import Itinerary, ItineraryDay
+from src.models.trip import DestinationEssentials, Essentials, Itinerary, ItineraryDay
+from src.utils.emergency import emergency_for_country
 from src.utils.llm_calls import count_llm_calls
 from src.utils.place import is_place_like, normalize_place
 from src.utils.plan_builder import build_trip_plan
@@ -22,6 +23,37 @@ def _resolve_plan_destination(*candidates: str | None) -> str:
         if is_place_like(candidate):
             return normalize_place(candidate)
     return ""
+
+
+def _finalize_essentials(essentials: Essentials | dict | None) -> dict | None:
+    """Attach curated emergency contacts to planner-generated essentials.
+
+    Emergency numbers never come from the model. The model only supplies the
+    country code; the numbers are looked up from a static table so a bad prompt
+    cannot produce a wrong phone number.
+    """
+    if not essentials:
+        return None
+    raw = essentials.model_dump() if isinstance(essentials, Essentials) else essentials
+    base = Essentials.model_validate(raw)
+    has_content = bool(
+        base.phrases
+        or base.etiquette
+        or base.souvenirs
+        or base.cash.currency
+        or base.cash.daily_range
+        or base.cash.card_acceptance
+        or base.cash.notes
+    )
+    if not has_content:
+        return None
+    contacts, note = emergency_for_country(base.country_code)
+    final = DestinationEssentials(
+        **base.model_dump(),
+        emergency=contacts,
+        emergency_note=note,
+    )
+    return final.model_dump()
 
 
 async def plan_itinerary(state: TripState):
@@ -38,6 +70,7 @@ async def plan_itinerary(state: TripState):
     existing_plan = state.get("plan")
     needs_itinerary = intent.get("needs_itinerary", True)
     generated_destination = ""
+    essentials = None
 
     # If the router decided the itinerary is not needed:
     if not needs_itinerary:
@@ -54,6 +87,7 @@ async def plan_itinerary(state: TripState):
         estimated_budget = state.get("estimated_budget") or (existing_plan.get("estimated_budget") if existing_plan else None)
         recommendations = state.get("recommendations") or (existing_plan.get("recommendations", []) if existing_plan else [])
         followup_suggestions = state.get("followup_suggestions") or (existing_plan.get("followup_suggestions", []) if existing_plan else [])
+        essentials = state.get("essentials") or (existing_plan.get("essentials") if existing_plan else None)
         llm_increment = 0
     else:
         requested_duration = intent.get("duration_days")
@@ -105,6 +139,7 @@ async def plan_itinerary(state: TripState):
             estimated_budget = result.estimated_budget
             recommendations = result.recommendations
             followup_suggestions = result.followup_suggestions
+            essentials = result.essentials
             generated_destination = result.destination or ""
             llm_increment = 1
 
@@ -116,6 +151,7 @@ async def plan_itinerary(state: TripState):
                 estimated_budget = state.get("estimated_budget")
                 recommendations = state.get("recommendations", [])
                 followup_suggestions = state.get("followup_suggestions", [])
+                essentials = state.get("essentials") or (existing_plan.get("essentials") if existing_plan else None)
                 llm_increment = 0
             else:
                 raise RuntimeError(f"Itinerary failed to generate itinerary for '{prompt_destination}': {e}") from e
@@ -125,6 +161,8 @@ async def plan_itinerary(state: TripState):
         routing_destination,
         flight_destination,
     )
+
+    essentials = _finalize_essentials(essentials)
 
     model_dicts = [d.model_dump() for d in days]
 
@@ -163,6 +201,7 @@ async def plan_itinerary(state: TripState):
         weather_data=state.get("weather_data"),
         duration_days=intent.get("duration_days") or (len(days) if days else None),
         followup_suggestions=followup_suggestions,
+        essentials=essentials,
     )
 
     budget_line = f"- Total Estimated Budget: {estimated_budget}\n\n" if estimated_budget else ""
@@ -193,6 +232,7 @@ async def plan_itinerary(state: TripState):
         "estimated_budget": estimated_budget,
         "recommendations": recommendations,
         "followup_suggestions": followup_suggestions,
+        "essentials": structured_plan.get("essentials"),
         "plan": structured_plan,
         "response_type": "plan",
         "messages": [AIMessage(content=formatted_answer)],

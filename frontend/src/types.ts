@@ -13,6 +13,42 @@ export interface TransitOptionPayload {
   details?: string;
 }
 
+export interface TourPhrasePayload {
+  local: string;
+  english: string;
+  pronunciation?: string;
+  usage?: string;
+}
+
+export interface SouvenirPayload {
+  item: string;
+  where_to_buy?: string;
+  note?: string;
+}
+
+export interface CashGuidancePayload {
+  currency?: string;
+  daily_range?: string;
+  card_acceptance?: string;
+  notes?: string[];
+}
+
+export interface EmergencyContactPayload {
+  label: string;
+  number: string;
+  note?: string;
+}
+
+export interface EssentialsPayload {
+  country_code?: string;
+  phrases?: TourPhrasePayload[];
+  etiquette?: string[];
+  souvenirs?: SouvenirPayload[];
+  cash?: CashGuidancePayload;
+  emergency?: EmergencyContactPayload[];
+  emergency_note?: string;
+}
+
 export interface TravelPlanPayload {
   destination_title: string;
   origin?: string;
@@ -66,6 +102,7 @@ export interface TravelPlanPayload {
   };
   recommendations: string[];
   followup_suggestions?: string[];
+  essentials?: EssentialsPayload | null;
 }
 
 export interface TravelSuccessResponse {
@@ -153,7 +190,7 @@ export interface PlanningProgress {
   tasks: PlannerTask[];
 }
 
-export type ActiveTab = 'overview' | 'itinerary' | 'flights' | 'hotels' | 'weather';
+export type ActiveTab = 'overview' | 'itinerary' | 'flights' | 'hotels' | 'weather' | 'essentials';
 
 export interface ParsedTransitOption {
   mode: string;
@@ -217,6 +254,42 @@ export interface ParsedWeatherInfo {
   rawText: string;
 }
 
+export interface ParsedTourPhrase {
+  local: string;
+  english: string;
+  pronunciation?: string;
+  usage?: string;
+}
+
+export interface ParsedSouvenir {
+  item: string;
+  whereToBuy?: string;
+  note?: string;
+}
+
+export interface ParsedCashGuidance {
+  currency?: string;
+  dailyRange?: string;
+  cardAcceptance?: string;
+  notes: string[];
+}
+
+export interface ParsedEmergencyContact {
+  label: string;
+  number: string;
+  note?: string;
+}
+
+export interface ParsedEssentials {
+  countryCode?: string;
+  phrases: ParsedTourPhrase[];
+  etiquette: string[];
+  souvenirs: ParsedSouvenir[];
+  cash: ParsedCashGuidance;
+  emergency: ParsedEmergencyContact[];
+  emergencyNote?: string;
+}
+
 export interface ParsedTripPlan {
   destinationTitle: string;
   origin?: string;
@@ -230,6 +303,7 @@ export interface ParsedTripPlan {
   weather: ParsedWeatherInfo;
   recommendations: string[];
   followupSuggestions?: string[];
+  essentials: ParsedEssentials;
 }
 
 export interface ChatMessage {
