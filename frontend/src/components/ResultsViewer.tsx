@@ -11,6 +11,7 @@ import {
 import { ActiveTab, TravelSuccessResponse } from '../types';
 import { parseTripResponse } from '../utils/parser';
 import { TripHeader } from './TripHeader';
+import { TripOverview } from './TripOverview';
 import { InlineMarkdown } from './MarkdownRenderer';
 import { FlightBoard } from './FlightBoard';
 import { HotelDeck } from './HotelDeck';
@@ -124,8 +125,23 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
       >
         {activeTab === 'overview' && (
           <div className="space-y-5">
+            <TripOverview
+              plan={parsedPlan}
+              onOpenItinerary={() => setActiveTab('itinerary')}
+            />
+
             {/* Quick glimpse cards */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-3">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-terracotta">
+                  Plan highlights
+                </span>
+                <h3 className="font-display text-xl font-semibold tracking-tight text-ink">
+                  Explore each part of the trip
+                </h3>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 
               {/* Itinerary */}
               <div
@@ -151,7 +167,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
                   <h4 className="font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
                     {parsedPlan.itineraryDays[0]?.title || 'Day-by-Day Itinerary'}
                   </h4>
-                  <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
+                  <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted">
                     <InlineMarkdown content={parsedPlan.itineraryDays[0]?.morning || parsedPlan.itineraryDays[0]?.rawText.slice(0, 120) || ''} />
                   </p>
                 </div>
@@ -191,7 +207,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
                       ? (parsedPlan.flights.primaryMode ? `Recommended: ${parsedPlan.flights.primaryMode}` : parsedPlan.flights.duration || 'Transit Route')
                       : parsedPlan.flights.duration || 'Transit Information'}
                   </h4>
-                  <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
+                  <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted">
                     <InlineMarkdown content={parsedPlan.flights.modeRecommendation || parsedPlan.flights.airlines?.join(', ') || parsedPlan.flights.seasonTips || ''} />
                   </p>
                 </div>
@@ -225,7 +241,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
                   <h4 className="font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
                     {parsedPlan.hotels[0]?.name || 'Accommodations'}
                   </h4>
-                  <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
+                  <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted">
                     <InlineMarkdown content={parsedPlan.hotels[0]?.location || parsedPlan.hotels[0]?.description.slice(0, 120) || ''} />
                   </p>
                 </div>
@@ -261,7 +277,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
                   <h4 className="font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
                     {parsedPlan.weather.currentConditions || 'Weather & Packing'}
                   </h4>
-                  <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
+                  <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted">
                     <InlineMarkdown content={parsedPlan.weather.forecastSummary || `${parsedPlan.weather.packingList.length} essential items in packing list`} />
                   </p>
                 </div>
@@ -271,6 +287,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
                 </div>
               </div>
 
+              </div>
             </div>
 
             {/* Tips */}
@@ -284,7 +301,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
                   {parsedPlan.recommendations.map((rec, i) => (
                     <div
                       key={i}
-                      className="flex items-start gap-2.5 rounded-xl border border-line bg-paper p-3.5 text-xs leading-relaxed text-ink/90"
+                      className="flex items-start gap-2.5 rounded-xl border border-line bg-paper p-3.5 text-sm leading-relaxed text-ink/90"
                     >
                       <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-marigold" />
                       <span><InlineMarkdown content={rec} /></span>
@@ -310,7 +327,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
                       key={i}
                       type="button"
                       onClick={() => onSelectPrompt?.(suggestion)}
-                      className="group flex cursor-pointer items-center gap-2 rounded-full border border-terracotta/20 bg-terracotta/5 px-3.5 py-2 text-left text-xs font-medium text-ink transition-all hover:border-terracotta/40 hover:text-terracotta"
+                      className="group flex cursor-pointer items-center gap-2 rounded-full border border-terracotta/20 bg-terracotta/5 px-3.5 py-2 text-left text-sm font-medium text-ink transition-all hover:border-terracotta/40 hover:text-terracotta"
                     >
                       <span>{suggestion}</span>
                       <ArrowRight className="h-3 w-3 text-terracotta opacity-60 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
