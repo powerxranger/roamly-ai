@@ -2,7 +2,7 @@
 
 from src.db.transcript import build_transcript
 from src.db.trips import list_thread_ids_without_transcript, update_trip_transcript
-from src.graph.graph import get_travel_graph
+from src.graph.workflow import get_travel_graph
 
 
 async def backfill_trip_transcripts() -> None:

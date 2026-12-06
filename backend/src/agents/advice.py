@@ -1,22 +1,22 @@
-"""Local Advisor Agent: fast, context-grounded local recommendations and travel Q&A without full pipeline re-execution."""
+"""Advice step: fast, context-grounded recommendations and travel Q&A without rerunning the pipeline."""
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from src.agents.prompts import ADVISOR_SYSTEM_PROMPT
+from src.agents.prompts import ADVICE_PROMPT
 from src.clients.llm import get_structured_llm
-from src.config.settings import LLM_MAX_TOKENS_ADVISOR
-from src.graph.state import TravelState
-from src.mcp_servers.remote import tavily_mcp_search
-from src.models.travel_models import AdvisorResponse
-from src.utils.async_utils import bump_llm_calls
+from src.config.settings import LLM_MAX_TOKENS_ADVICE
+from src.graph.state import TripState
+from src.mcp_servers.web_search import tavily_mcp_search
+from src.models.trip import Advice
+from src.utils.llm_calls import count_llm_calls
 
 
-def _format_itinerary_summary(state: TravelState) -> str:
+def _format_itinerary_summary(state: TripState) -> str:
     """Extract a full summary of active days to ground local recommendations."""
-    itinerary_model = state.get("itinerary_model")
-    if itinerary_model and isinstance(itinerary_model, list):
+    itinerary_days = state.get("itinerary_days")
+    if itinerary_days and isinstance(itinerary_days, list):
         lines = []
-        for day in itinerary_model:
+        for day in itinerary_days:
             day_num = day.get("day_number", "")
             title = day.get("title", "")
             morning = day.get("morning", "")
@@ -27,15 +27,15 @@ def _format_itinerary_summary(state: TravelState) -> str:
             lines.append(f"- Day {day_num} ({title}){summary_part}")
         return "\n".join(lines)
 
-    itinerary_text = state.get("itinerary", "")
+    itinerary_text = state.get("itinerary_text", "")
     if itinerary_text and itinerary_text.strip():
         return itinerary_text.strip()
 
     return "No established itinerary yet."
 
 
-async def advisor_agent(state: TravelState) -> dict:
-    user_query = state.get("user_query", "")
+async def answer_question(state: TripState) -> dict:
+    query = state.get("query", "")
     destination = state.get("destination") or "the destination"
     origin = state.get("origin") or "Unspecified"
     itinerary_context = _format_itinerary_summary(state)
@@ -43,30 +43,30 @@ async def advisor_agent(state: TravelState) -> dict:
     # Targeted real-time web search for authentic local recommendations
     search_context = ""
     try:
-        search_query = f"{destination} {user_query} recommendations authentic top spots"
+        search_query = f"{destination} {query} recommendations authentic top spots"
         search_results = await tavily_mcp_search(search_query)
         search_context = str(search_results) if search_results else ""
     except Exception as search_err:
-        print(f"[AdvisorAgent] Live web search unavailable ({search_err}). Falling back to local knowledge...")
-        search_context = f"Local knowledge and recommendations for {destination} regarding: {user_query}."
+        print(f"[Advice] Live web search unavailable ({search_err}). Falling back to local knowledge...")
+        search_context = f"Local knowledge and recommendations for {destination} regarding: {query}."
 
-    prompt = ADVISOR_SYSTEM_PROMPT.format(
+    prompt = ADVICE_PROMPT.format(
         destination=destination,
         origin=origin,
         itinerary_context=itinerary_context,
-        user_query=user_query,
+        query=query,
         search_context=search_context,
     )
 
     try:
         structured_llm = get_structured_llm(
-            AdvisorResponse, max_tokens=LLM_MAX_TOKENS_ADVISOR
+            Advice, max_tokens=LLM_MAX_TOKENS_ADVICE
         )
         response = await structured_llm.ainvoke([
             SystemMessage(content=f"You are an expert local guide and travel advisor for {destination}."),
             HumanMessage(content=prompt),
         ])
-        if isinstance(response, AdvisorResponse):
+        if isinstance(response, Advice):
             answer = response.answer
             followup_suggestions = response.followup_suggestions or []
         elif isinstance(response, dict):
@@ -76,11 +76,11 @@ async def advisor_agent(state: TravelState) -> dict:
             answer = getattr(response, "answer", str(response))
             followup_suggestions = getattr(response, "followup_suggestions", [])
     except Exception as e:
-        raise RuntimeError(f"AdvisorAgent failed to answer '{user_query}': {e}") from e
+        raise RuntimeError(f"Advice failed to answer '{query}': {e}") from e
 
     return {
         "messages": [AIMessage(content=answer)],
         "response_type": "conversation",
         "followup_suggestions": followup_suggestions,
-        "llm_calls": bump_llm_calls(state),
+        "llm_calls": count_llm_calls(),
     }

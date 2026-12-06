@@ -8,7 +8,7 @@ from pathlib import Path
 import aiosqlite
 
 from src.db import trips as trips_db
-from src.graph.runner import _prepare_graph_input
+from src.graph.runner import _build_input
 
 USER = "user-1"
 
@@ -346,9 +346,9 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
 
     def test_prepare_graph_input_rejects_other_profile(self):
         with self.assertRaises(PermissionError):
-            _prepare_graph_input(
+            _build_input(
                 "hello",
-                {"user_id": "alice", "user_query": "hi"},
+                {"user_id": "alice", "query": "hi"},
                 "bob",
             )
 

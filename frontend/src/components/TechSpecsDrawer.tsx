@@ -99,7 +99,7 @@ export const TechSpecsDrawer: React.FC<TechSpecsDrawerProps> = ({
                 <span>LLM operations</span>
               </div>
               <div className="text-lg font-semibold text-ink">
-                {llmCalls} <span className="text-xs font-normal text-muted">nodes executed</span>
+                {llmCalls} <span className="text-xs font-normal text-muted">LLM calls</span>
               </div>
             </div>
 
@@ -123,25 +123,25 @@ export const TechSpecsDrawer: React.FC<TechSpecsDrawerProps> = ({
             <div className="space-y-3 rounded-xl border border-line bg-cream p-4 font-mono text-xs">
               <div className="flex items-center gap-2 font-semibold text-terracotta">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>START ➔ Semantic Router (router_agent)</span>
+                <span>START ➔ Semantic Router (router)</span>
               </div>
               <div className="pl-5 font-sans text-[11px] text-muted">
-                Evaluates user intent & trip state into Pydantic <code className="font-mono text-terracotta">TravelIntent</code> and dynamically selects the execution path.
+                Evaluates user intent & trip state into Pydantic <code className="font-mono text-terracotta">Intent</code> and dynamically selects the execution path.
               </div>
 
-              {/* Path 0: Guardrail */}
+              {/* Path 0: Quick reply */}
               <div className="flex items-center gap-2 pt-1 font-semibold text-terracotta">
                 <ShieldAlert className="h-3.5 w-3.5" />
-                <span>Path 0: Guardrail (guardrail_agent ➔ END)</span>
+                <span>Path 0: Quick reply (quick_reply ➔ END)</span>
               </div>
               <div className="pl-5 font-sans text-[11px] text-muted">
-                Short-circuits off-topic queries, code requests, and vague prompts without triggering research scouts or wasting quota.
+                Short-circuits off-topic queries, code requests, and vague prompts without triggering research steps or wasting quota.
               </div>
 
-              {/* Path 3: Fast Advisor */}
+              {/* Path 3: Advice */}
               <div className="flex items-center gap-2 pt-1 font-semibold text-[#8A5A00]">
                 <Zap className="h-3.5 w-3.5" />
-                <span>Path 3: Fast Advisor (advisor_agent ➔ END)</span>
+                <span>Path 3: Advice (advice ➔ END)</span>
               </div>
               <div className="pl-5 font-sans text-[11px] text-muted">
                 1-hop fast path for follow-up advice, food spots, and questions. Grounds live web search in active itinerary state with ~80% lower latency.
@@ -150,27 +150,27 @@ export const TechSpecsDrawer: React.FC<TechSpecsDrawerProps> = ({
               {/* Path 1 & 2 */}
               <div className="flex items-center gap-2 pt-1 font-semibold text-forest">
                 <GitFork className="h-3.5 w-3.5" />
-                <span>Path 1 & 2: Plan Flow (scout_fanout)</span>
+                <span>Path 1 & 2: Plan Flow (research)</span>
               </div>
 
               <div className="space-y-1.5 pl-5 text-ink">
                 <div className="flex items-center justify-between rounded border border-line bg-paper p-2 text-[11px]">
-                  <span>• flight_agent</span>
+                  <span>• flights</span>
                   <span className="font-sans text-terracotta">Remote HTTP MCP (Tavily)</span>
                 </div>
                 <div className="flex items-center justify-between rounded border border-line bg-paper p-2 text-[11px]">
-                  <span>• hotel_agent</span>
+                  <span>• hotels</span>
                   <span className="font-sans text-terracotta">Remote HTTP MCP (Tavily)</span>
                 </div>
                 <div className="flex items-center justify-between rounded border border-line bg-paper p-2 text-[11px]">
-                  <span>• weather_agent</span>
+                  <span>• weather</span>
                   <span className="font-sans text-[#8A5A00]">Local FastMCP Stdio subprocess</span>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 pt-1 font-semibold text-inkblue">
                 <GitFork className="h-3.5 w-3.5 rotate-180" />
-                <span>Fan-In Barrier: itinerary_agent (Itinerary & TripPlan synthesis) ➔ END</span>
+                <span>Barrier: itinerary (plan synthesis) ➔ END</span>
               </div>
             </div>
           </div>
@@ -184,11 +184,11 @@ export const TechSpecsDrawer: React.FC<TechSpecsDrawerProps> = ({
             <ul className="space-y-2 text-xs text-muted">
               <li className="flex items-start gap-2 rounded-lg border border-line bg-cream p-2.5">
                 <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-terracotta" />
-                <span><strong className="text-ink">Dynamic conditional routing:</strong> LangGraph conditional state-machine routes queries across 3 semantic paths (Full Pipeline, Surgical Delta, Fast Advisor), reducing follow-up latency by ~75%.</span>
+                <span><strong className="text-ink">Dynamic conditional routing:</strong> LangGraph routes each message to a quick reply, local advice, or full planning, reducing follow-up latency by ~75%.</span>
               </li>
               <li className="flex items-start gap-2 rounded-lg border border-line bg-cream p-2.5">
                 <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-marigold" />
-                <span><strong className="text-ink">Context-grounded local advisor:</strong> Cross-references active itinerary stops with live web search to deliver targeted recommendations (e.g. food spots, sights) without rebuilding or clobbering the trip plan.</span>
+                <span><strong className="text-ink">Context-grounded advice:</strong> Cross-references active itinerary stops with live web search to deliver targeted recommendations (e.g. food spots, sights) without rebuilding or clobbering the trip plan.</span>
               </li>
               <li className="flex items-start gap-2 rounded-lg border border-line bg-cream p-2.5">
                 <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-forest" />
@@ -196,7 +196,7 @@ export const TechSpecsDrawer: React.FC<TechSpecsDrawerProps> = ({
               </li>
               <li className="flex items-start gap-2 rounded-lg border border-line bg-cream p-2.5">
                 <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-inkblue" />
-                <span><strong className="text-ink">Thread-safe reducers:</strong> Uses <code className="font-mono text-terracotta">Annotated[int, operator.add]</code> in LangGraph TravelState to prevent race conditions during concurrent node execution.</span>
+                <span><strong className="text-ink">Thread-safe reducers:</strong> Uses <code className="font-mono text-terracotta">Annotated[int, operator.add]</code> in LangGraph TripState to prevent race conditions during concurrent node execution.</span>
               </li>
               <li className="flex items-start gap-2 rounded-lg border border-line bg-cream p-2.5">
                 <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-terracotta" />

@@ -11,7 +11,7 @@ from src.utils.rate_limit import (
     RateLimitExceeded,
     SlidingWindowLimiter,
     client_ip,
-    enforce_planning_quota,
+    charge_plan_quota,
     planning_limiter,
 )
 
@@ -120,40 +120,40 @@ class PlanningQuotaTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_blocks_after_the_guest_burst(self):
         for _ in range(RATE_LIMIT_PLAN_GUEST_BURST):
-            await enforce_planning_quota("user-1")
+            await charge_plan_quota("user-1")
 
         with self.assertRaises(RateLimitExceeded):
-            await enforce_planning_quota("user-1")
+            await charge_plan_quota("user-1")
 
     async def test_guests_have_independent_budgets(self):
         for _ in range(RATE_LIMIT_PLAN_GUEST_BURST):
-            await enforce_planning_quota("user-1")
+            await charge_plan_quota("user-1")
 
-        await enforce_planning_quota("user-2")
+        await charge_plan_quota("user-2")
 
     async def test_global_daily_budget_is_the_final_backstop(self):
         with patch("src.utils.rate_limit.RATE_LIMIT_PLAN_GLOBAL_DAILY", 2):
-            await enforce_planning_quota("user-1")
-            await enforce_planning_quota("user-2")
+            await charge_plan_quota("user-1")
+            await charge_plan_quota("user-2")
 
             with self.assertRaises(RateLimitExceeded) as caught:
-                await enforce_planning_quota("user-3")
+                await charge_plan_quota("user-3")
 
         self.assertIn("daily planning budget", caught.exception.message)
 
     async def test_chat_intents_do_not_charge_the_planning_quota(self):
-        from src.graph.graph import planning_quota_guard
+        from src.graph.workflow import check_quota
 
         with patch(
-            "src.graph.graph.enforce_planning_quota", new=AsyncMock()
+            "src.graph.workflow.charge_plan_quota", new=AsyncMock()
         ) as enforce:
-            await planning_quota_guard(
-                {"intent": {"intent_type": "general_question"}, "user_id": "u"}
+            await check_quota(
+                {"intent": {"intent_type": "question"}, "user_id": "u"}
             )
             enforce.assert_not_awaited()
 
-            await planning_quota_guard(
-                {"intent": {"intent_type": "initial_planning"}, "user_id": "u"}
+            await check_quota(
+                {"intent": {"intent_type": "new_trip"}, "user_id": "u"}
             )
             enforce.assert_awaited_once_with("u")
 

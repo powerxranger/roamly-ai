@@ -138,7 +138,7 @@ def limit_message(retry_after: int, kind: str = "planning") -> str:
 planning_limiter = SlidingWindowLimiter()
 
 
-async def enforce_planning_quota(user_id: str) -> None:
+async def charge_plan_quota(user_id: str) -> None:
     """Raise when a guest has spent its planning budget for the window."""
     if not RATE_LIMIT_ENABLED or not user_id:
         return

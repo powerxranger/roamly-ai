@@ -99,7 +99,7 @@ export interface StreamEvent {
   node?: string;
   intent_type?: string;
   /**
-   * Which scouts the router activated, sent with the router_agent event.
+   * Which scouts the router activated, sent with the router event.
    * They mirror the flags the backend agents read to decide whether to run.
    */
   needs_flights?: boolean;
@@ -136,7 +136,7 @@ export interface PlannerTask {
  * router. 'routing' is the neutral state before the router has answered.
  * Only 'planning' runs the research pipeline shown by the progress card.
  */
-export type PlanningPhase = 'routing' | 'planning' | 'advising' | 'guardrail';
+export type PlanningPhase = 'routing' | 'planning' | 'advising' | 'quick_reply';
 
 export interface PlanningProgress {
   phase: PlanningPhase;

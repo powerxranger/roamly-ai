@@ -1,16 +1,16 @@
 """Pure Pydantic assembler for TripPlan. Zero regex matching or string scraping."""
 
 from typing import Any
-from src.models.travel_models import (
-    FlightInfo,
-    HotelOption,
-    ItineraryDayPlan,
+from src.models.trip import (
+    TransitInfo,
+    Hotel,
+    ItineraryDay,
     TripPlan,
-    WeatherPlan,
+    Weather,
 )
 
 
-def assemble_trip_plan(
+def build_trip_plan(
     destination: str,
     overview_summary: str,
     estimated_budget: str | None = None,
@@ -25,12 +25,12 @@ def assemble_trip_plan(
 ) -> dict[str, Any]:
     """Assemble a typed TripPlan directly from structured agent outputs (No regex)."""
 
-    flights = FlightInfo(**(flight_data or {}))
+    flights = TransitInfo(**(flight_data or {}))
     if origin and not flights.origin:
         flights.origin = origin
-    hotels = [HotelOption(**h) for h in (hotel_data or [])]
-    itinerary_days = [ItineraryDayPlan(**d) for d in (itinerary_data or [])]
-    weather = WeatherPlan(**(weather_data or {}))
+    hotels = [Hotel(**h) for h in (hotel_data or [])]
+    itinerary_days = [ItineraryDay(**d) for d in (itinerary_data or [])]
+    weather = Weather(**(weather_data or {}))
 
     days_count = len(itinerary_days) or duration_days or 0
     duration_label = f"{days_count} {'Day' if days_count == 1 else 'Days'}" if days_count else ""

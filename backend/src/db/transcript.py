@@ -2,7 +2,7 @@
 
 Older trips were saved before transcripts existed. Their graph state still
 holds the full conversation, but it also contains short internal status
-messages emitted by the research scouts. This module keeps the real turns and
+messages emitted by the research steps. This module keeps the real turns and
 drops the noise so a history row can be reconstructed faithfully.
 """
 

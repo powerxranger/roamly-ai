@@ -2,28 +2,28 @@
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from src.agents.prompts import HOTEL_STRUCTURED_PROMPT
+from src.agents.prompts import HOTELS_PROMPT
 from src.clients.llm import get_structured_llm
 from src.config.settings import LLM_MAX_TOKENS_RESEARCH
-from src.graph.state import TravelState
-from src.mcp_servers.remote import tavily_mcp_search
-from src.models.travel_models import HotelList, HotelOption
-from src.utils.async_utils import bump_llm_calls
+from src.graph.state import TripState
+from src.mcp_servers.web_search import tavily_mcp_search
+from src.models.trip import HotelList, Hotel
+from src.utils.llm_calls import count_llm_calls
 
 
-async def hotel_agent(state: TravelState):
+async def find_hotels(state: TripState):
     intent = state.get("intent") or {}
-    existing_model = state.get("hotel_model")
-    existing_hotels = state.get("hotel_results", "")
+    existing_model = state.get("hotel_data")
+    existing_hotels = state.get("hotels", "")
 
-    # Skip scouting if semantic supervisor determined accommodations are not needed
+    # Skip when the router decided accommodations are not needed
     if not intent.get("needs_hotels", True):
         return {}
 
-    destination = state.get("destination") or state.get("user_query", "")
-    user_query = state.get("user_query", "")
+    destination = state.get("destination") or state.get("query", "")
+    query = state.get("query", "")
     refinement = intent.get("refinement_summary", "")
-    stay_preferences = refinement or user_query or "Balanced options across tiers"
+    stay_preferences = refinement or query or "Balanced options across tiers"
 
     search_context = ""
     search_query = intent.get("hotel_search_query")
@@ -34,14 +34,14 @@ async def hotel_agent(state: TravelState):
         hotel_search_results = await tavily_mcp_search(search_query)
         search_context = str(hotel_search_results) if hotel_search_results else ""
     except Exception as search_err:
-        print(f"[HotelAgent] Live web search unavailable ({search_err}). Falling back to model accommodation knowledge...")
+        print(f"[Hotels] Live web search unavailable ({search_err}). Falling back to model accommodation knowledge...")
         search_context = f"Top accommodations, luxury stays, and boutique hotels in {destination}."
 
     try:
         structured_llm = get_structured_llm(
             HotelList, max_tokens=LLM_MAX_TOKENS_RESEARCH
         )
-        prompt = HOTEL_STRUCTURED_PROMPT.format(
+        prompt = HOTELS_PROMPT.format(
             destination=destination,
             stay_preferences=stay_preferences,
             hotel_data=search_context,
@@ -56,9 +56,9 @@ async def hotel_agent(state: TravelState):
 
     except Exception as e:
         if existing_model:
-            hotels = [HotelOption(**h) for h in existing_model]
+            hotels = [Hotel(**h) for h in existing_model]
         else:
-            raise RuntimeError(f"HotelAgent failed to scout accommodations for '{destination}': {e}") from e
+            raise RuntimeError(f"Hotels failed to research accommodations for '{destination}': {e}") from e
 
     model_dicts = [h.model_dump() for h in hotels]
 
@@ -77,10 +77,10 @@ async def hotel_agent(state: TravelState):
     formatted_text = "\n\n".join(hotel_blocks)
 
     return {
-        "hotel_model": model_dicts,
-        "hotel_results": formatted_text,
+        "hotel_data": model_dicts,
+        "hotels": formatted_text,
         "messages": [
             AIMessage(content="Hotel recommendations generated.")
         ],
-        "llm_calls": bump_llm_calls(state),
+        "llm_calls": count_llm_calls(),
     }

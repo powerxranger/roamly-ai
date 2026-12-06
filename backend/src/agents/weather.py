@@ -1,17 +1,17 @@
-"""Fetches weather and forecast for the destination and emits structured WeatherPlan."""
+"""Fetches weather and forecast for the destination and emits structured Weather."""
 
 import json
 from typing import Any
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from src.agents.prompts import WEATHER_STRUCTURED_PROMPT
+from src.agents.prompts import WEATHER_PROMPT
 from src.clients.llm import get_structured_llm
 from src.config.settings import LLM_MAX_TOKENS_RESEARCH
-from src.graph.state import TravelState
-from src.mcp_servers.local import forecast_mcp_search, weather_mcp_search
-from src.mcp_servers.remote import tavily_mcp_search
-from src.models.travel_models import WeatherPlan
-from src.utils.async_utils import bump_llm_calls
+from src.graph.state import TripState
+from src.mcp_servers.weather_tools import forecast_mcp_search, weather_mcp_search
+from src.mcp_servers.web_search import tavily_mcp_search
+from src.models.trip import Weather
+from src.utils.llm_calls import count_llm_calls
 
 
 def _parse_weather_data(raw: Any) -> dict:
@@ -44,18 +44,18 @@ def _parse_weather_data(raw: Any) -> dict:
     return {}
 
 
-async def weather_agent(state: TravelState):
+async def check_weather(state: TripState):
     intent = state.get("intent") or {}
-    existing_model = state.get("weather_model")
+    existing_model = state.get("weather_data")
 
-    # Skip scouting if semantic supervisor determined climate intel is not needed
+    # Skip when the router decided climate intel is not needed
     if not intent.get("needs_weather", True):
         return {}
 
-    destination = state.get("destination") or state.get("user_query", "")
+    destination = state.get("destination") or state.get("query", "")
     city = intent.get("primary_city") or destination
     if not city:
-        raise RuntimeError("WeatherAgent requires a destination or primary city to retrieve weather data.")
+        raise RuntimeError("Weather requires a destination or primary city to retrieve weather data.")
 
     timeline = intent.get("travel_dates") or state.get("travel_dates") or ""
     weather_data = ""
@@ -93,7 +93,7 @@ async def weather_agent(state: TravelState):
             timeline_header = f"Timeline: {timeline}" if timeline else "Upcoming trip window"
             weather_data = f"OpenWeather Multi-Day Forecast for {city} ({timeline_header}):\n" + "\n".join(day_lines)
             weather_source = "openweather"
-            print(f"[WeatherAgent] [Source: OpenWeather MCP] Retrieved multi-day forecast for '{city}' ({len(daily_items)} days).")
+            print(f"[Weather] [Source: OpenWeather MCP] Retrieved multi-day forecast for '{city}' ({len(daily_items)} days).")
 
         # If forecast had no daily items, try current weather
         if not weather_data:
@@ -109,40 +109,40 @@ async def weather_agent(state: TravelState):
                 )
                 weather_source = "openweather"
     except Exception as e:
-        print(f"[WeatherAgent] OpenWeather MCP forecast error for '{city}': {e}. Attempting web search fallback...")
+        print(f"[Weather] OpenWeather MCP forecast error for '{city}': {e}. Attempting web search fallback...")
 
     # Step 2: Fallback to Tavily web search only if OpenWeather returned no data
     if not weather_data:
         try:
-            print(f"[WeatherAgent] [Source: Tavily Live Search Fallback] Searching weather for '{city}' ({timeline or 'upcoming'})...")
+            print(f"[Weather] [Source: Tavily Live Search Fallback] Searching weather for '{city}' ({timeline or 'upcoming'})...")
             search_query = f"weather in {city} {timeline or 'forecast climate'} temperature rainfall packing"
             weather_search_results = await tavily_mcp_search(search_query)
             weather_data = str(weather_search_results) if weather_search_results else f"Seasonal climate and forecast for {city}."
             weather_source = "live_search"
         except Exception as e:
             if existing_model:
-                weather_plan = WeatherPlan(**existing_model)
+                weather_plan = Weather(**existing_model)
                 model_dict = weather_plan.model_dump()
                 return {
-                    "weather_model": model_dict,
-                    "weather_results": state.get("weather_results", ""),
+                    "weather_data": model_dict,
+                    "weather": state.get("weather", ""),
                     "messages": [AIMessage(content="Preserved existing weather data.")],
-                    "llm_calls": bump_llm_calls(state, 0),
+                    "llm_calls": count_llm_calls(0),
                 }
-            raise RuntimeError(f"WeatherAgent failed to retrieve weather data for '{city}': {e}") from e
+            raise RuntimeError(f"Weather failed to retrieve weather data for '{city}': {e}") from e
 
-    # Single structured LLM call to build the WeatherPlan
+    # Single structured LLM call to build the Weather
     try:
         structured_llm = get_structured_llm(
-            WeatherPlan, max_tokens=LLM_MAX_TOKENS_RESEARCH
+            Weather, max_tokens=LLM_MAX_TOKENS_RESEARCH
         )
-        prompt = WEATHER_STRUCTURED_PROMPT.format(
+        prompt = WEATHER_PROMPT.format(
             destination=city,
             travel_timeline=timeline or "Upcoming trip duration",
             weather_data=weather_data,
         )
 
-        weather_plan: WeatherPlan = await structured_llm.ainvoke([
+        weather_plan: Weather = await structured_llm.ainvoke([
             SystemMessage(content="You are an expert travel assistant. Analyze the meteorological data and emit structured climate metrics and tailored packing recommendations for the specified timeline."),
             HumanMessage(content=prompt),
         ])
@@ -151,9 +151,9 @@ async def weather_agent(state: TravelState):
 
     except Exception as e:
         if existing_model:
-            weather_plan = WeatherPlan(**existing_model)
+            weather_plan = Weather(**existing_model)
         else:
-            raise RuntimeError(f"WeatherAgent failed to structure weather plan for '{city}': {e}") from e
+            raise RuntimeError(f"Weather failed to structure weather plan for '{city}': {e}") from e
 
     model_dict = weather_plan.model_dump()
     source_label = "OpenWeather API" if "openweather" in weather_source else "Live Web Search (Tavily)"
@@ -169,10 +169,10 @@ async def weather_agent(state: TravelState):
     )
 
     return {
-        "weather_model": model_dict,
-        "weather_results": formatted_text,
+        "weather_data": model_dict,
+        "weather": formatted_text,
         "messages": [
             AIMessage(content=f"Weather intelligence fetched via {source_label}")
         ],
-        "llm_calls": bump_llm_calls(state),
+        "llm_calls": count_llm_calls(),
     }

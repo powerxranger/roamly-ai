@@ -9,67 +9,60 @@ import {
 /**
  * Live progress for the message the backend is processing.
  *
- * The UI must not guess which agents will run from the shape of the
+ * The UI must not guess which steps will run from the shape of the
  * conversation. The router classifies every message on its own, so a greeting
- * sent as a first message never reaches the research scouts, and an itinerary
- * request sent as a follow-up skips the advisor entirely. Instead, progress
- * stays neutral until the router reports its classification, and then only the
- * path that was really taken is described.
+ * sent as the first message never reaches the research steps, and an itinerary
+ * request sent as a follow-up skips the advice step entirely. Progress stays
+ * neutral until the router reports its classification, then describes only the
+ * path that was really taken.
  */
 
 type StepDefinition = Omit<PlannerTask, 'status'>;
 
-const FLIGHT_SCOUT: StepDefinition = {
-  id: 'flight_scout',
+const FLIGHTS_STEP: StepDefinition = {
+  id: 'flights',
   label: 'Flights',
   sublabel: 'Searching routes, airports, and airfares',
   icon: 'flight',
 };
 
-const HOTEL_SCOUT: StepDefinition = {
-  id: 'stays_curator',
+const HOTELS_STEP: StepDefinition = {
+  id: 'hotels',
   label: 'Hotels & Stays',
   sublabel: 'Finding hotels, boutique stays, and nightly rates',
   icon: 'hotel',
 };
 
-const WEATHER_SCOUT: StepDefinition = {
-  id: 'climate_intel',
+const WEATHER_STEP: StepDefinition = {
+  id: 'weather',
   label: 'Weather & Packing',
   sublabel: 'Checking weather forecast and packing essentials',
   icon: 'weather',
 };
 
 const ITINERARY_BUILD: StepDefinition = {
-  id: 'journey_architect',
+  id: 'itinerary',
   label: 'Itinerary & Trip Plan',
   sublabel: 'Building day-by-day schedules, overview, and estimated budget',
   icon: 'itinerary',
 };
 
-// After a stay or transit change the itinerary agent keeps the existing days
+// After a stay or transit change the itinerary step keeps the existing days
 // and only reassembles the plan around the updated details.
 const ITINERARY_REFRESH: StepDefinition = {
-  id: 'journey_architect',
+  id: 'itinerary',
   label: 'Trip Plan',
   sublabel: 'Refreshing your plan with the updated details',
   icon: 'itinerary',
 };
 
-const ITINERARY_TASK_ID = ITINERARY_BUILD.id;
-
-/** Maps the backend node that finished a scout step to that step. */
-const SCOUT_NODES: Record<string, string> = {
-  flight_agent: FLIGHT_SCOUT.id,
-  hotel_agent: HOTEL_SCOUT.id,
-  weather_agent: WEATHER_SCOUT.id,
-};
+const ITINERARY_STEP_ID = ITINERARY_BUILD.id;
 
 const STATUS_LINES: Record<PlanningPhase, string> = {
   routing: 'Understanding your request...',
   planning: 'Planning your trip...',
   advising: 'Looking up local recommendations...',
-  guardrail: 'Writing a quick reply...',
+  quick_reply: 'Writing a quick reply...',
 };
 
 /** Neutral state: nothing is known about the request yet. */
@@ -91,38 +84,38 @@ function withStatus(task: PlannerTask, status: PlannerTaskStatus): PlannerTask {
   return { ...task, status };
 }
 
-/** The itinerary agent is a barrier: it starts once every scout has finished. */
+/** The itinerary step is a barrier: it starts once every research step ended. */
 function releaseItinerary(tasks: PlannerTask[]): PlannerTask[] {
-  const stillScouting = tasks.some(
-    (task) => task.id !== ITINERARY_TASK_ID && task.status !== 'completed'
+  const stillResearching = tasks.some(
+    (task) => task.id !== ITINERARY_STEP_ID && task.status !== 'completed'
   );
-  if (stillScouting) return tasks;
+  if (stillResearching) return tasks;
 
   return tasks.map((task) =>
-    task.id === ITINERARY_TASK_ID && task.status === 'pending'
+    task.id === ITINERARY_STEP_ID && task.status === 'pending'
       ? withStatus(task, 'in_progress')
       : task
   );
 }
 
 /**
- * Steps of the planning pipeline, limited to the scouts the router activated.
- * A missing flag (for example from an older backend) is read as "runs", which
- * is the default the backend agents use; a scout that is actually skipped
- * reports completion straight away.
+ * Steps of the planning pipeline, limited to the research steps the router
+ * activated. A missing flag (for example from an older backend) is read as
+ * "runs", which is the default the backend steps use; a step that is actually
+ * skipped reports completion straight away.
  */
 function planningTasks(event: StreamEvent): PlannerTask[] {
   const isActivated = (flag: boolean | undefined) => flag ?? true;
 
   const tasks: PlannerTask[] = [];
   if (isActivated(event.needs_flights)) {
-    tasks.push({ ...FLIGHT_SCOUT, status: 'in_progress' });
+    tasks.push({ ...FLIGHTS_STEP, status: 'in_progress' });
   }
   if (isActivated(event.needs_hotels)) {
-    tasks.push({ ...HOTEL_SCOUT, status: 'in_progress' });
+    tasks.push({ ...HOTELS_STEP, status: 'in_progress' });
   }
   if (isActivated(event.needs_weather)) {
-    tasks.push({ ...WEATHER_SCOUT, status: 'in_progress' });
+    tasks.push({ ...WEATHER_STEP, status: 'in_progress' });
   }
 
   const itinerary = isActivated(event.needs_itinerary) ? ITINERARY_BUILD : ITINERARY_REFRESH;
@@ -134,14 +127,14 @@ function planningTasks(event: StreamEvent): PlannerTask[] {
   return tasks;
 }
 
-/** Mirrors route_supervisor on the backend: guardrail, advisor, or planning. */
+/** Mirrors choose_path on the backend: quick reply, advice, or planning. */
 function route(event: StreamEvent): PlanningProgress {
   const intentType = event.intent_type;
 
-  if (intentType === 'out_of_scope' || intentType === 'clarification_needed') {
-    return { phase: 'guardrail', tasks: [] };
+  if (intentType === 'off_topic' || intentType === 'needs_details') {
+    return { phase: 'quick_reply', tasks: [] };
   }
-  if (intentType === 'general_question') {
+  if (intentType === 'question') {
     return { phase: 'advising', tasks: [] };
   }
   return { phase: 'planning', tasks: planningTasks(event) };
@@ -179,26 +172,24 @@ export function applyStreamEvent(
   const node = event.node;
 
   // The router event is the first one, and the only one that decides the path.
-  if (node === 'router_agent') return route(event);
+  if (node === 'router') return route(event);
 
   if (progress.phase !== 'planning') return progress;
 
-  const scoutTaskId = node ? SCOUT_NODES[node] : undefined;
-  if (scoutTaskId) {
-    const tasks = progress.tasks.map((task) =>
-      task.id === scoutTaskId ? withStatus(task, 'completed') : task
-    );
-    return { ...progress, tasks: releaseItinerary(tasks) };
-  }
-
-  if (node === 'itinerary_agent') {
+  if (node === ITINERARY_STEP_ID) {
     return {
       ...progress,
       tasks: progress.tasks.map((task) =>
-        task.id === ITINERARY_TASK_ID ? withStatus(task, 'completed') : task
+        task.id === ITINERARY_STEP_ID ? withStatus(task, 'completed') : task
       ),
     };
   }
 
-  return progress;
+  // A research step has the same id as the backend node that finishes it.
+  if (!progress.tasks.some((task) => task.id === node)) return progress;
+
+  const tasks = progress.tasks.map((task) =>
+    task.id === node ? withStatus(task, 'completed') : task
+  );
+  return { ...progress, tasks: releaseItinerary(tasks) };
 }

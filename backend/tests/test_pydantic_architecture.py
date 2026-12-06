@@ -1,23 +1,19 @@
 """Unit tests verifying zero-regex, schema-driven Pydantic architecture."""
 
 import unittest
-from src.models.travel_models import (
-    FlightInfo,
-    HotelOption,
-    ItineraryDayPlan,
+from src.models.trip import (
+    Intent,
     TransitInfo,
     TransitOption,
-    TravelIntent,
-    TripPlan,
-    WeatherPlan,
+    Weather,
 )
-from src.utils.plan_builder import assemble_trip_plan
+from src.utils.plan_builder import build_trip_plan
 
 
 class TestPydanticArchitecture(unittest.TestCase):
-    def test_travel_intent_validation(self):
+    def test_intent_validation(self):
         data = {
-            "intent_type": "initial_planning",
+            "intent_type": "new_trip",
             "destination": "Kyoto & Tokyo, Japan",
             "primary_city": "Kyoto",
             "duration_days": 7,
@@ -27,8 +23,8 @@ class TestPydanticArchitecture(unittest.TestCase):
             "needs_itinerary": True,
             "refinement_summary": "",
         }
-        intent = TravelIntent(**data)
-        self.assertEqual(intent.intent_type, "initial_planning")
+        intent = Intent(**data)
+        self.assertEqual(intent.intent_type, "new_trip")
         self.assertEqual(intent.destination, "Kyoto & Tokyo, Japan")
         self.assertEqual(intent.primary_city, "Kyoto")
         self.assertEqual(intent.duration_days, 7)
@@ -37,18 +33,18 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertTrue(intent.needs_weather)
         self.assertTrue(intent.needs_itinerary)
 
-    def test_travel_intent_unspecified_duration(self):
+    def test_intent_unspecified_duration(self):
         data = {
-            "intent_type": "initial_planning",
+            "intent_type": "new_trip",
             "destination": "Amsterdam",
             "primary_city": "Amsterdam",
             "needs_itinerary": True,
         }
-        intent = TravelIntent(**data)
+        intent = Intent(**data)
         self.assertIsNone(intent.duration_days)
         self.assertEqual(intent.destination, "Amsterdam")
 
-    def test_assemble_trip_plan_zero_regex(self):
+    def test_build_trip_plan_zero_regex(self):
         flight_data = {
             "duration": "12 hours",
             "fare_range": "₹75,000 - ₹95,000",
@@ -84,7 +80,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             "packing_list": ["Comfortable shoes", "Light jacket"],
         }
 
-        plan_dict = assemble_trip_plan(
+        plan_dict = build_trip_plan(
             destination="Kyoto, Japan",
             overview_summary="Complete travel plan for Kyoto.",
             estimated_budget="₹3,20,000 - ₹4,50,000",
@@ -123,7 +119,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             "summary": "Multi-modal route combining road transfers and connecting flights.",
         }
 
-        plan_dict = assemble_trip_plan(
+        plan_dict = build_trip_plan(
             destination="Hampi",
             origin="Rishikesh",
             overview_summary="Multi-modal travel from Rishikesh to Hampi.",
@@ -170,7 +166,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             "summary": "Train is the most efficient choice between Delhi and Jaipur.",
         }
 
-        plan_dict = assemble_trip_plan(
+        plan_dict = build_trip_plan(
             destination="Jaipur",
             origin="Delhi",
             overview_summary="Regional trip from Delhi to Jaipur.",
@@ -215,7 +211,7 @@ class TestPydanticArchitecture(unittest.TestCase):
         }
 
         # Direct model parsing
-        model = FlightInfo(**flight_data)
+        model = TransitInfo(**flight_data)
         self.assertEqual(model.airlines, [])
         self.assertEqual(model.airports, [])
         self.assertIsNotNone(model.train_option)
@@ -223,7 +219,7 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertEqual(model.train_option.terminals, [])
 
         # Schema verification: anyOf should allow null so LLM tool validator never rejects tool call
-        schema = FlightInfo.model_json_schema()
+        schema = TransitInfo.model_json_schema()
         airlines_schema = schema["properties"]["airlines"]
         self.assertIn("anyOf", airlines_schema)
         allowed_types = [branch.get("type") for branch in airlines_schema["anyOf"]]
@@ -231,7 +227,7 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertIn("array", allowed_types)
 
         # Plan assembly verification
-        plan_dict = assemble_trip_plan(
+        plan_dict = build_trip_plan(
             destination="Mathura",
             origin="Faridabad",
             overview_summary="Trip to Mathura.",
@@ -270,7 +266,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             "summary": "Road transit is the natural and fastest choice between Rishikesh and Haridwar.",
         }
 
-        plan_dict = assemble_trip_plan(
+        plan_dict = build_trip_plan(
             destination="Haridwar",
             origin="Rishikesh",
             overview_summary="Road trip from Rishikesh to Haridwar.",
@@ -287,9 +283,8 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertIsNotNone(flights["road_option"])
         self.assertEqual(flights["road_option"]["duration"], "45 mins")
 
-    def test_transit_info_model_naming_and_compatibility(self):
-        """Verify that TransitInfo and FlightInfo are interchangeable."""
-        self.assertIs(TransitInfo, FlightInfo)
+    def test_transit_info_defaults(self):
+        """Verify TransitInfo starts with empty airline and airport lists."""
         info = TransitInfo(
             primary_mode="Train",
             mode_recommendation="High speed rail is optimal.",
@@ -300,10 +295,10 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertEqual(info.airports, [])
         self.assertEqual(info.train_option.operators, [])
 
-    def test_travel_intent_general_question(self):
-        """Verify that follow-up questions (e.g. food, spots, tips) produce valid general_question intent with needs_itinerary=False."""
+    def test_intent_question(self):
+        """Verify that follow-up questions (e.g. food, spots, tips) produce valid question intent with needs_itinerary=False."""
         data = {
-            "intent_type": "general_question",
+            "intent_type": "question",
             "destination": "Mumbai",
             "needs_flights": False,
             "needs_hotels": False,
@@ -311,89 +306,89 @@ class TestPydanticArchitecture(unittest.TestCase):
             "needs_itinerary": False,
             "refinement_summary": "Looking for the best Vadapav spots in Mumbai",
         }
-        intent = TravelIntent(**data)
-        self.assertEqual(intent.intent_type, "general_question")
+        intent = Intent(**data)
+        self.assertEqual(intent.intent_type, "question")
         self.assertEqual(intent.destination, "Mumbai")
         self.assertFalse(intent.needs_itinerary)
         self.assertFalse(intent.needs_flights)
         self.assertFalse(intent.needs_hotels)
 
-    def test_dynamic_supervisor_routing_logic(self):
-        """Verify that route_supervisor dynamically selects execution paths based on classified intent."""
-        from src.graph.graph import route_supervisor
+    def test_dynamic_routing_logic(self):
+        """Verify that choose_path dynamically selects execution paths based on classified intent."""
+        from src.graph.workflow import choose_path
 
-        # Path 3: Q&A / recommendations -> fast advisor agent
+        # Advice: Q&A and recommendations -> fast advice step
         qa_state = {
-            "intent": {"intent_type": "general_question"},
+            "intent": {"intent_type": "question"},
             "destination": "Mumbai",
-            "user_query": "What are the best Vadapav places?",
+            "query": "What are the best Vadapav places?",
         }
-        self.assertEqual(route_supervisor(qa_state), "advisor_agent")
+        self.assertEqual(choose_path(qa_state), "advice")
 
-        # Path 1: Initial trip planning -> scout fan-out
+        # Planning: new trip -> research steps
         initial_state = {
-            "intent": {"intent_type": "initial_planning"},
+            "intent": {"intent_type": "new_trip"},
             "destination": "Tokyo",
-            "user_query": "Plan a 7-day trip to Tokyo",
+            "query": "Plan a 7-day trip to Tokyo",
         }
-        self.assertEqual(route_supervisor(initial_state), "scout_fanout")
+        self.assertEqual(choose_path(initial_state), "research")
 
-        # Path 2: Itinerary modification -> scout fan-out (surgical delta execution)
+        # Planning: itinerary edit -> research steps (focused update)
         modify_state = {
-            "intent": {"intent_type": "refine_itinerary"},
+            "intent": {"intent_type": "edit_itinerary"},
             "destination": "Mumbai",
-            "user_query": "Add a day trip to Alibaug on Day 3",
+            "query": "Add a day trip to Alibaug on Day 3",
         }
-        self.assertEqual(route_supervisor(modify_state), "scout_fanout")
+        self.assertEqual(choose_path(modify_state), "research")
 
     def test_graph_structure_and_compilation(self):
         """Verify that the StateGraph compiles cleanly with dynamic conditional routing and checkpointer."""
-        from src.graph.graph import build_graph, get_travel_graph
+        from src.graph.workflow import build_graph, get_travel_graph
 
         uncompiled = build_graph()
-        self.assertIn("router_agent", uncompiled.nodes)
-        self.assertIn("guardrail_agent", uncompiled.nodes)
-        self.assertIn("advisor_agent", uncompiled.nodes)
-        self.assertIn("scout_fanout", uncompiled.nodes)
-        self.assertIn("flight_agent", uncompiled.nodes)
-        self.assertIn("hotel_agent", uncompiled.nodes)
-        self.assertIn("weather_agent", uncompiled.nodes)
-        self.assertIn("itinerary_agent", uncompiled.nodes)
+        self.assertIn("router", uncompiled.nodes)
+        self.assertIn("quick_reply", uncompiled.nodes)
+        self.assertIn("advice", uncompiled.nodes)
+        self.assertIn("research", uncompiled.nodes)
+        self.assertIn("flights", uncompiled.nodes)
+        self.assertIn("hotels", uncompiled.nodes)
+        self.assertIn("weather", uncompiled.nodes)
+        self.assertIn("itinerary", uncompiled.nodes)
         self.assertNotIn("final_agent", uncompiled.nodes)
 
         compiled = get_travel_graph()
         self.assertIsNotNone(compiled)
 
-    def test_guardrail_out_of_scope_intent_and_routing(self):
-        """Verify out_of_scope queries short-circuit to guardrail_agent without planning fanout."""
-        from src.graph.graph import route_supervisor
+    def test_quick_reply_off_topic_intent_and_routing(self):
+        """Verify off_topic queries short-circuit to quick_reply without planning fanout."""
+        from src.graph.workflow import choose_path
 
         data = {
-            "intent_type": "out_of_scope",
+            "intent_type": "off_topic",
             "destination": "",
             "needs_flights": False,
             "needs_hotels": False,
             "needs_weather": False,
             "needs_itinerary": False,
-            "guardrail_message": "Roamly specializes in travel planning.",
+            "reply_message": "Roamly specializes in travel planning.",
         }
-        intent = TravelIntent(**data)
-        self.assertEqual(intent.intent_type, "out_of_scope")
+        intent = Intent(**data)
+        self.assertEqual(intent.intent_type, "off_topic")
         self.assertFalse(intent.needs_flights)
         self.assertFalse(intent.needs_itinerary)
 
         state = {
             "intent": intent.model_dump(),
-            "user_query": "Write a python script to invert a binary tree",
+            "query": "Write a python script to invert a binary tree",
         }
-        self.assertEqual(route_supervisor(state), "guardrail_agent")
+        self.assertEqual(choose_path(state), "quick_reply")
 
-    def test_guardrail_clarification_needed_intent_and_routing(self):
-        """Verify vague travel queries without a destination route to guardrail_agent."""
-        from src.graph.graph import route_supervisor
+    def test_quick_reply_needs_details_intent_and_routing(self):
+        """Verify vague travel queries without a destination route to quick_reply."""
+        from src.graph.workflow import choose_path
 
         data = {
-            "intent_type": "clarification_needed",
+            "intent_type": "needs_details",
             "destination": "",
             "needs_flights": False,
             "needs_hotels": False,
@@ -401,36 +396,36 @@ class TestPydanticArchitecture(unittest.TestCase):
             "needs_itinerary": False,
             "refinement_summary": "User wants a weekend trip but did not specify destination",
         }
-        intent = TravelIntent(**data)
-        self.assertEqual(intent.intent_type, "clarification_needed")
+        intent = Intent(**data)
+        self.assertEqual(intent.intent_type, "needs_details")
 
         state = {
             "intent": intent.model_dump(),
-            "user_query": "I want to go on a trip with my friends next weekend",
+            "query": "I want to go on a trip with my friends next weekend",
         }
-        self.assertEqual(route_supervisor(state), "guardrail_agent")
+        self.assertEqual(choose_path(state), "quick_reply")
 
-    def test_guardrail_agent_execution(self):
-        """Verify guardrail_agent returns conversational response without invoking LLM."""
+    def test_quick_reply_execution(self):
+        """Verify quick_reply returns conversational response without invoking LLM."""
         import asyncio
-        from src.agents.guardrail_agent import guardrail_agent
+        from src.agents.quick_reply import quick_reply
 
         state = {
             "intent": {
-                "intent_type": "out_of_scope",
-                "guardrail_message": "Roamly is dedicated exclusively to travel planning.",
+                "intent_type": "off_topic",
+                "reply_message": "Roamly is dedicated exclusively to travel planning.",
             },
-            "user_query": "Can you do my calculus homework?",
+            "query": "Can you do my calculus homework?",
         }
-        result = asyncio.run(guardrail_agent(state))
+        result = asyncio.run(quick_reply(state))
         self.assertEqual(result["response_type"], "conversation")
         self.assertIn("Roamly is dedicated exclusively", result["messages"][0].content)
 
-    def test_guardrail_agent_dynamic_fallback(self):
-        """Verify guardrail_agent dynamically invokes LLM with zero hardcoded branches."""
+    def test_quick_reply_dynamic_fallback(self):
+        """Verify quick_reply dynamically invokes LLM with zero hardcoded branches."""
         import asyncio
         from unittest.mock import AsyncMock, MagicMock, patch
-        from src.agents.guardrail_agent import guardrail_agent
+        from src.agents.quick_reply import quick_reply
 
         mock_llm = MagicMock()
         mock_response = MagicMock()
@@ -439,22 +434,22 @@ class TestPydanticArchitecture(unittest.TestCase):
 
         state = {
             "intent": {
-                "intent_type": "out_of_scope",
-                "guardrail_message": None,
+                "intent_type": "off_topic",
+                "reply_message": None,
             },
-            "user_query": "Write a python function to compute fibonacci numbers",
+            "query": "Write a python function to compute fibonacci numbers",
             "llm_calls": 0,
         }
 
-        with patch("src.agents.guardrail_agent.get_llm", return_value=mock_llm):
-            result = asyncio.run(guardrail_agent(state))
+        with patch("src.agents.quick_reply.get_llm", return_value=mock_llm):
+            result = asyncio.run(quick_reply(state))
 
         self.assertEqual(result["response_type"], "conversation")
         self.assertIn("Tokyo", result["messages"][0].content)
         self.assertEqual(result["llm_calls"], 1)
 
     def test_international_trip_plan_assembly(self):
-        """Verify that assemble_trip_plan cleanly handles international trips with non-INR currencies."""
+        """Verify that build_trip_plan cleanly handles international trips with non-INR currencies."""
         flight_data = {
             "origin": "London",
             "destination": "Paris",
@@ -504,7 +499,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             "packing_list": ["Light trench coat", "Comfortable walking shoes", "Compact umbrella"],
         }
 
-        plan_dict = assemble_trip_plan(
+        plan_dict = build_trip_plan(
             destination="Paris, France",
             origin="London, UK",
             overview_summary="High-speed rail journey from London to Paris.",
@@ -524,13 +519,13 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertEqual(plan_dict["flights"]["primary_mode"], "Train")
 
     def test_proactive_refinement_levers_in_trip_plan(self):
-        """Verify assemble_trip_plan preserves follow-up suggestions for traveler customization."""
+        """Verify build_trip_plan preserves follow-up suggestions for traveler customization."""
         prompts = [
             "Extend to 4 days to include a day trip to Versailles",
             "Switch to boutique stays in Saint-Germain under €180",
             "Make Day 2 more relaxed with evening Seine cruise",
         ]
-        plan_dict = assemble_trip_plan(
+        plan_dict = build_trip_plan(
             destination="Paris",
             overview_summary="Customizable 3-day Paris trip.",
             followup_suggestions=prompts,
@@ -542,48 +537,48 @@ class TestPydanticArchitecture(unittest.TestCase):
         """Verify that when a destination is identified without origin, router retains destination for multi-turn state."""
         import asyncio
         from unittest.mock import AsyncMock, MagicMock, patch
-        from src.agents.router_agent import router_agent
+        from src.agents.router import classify_intent
 
         mock_structured_llm = MagicMock()
-        mock_intent = TravelIntent(
-            intent_type="clarification_needed",
+        mock_intent = Intent(
+            intent_type="needs_details",
             destination="Boston",
             origin=None,
             needs_flights=False,
             needs_hotels=False,
             needs_weather=False,
             needs_itinerary=False,
-            guardrail_message="Where will you be departing from for your trip to Boston?",
+            reply_message="Where will you be departing from for your trip to Boston?",
         )
         mock_structured_llm.ainvoke = AsyncMock(return_value=mock_intent)
 
         state = {
-            "user_query": "Plan a trip to Boston",
+            "query": "Plan a trip to Boston",
             "destination": "",
             "origin": "",
-            "flight_results": "",
-            "hotel_results": "",
-            "itinerary": "",
+            "flights": "",
+            "hotels": "",
+            "itinerary_text": "",
             "llm_calls": 0,
         }
 
-        with patch("src.agents.router_agent.get_structured_llm", return_value=mock_structured_llm):
-            result = asyncio.run(router_agent(state))
+        with patch("src.agents.router.get_structured_llm", return_value=mock_structured_llm):
+            result = asyncio.run(classify_intent(state))
 
         self.assertEqual(result["destination"], "Boston")
         self.assertEqual(result["origin"], "")
-        self.assertEqual(result["intent"]["intent_type"], "clarification_needed")
-        self.assertIn("Where will you be departing from", result["intent"]["guardrail_message"])
+        self.assertEqual(result["intent"]["intent_type"], "needs_details")
+        self.assertIn("Where will you be departing from", result["intent"]["reply_message"])
 
     def test_router_multi_turn_origin_resolution(self):
         """Verify that on Turn 2, router uses existing destination and extracts origin to initiate full planning."""
         import asyncio
         from unittest.mock import AsyncMock, MagicMock, patch
-        from src.agents.router_agent import router_agent
+        from src.agents.router import classify_intent
 
         mock_structured_llm = MagicMock()
-        mock_intent = TravelIntent(
-            intent_type="initial_planning",
+        mock_intent = Intent(
+            intent_type="new_trip",
             destination="Boston",
             origin="Delhi",
             needs_flights=True,
@@ -595,36 +590,36 @@ class TestPydanticArchitecture(unittest.TestCase):
         mock_structured_llm.ainvoke = AsyncMock(return_value=mock_intent)
 
         state = {
-            "user_query": "I am departing from Delhi",
+            "query": "I am departing from Delhi",
             "destination": "Boston",
             "origin": "",
-            "flight_results": "",
-            "hotel_results": "",
-            "itinerary": "",
+            "flights": "",
+            "hotels": "",
+            "itinerary_text": "",
             "llm_calls": 1,
         }
 
-        with patch("src.agents.router_agent.get_structured_llm", return_value=mock_structured_llm):
-            result = asyncio.run(router_agent(state))
+        with patch("src.agents.router.get_structured_llm", return_value=mock_structured_llm):
+            result = asyncio.run(classify_intent(state))
 
         self.assertEqual(result["destination"], "Boston")
         self.assertEqual(result["origin"], "Delhi")
-        self.assertEqual(result["intent"]["intent_type"], "initial_planning")
+        self.assertEqual(result["intent"]["intent_type"], "new_trip")
         self.assertTrue(result["intent"]["needs_flights"])
         self.assertTrue(result["intent"]["needs_itinerary"])
 
     def test_itinerary_prompt_incorporates_origin_and_jet_lag_pacing(self):
-        """Verify ITINERARY_STRUCTURED_PROMPT formats with origin and transit arrival pacing rules."""
-        from src.agents.prompts import ITINERARY_STRUCTURED_PROMPT
+        """Verify ITINERARY_PROMPT formats with origin and transit arrival pacing rules."""
+        from src.agents.prompts import ITINERARY_PROMPT
 
-        prompt = ITINERARY_STRUCTURED_PROMPT.format(
+        prompt = ITINERARY_PROMPT.format(
             destination="Boston",
             origin="Delhi",
             requested_duration="5 Days",
             duration_context="5 days is recommended.",
-            flight_results="22h flight with 1 layover.",
-            hotel_results="Downtown stays.",
-            weather_results="Mild autumn weather.",
+            flights="22h flight with 1 layover.",
+            hotels="Downtown stays.",
+            weather="Mild autumn weather.",
             refinement_context="Initial planning.",
         )
         self.assertIn("Departure Origin: Delhi", prompt)
@@ -677,11 +672,11 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertEqual(result["forecast_start"], "2026-11-12")
         self.assertEqual(result["forecast_end"], "2026-11-13")
 
-    def test_weather_agent_uses_openweather_mcp_with_dynamic_synthesis(self):
-        """Verify weather_agent uses OpenWeather MCP multi-day timeline metrics and dynamically synthesizes WeatherPlan."""
+    def test_weather_uses_openweather_mcp_with_dynamic_synthesis(self):
+        """Verify check_weather uses OpenWeather MCP multi-day timeline metrics and dynamically synthesizes Weather."""
         import asyncio
         from unittest.mock import AsyncMock, MagicMock, patch
-        from src.agents.weather_agent import weather_agent
+        from src.agents.weather import check_weather
 
         state = {
             "destination": "Tokyo",
@@ -701,7 +696,7 @@ class TestPydanticArchitecture(unittest.TestCase):
         }
 
         mock_structured_llm = MagicMock()
-        mock_weather_plan = WeatherPlan(
+        mock_weather_plan = Weather(
             timeline="Nov 12 to 15",
             current_conditions="Sunny to partly cloudy, 50% humidity",
             temperature="13°C - 21°C",
@@ -711,34 +706,34 @@ class TestPydanticArchitecture(unittest.TestCase):
         )
         mock_structured_llm.ainvoke = AsyncMock(return_value=mock_weather_plan)
 
-        with patch("src.agents.weather_agent.forecast_mcp_search", new=AsyncMock(return_value=mock_forecast)) as mock_search, \
-             patch("src.agents.weather_agent.get_structured_llm", return_value=mock_structured_llm):
-            result = asyncio.run(weather_agent(state))
+        with patch("src.agents.weather.forecast_mcp_search", new=AsyncMock(return_value=mock_forecast)) as mock_search, \
+             patch("src.agents.weather.get_structured_llm", return_value=mock_structured_llm):
+            result = asyncio.run(check_weather(state))
 
         mock_search.assert_called_once_with("Tokyo")
-        self.assertEqual(result["weather_model"]["source"], "openweather")
-        self.assertEqual(result["weather_model"]["timeline"], "Nov 12 to 15")
-        self.assertEqual(result["weather_model"]["temperature"], "13°C - 21°C")
-        self.assertIn("Light jacket", result["weather_model"]["packing_list"])
+        self.assertEqual(result["weather_data"]["source"], "openweather")
+        self.assertEqual(result["weather_data"]["timeline"], "Nov 12 to 15")
+        self.assertEqual(result["weather_data"]["temperature"], "13°C - 21°C")
+        self.assertIn("Light jacket", result["weather_data"]["packing_list"])
         self.assertEqual(result["llm_calls"], 1)
 
-    def test_itinerary_agent_completes_plan_and_messages_directly(self):
-        """Verify itinerary_agent synthesizes the trip plan, formats messages, and assembles the plan directly to END with zero redundant downstream nodes."""
+    def test_itinerary_completes_plan_and_messages_directly(self):
+        """Verify plan_itinerary synthesizes the trip plan, formats messages, and assembles the plan directly to END with zero redundant downstream nodes."""
         import asyncio
         from unittest.mock import AsyncMock, MagicMock, patch
-        from src.agents.itinerary_agent import itinerary_agent
-        from src.models.travel_models import ItineraryDayPlan, ItineraryPlan
+        from src.agents.itinerary import plan_itinerary
+        from src.models.trip import ItineraryDay, Itinerary
 
         # Case 1: Modifying an established plan (needs_itinerary=False with existing itinerary model)
         state_existing = {
             "destination": "Kyoto",
             "origin": "Tokyo",
             "intent": {"duration_days": 4, "needs_itinerary": False},
-            "trip_summary": "4-day cultural exploration in Kyoto with bullet train transit.",
+            "summary": "4-day cultural exploration in Kyoto with bullet train transit.",
             "estimated_budget": "¥60,000 - ¥90,000",
             "recommendations": ["Book Shinkansen tickets early", "Reserve temple visits in the morning"],
             "followup_suggestions": ["Extend to 5 days to include Nara", "Add a traditional tea ceremony"],
-            "itinerary_model": [
+            "itinerary_days": [
                 {
                     "day_number": 1,
                     "title": "Arrival in Kyoto",
@@ -751,13 +746,13 @@ class TestPydanticArchitecture(unittest.TestCase):
             "llm_calls": 0,
         }
 
-        with patch("src.agents.itinerary_agent.get_structured_llm") as mock_get_llm:
-            result_existing = asyncio.run(itinerary_agent(state_existing))
+        with patch("src.agents.itinerary.get_structured_llm") as mock_get_llm:
+            result_existing = asyncio.run(plan_itinerary(state_existing))
 
         mock_get_llm.assert_not_called()
         self.assertEqual(result_existing["plan"]["destination_title"], "Kyoto")
         self.assertEqual(result_existing["plan"]["estimated_budget"], "¥60,000 - ¥90,000")
-        self.assertEqual(result_existing["plan"]["overview_summary"], state_existing["trip_summary"])
+        self.assertEqual(result_existing["plan"]["overview_summary"], state_existing["summary"])
         self.assertEqual(len(result_existing["plan"]["followup_suggestions"]), 2)
         self.assertEqual(result_existing["llm_calls"], 0)
         self.assertIn("## Trip Summary", result_existing["messages"][0].content)
@@ -767,21 +762,21 @@ class TestPydanticArchitecture(unittest.TestCase):
             "destination": "Kyoto",
             "origin": "Tokyo",
             "intent": {"duration_days": 2, "needs_itinerary": True},
-            "flight_results": "Bullet train from Tokyo (2h 15m).",
-            "hotel_results": "Traditional Ryokan in Gion.",
-            "weather_results": "Pleasant autumn 18°C.",
+            "flights": "Bullet train from Tokyo (2h 15m).",
+            "hotels": "Traditional Ryokan in Gion.",
+            "weather": "Pleasant autumn 18°C.",
             "llm_calls": 0,
         }
 
-        mock_plan = ItineraryPlan(
+        mock_plan = Itinerary(
             duration_days=2,
             duration_rationale="2 days allows visiting historic highlights.",
-            trip_summary="A memorable 2-day trip to Kyoto featuring bullet train transit and iconic temples.",
+            summary="A memorable 2-day trip to Kyoto featuring bullet train transit and iconic temples.",
             estimated_budget="¥35,000 - ¥50,000",
             recommendations=["Take the Tokaido Shinkansen", "Visit Fushimi Inari early"],
             followup_suggestions=["Add a day in Arashiyama", "Upgrade to a traditional machiya"],
             days=[
-                ItineraryDayPlan(
+                ItineraryDay(
                     day_number=1,
                     title="Arrival and Eastern Temples",
                     morning="Morning bullet train to Kyoto and check-in",
@@ -789,7 +784,7 @@ class TestPydanticArchitecture(unittest.TestCase):
                     evening="Dinner in Pontocho Alley",
                     highlights=["Kiyomizu-dera"],
                 ),
-                ItineraryDayPlan(
+                ItineraryDay(
                     day_number=2,
                     title="Arashiyama Bamboo Grove",
                     morning="Walk through the Bamboo Grove and Tenryu-ji",
@@ -803,21 +798,21 @@ class TestPydanticArchitecture(unittest.TestCase):
         mock_chain = MagicMock()
         mock_chain.ainvoke = AsyncMock(return_value=mock_plan)
 
-        with patch("src.agents.itinerary_agent.get_structured_llm", return_value=mock_chain):
-            result_fresh = asyncio.run(itinerary_agent(state_fresh))
+        with patch("src.agents.itinerary.get_structured_llm", return_value=mock_chain):
+            result_fresh = asyncio.run(plan_itinerary(state_fresh))
 
-        self.assertEqual(len(result_fresh["itinerary_model"]), 2)
+        self.assertEqual(len(result_fresh["itinerary_days"]), 2)
         self.assertEqual(result_fresh["plan"]["destination_title"], "Kyoto")
         self.assertEqual(result_fresh["plan"]["estimated_budget"], "¥35,000 - ¥50,000")
         self.assertEqual(result_fresh["llm_calls"], 1)
         self.assertIn("## Trip Summary", result_fresh["messages"][0].content)
         self.assertIn("¥35,000 - ¥50,000", result_fresh["messages"][0].content)
 
-    def test_flight_agent_local_same_city_traveler_dynamic_transit(self):
-        """Verify flight_agent evaluates local city transit dynamically with zero hardcoded boilerplate."""
+    def test_flights_local_same_city_traveler_dynamic_transit(self):
+        """Verify find_flights evaluates local city transit dynamically with zero hardcoded boilerplate."""
         import asyncio
         from unittest.mock import AsyncMock, MagicMock, patch
-        from src.agents.flight_agent import flight_agent
+        from src.agents.flights import find_flights
 
         state = {
             "destination": "Tokyo",
@@ -837,20 +832,20 @@ class TestPydanticArchitecture(unittest.TestCase):
         )
         mock_structured_llm.ainvoke = AsyncMock(return_value=mock_transit_info)
 
-        with patch("src.agents.flight_agent.tavily_mcp_search", new=AsyncMock(return_value="Tokyo Metro passes and Yamanote line")), \
-             patch("src.agents.flight_agent.get_structured_llm", return_value=mock_structured_llm):
-            result = asyncio.run(flight_agent(state))
+        with patch("src.agents.flights.tavily_mcp_search", new=AsyncMock(return_value="Tokyo Metro passes and Yamanote line")), \
+             patch("src.agents.flights.get_structured_llm", return_value=mock_structured_llm):
+            result = asyncio.run(find_flights(state))
 
-        self.assertEqual(result["flight_model"]["primary_mode"], "Local Transit")
-        self.assertEqual(result["flight_model"]["route_type"], "Local Stay / Same City")
-        self.assertIn("Yamanote", result["flight_model"]["mode_recommendation"])
+        self.assertEqual(result["flight_data"]["primary_mode"], "Local Transit")
+        self.assertEqual(result["flight_data"]["route_type"], "Local Stay / Same City")
+        self.assertIn("Yamanote", result["flight_data"]["mode_recommendation"])
         self.assertEqual(result["llm_calls"], 1)
 
-    def test_weather_agent_single_call_execution(self):
-        """Verify weather_agent executes in a single structured LLM call without intermediate timeline decision calls."""
+    def test_weather_single_call_execution(self):
+        """Verify check_weather executes in a single structured LLM call without intermediate timeline decision calls."""
         import asyncio
         from unittest.mock import AsyncMock, MagicMock, patch
-        from src.agents.weather_agent import weather_agent
+        from src.agents.weather import check_weather
 
         state = {
             "destination": "Paris",
@@ -866,7 +861,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             ],
         }
 
-        mock_weather_plan = WeatherPlan(
+        mock_weather_plan = Weather(
             timeline="July 2027",
             current_conditions="Warm summer conditions with sunny intervals, 20°C - 28°C",
             temperature="18°C - 28°C",
@@ -878,27 +873,27 @@ class TestPydanticArchitecture(unittest.TestCase):
         mock_structured_llm = MagicMock()
         mock_structured_llm.ainvoke = AsyncMock(return_value=mock_weather_plan)
 
-        with patch("src.agents.weather_agent.forecast_mcp_search", new=AsyncMock(return_value=mock_forecast)), \
-             patch("src.agents.weather_agent.get_structured_llm", return_value=mock_structured_llm):
-            result = asyncio.run(weather_agent(state))
+        with patch("src.agents.weather.forecast_mcp_search", new=AsyncMock(return_value=mock_forecast)), \
+             patch("src.agents.weather.get_structured_llm", return_value=mock_structured_llm):
+            result = asyncio.run(check_weather(state))
 
-        self.assertEqual(result["weather_model"]["source"], "openweather")
-        self.assertEqual(result["weather_model"]["timeline"], "July 2027")
-        self.assertIn("Breathable summer clothes", result["weather_model"]["packing_list"])
+        self.assertEqual(result["weather_data"]["source"], "openweather")
+        self.assertEqual(result["weather_data"]["timeline"], "July 2027")
+        self.assertIn("Breathable summer clothes", result["weather_data"]["packing_list"])
         self.assertEqual(result["llm_calls"], 1)
 
-    def test_advisor_agent_unbounded_context_and_direct_search(self):
-        """Verify advisor_agent extracts full multi-day itinerary context, emits structured follow-up suggestions, and executes with single LLM call."""
+    def test_advice_unbounded_context_and_direct_search(self):
+        """Verify answer_question extracts full multi-day itinerary context, emits structured follow-up suggestions, and executes with single LLM call."""
         import asyncio
         from unittest.mock import AsyncMock, MagicMock, patch
-        from src.agents.advisor_agent import advisor_agent
-        from src.models.travel_models import AdvisorResponse
+        from src.agents.advice import answer_question
+        from src.models.trip import Advice
 
         state = {
-            "user_query": "What are the best street food spots?",
+            "query": "What are the best street food spots?",
             "destination": "Mumbai",
             "origin": "Delhi",
-            "itinerary_model": [
+            "itinerary_days": [
                 {"day_number": i, "title": f"Explore District {i}", "morning": f"Visit Site {i}", "afternoon": f"Tour {i}", "evening": f"Dine {i}"}
                 for i in range(1, 9)
             ],
@@ -906,7 +901,7 @@ class TestPydanticArchitecture(unittest.TestCase):
         }
 
         mock_structured_llm = MagicMock()
-        mock_response = AdvisorResponse(
+        mock_response = Advice(
             answer="Visit Sardar Refreshments near Tardeo for iconic Pav Bhaji.",
             followup_suggestions=[
                 "Where can I find authentic street food near Marine Drive?",
@@ -915,9 +910,9 @@ class TestPydanticArchitecture(unittest.TestCase):
         )
         mock_structured_llm.ainvoke = AsyncMock(return_value=mock_response)
 
-        with patch("src.agents.advisor_agent.tavily_mcp_search", new=AsyncMock(return_value="Sardar Refreshments Pav Bhaji")), \
-             patch("src.agents.advisor_agent.get_structured_llm", return_value=mock_structured_llm):
-            result = asyncio.run(advisor_agent(state))
+        with patch("src.agents.advice.tavily_mcp_search", new=AsyncMock(return_value="Sardar Refreshments Pav Bhaji")), \
+             patch("src.agents.advice.get_structured_llm", return_value=mock_structured_llm):
+            result = asyncio.run(answer_question(state))
 
         self.assertEqual(result["response_type"], "conversation")
         self.assertIn("Sardar Refreshments", result["messages"][0].content)
@@ -925,10 +920,10 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertIn("Marine Drive", result["followup_suggestions"][0])
         self.assertEqual(result["llm_calls"], 1)
 
-    def test_travel_intent_scout_search_queries(self):
-        """Verify TravelIntent accepts and stores pre-generated search queries for scouts."""
-        intent = TravelIntent(
-            intent_type="initial_planning",
+    def test_intent_search_queries(self):
+        """Verify Intent accepts and stores pre-generated search queries for research steps."""
+        intent = Intent(
+            intent_type="new_trip",
             destination="Rome",
             origin="London",
             needs_flights=True,
@@ -939,16 +934,16 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertEqual(intent.flight_search_query, "London to Rome flights train transit fares")
         self.assertEqual(intent.hotel_search_query, "Rome boutique hotels Trastevere rates")
 
-    def test_hotel_agent_streamlined_execution(self):
-        """Verify hotel_agent uses pre-formulated search query from intent with single LLM call."""
+    def test_hotels_streamlined_execution(self):
+        """Verify find_hotels uses pre-formulated search query from intent with single LLM call."""
         import asyncio
         from unittest.mock import AsyncMock, MagicMock, patch
-        from src.agents.hotel_agent import hotel_agent
-        from src.models.travel_models import HotelList, HotelOption
+        from src.agents.hotels import find_hotels
+        from src.models.trip import HotelList, Hotel
 
         state = {
             "destination": "Rome",
-            "user_query": "Boutique hotels near Trastevere",
+            "query": "Boutique hotels near Trastevere",
             "intent": {
                 "needs_hotels": True,
                 "refinement_summary": "Boutique stays",
@@ -959,7 +954,7 @@ class TestPydanticArchitecture(unittest.TestCase):
 
         mock_hotels = HotelList(
             hotels=[
-                HotelOption(
+                Hotel(
                     name="Donna Camilla Savelli",
                     tier="Boutique",
                     price_range="€180/night",
@@ -972,23 +967,23 @@ class TestPydanticArchitecture(unittest.TestCase):
         mock_structured_llm = MagicMock()
         mock_structured_llm.ainvoke = AsyncMock(return_value=mock_hotels)
 
-        with patch("src.agents.hotel_agent.tavily_mcp_search", new=AsyncMock(return_value="Donna Camilla Savelli")) as mock_tavily, \
-             patch("src.agents.hotel_agent.get_structured_llm", return_value=mock_structured_llm):
-            result = asyncio.run(hotel_agent(state))
+        with patch("src.agents.hotels.tavily_mcp_search", new=AsyncMock(return_value="Donna Camilla Savelli")) as mock_tavily, \
+             patch("src.agents.hotels.get_structured_llm", return_value=mock_structured_llm):
+            result = asyncio.run(find_hotels(state))
 
         mock_tavily.assert_called_once_with("Rome boutique hotels Trastevere prices")
-        self.assertEqual(len(result["hotel_model"]), 1)
-        self.assertEqual(result["hotel_model"][0]["tier"], "Boutique")
-        self.assertEqual(result["hotel_model"][0]["name"], "Donna Camilla Savelli")
+        self.assertEqual(len(result["hotel_data"]), 1)
+        self.assertEqual(result["hotel_data"][0]["tier"], "Boutique")
+        self.assertEqual(result["hotel_data"][0]["name"], "Donna Camilla Savelli")
         self.assertEqual(result["llm_calls"], 1)
 
     def test_turn_one_component_skip_flag_respected(self):
-        """Verify all scout agents immediately return empty dicts when intent flags indicate components are not needed."""
+        """Verify every research step returns an empty dict when its intent flag is off."""
         import asyncio
-        from src.agents.flight_agent import flight_agent
-        from src.agents.hotel_agent import hotel_agent
-        from src.agents.weather_agent import weather_agent
-        from src.agents.itinerary_agent import itinerary_agent
+        from src.agents.flights import find_flights
+        from src.agents.hotels import find_hotels
+        from src.agents.weather import check_weather
+        from src.agents.itinerary import plan_itinerary
 
         state = {
             "destination": "Mumbai",
@@ -1000,15 +995,15 @@ class TestPydanticArchitecture(unittest.TestCase):
             },
         }
 
-        self.assertEqual(asyncio.run(flight_agent(state)), {})
-        self.assertEqual(asyncio.run(hotel_agent(state)), {})
-        self.assertEqual(asyncio.run(weather_agent(state)), {})
-        self.assertEqual(asyncio.run(itinerary_agent(state)), {})
+        self.assertEqual(asyncio.run(find_flights(state)), {})
+        self.assertEqual(asyncio.run(find_hotels(state)), {})
+        self.assertEqual(asyncio.run(check_weather(state)), {})
+        self.assertEqual(asyncio.run(plan_itinerary(state)), {})
 
-    def test_format_run_result_llm_call_tracking(self):
-        """Verify _format_run_result accurately captures run-level LLM calls and defaults."""
+    def test_build_response_llm_call_tracking(self):
+        """Verify _build_response accurately captures run-level LLM calls and defaults."""
         from langchain_core.messages import AIMessage
-        from src.graph.runner import _format_run_result
+        from src.graph.runner import _build_response
 
         mock_result = {
             "messages": [AIMessage(content="Trip itinerary generated.")],
@@ -1018,7 +1013,7 @@ class TestPydanticArchitecture(unittest.TestCase):
         }
 
         # With run_llm_calls provided (subtracted initial checkpoint calls)
-        formatted = _format_run_result("thread_123", mock_result, run_llm_calls=2)
+        formatted = _build_response("thread_123", mock_result, run_llm_calls=2)
         self.assertEqual(formatted["llm_calls"], 2)
         self.assertEqual(formatted["response_type"], "plan")
         self.assertEqual(formatted["answer"], "Trip itinerary generated.")
@@ -1030,36 +1025,36 @@ class TestPydanticArchitecture(unittest.TestCase):
             "response_type": "plan",
             "plan": {"destination_title": "Tokyo", "followup_suggestions": ["Add a day trip to Kamakura"]},
         }
-        formatted_prompts = _format_run_result("thread_123", mock_result_with_prompts)
+        formatted_prompts = _build_response("thread_123", mock_result_with_prompts)
         self.assertEqual(formatted_prompts["followup_suggestions"], ["Add a day trip to Kamakura"])
 
         # Without run_llm_calls fallback
-        formatted_default = _format_run_result("thread_123", mock_result)
+        formatted_default = _build_response("thread_123", mock_result)
         self.assertEqual(formatted_default["llm_calls"], 7)
 
-    def test_astream_travel_agent_emits_realtime_events(self):
-        """Verify astream_travel_agent yields start, node_complete, and complete events."""
+    def test_stream_travel_agent_emits_realtime_events(self):
+        """Verify stream_travel_agent yields start, node_complete, and complete events."""
         import asyncio
         from unittest.mock import AsyncMock, MagicMock, patch
         from langchain_core.messages import AIMessage
-        from src.graph.runner import astream_travel_agent
+        from src.graph.runner import stream_travel_agent
 
         mock_graph = MagicMock()
 
         # Mock graph.astream yielding chunks for node execution
         async def fake_astream(*args, **kwargs):
             yield {
-                "router_agent": {
+                "router": {
                     "destination": "Kyoto",
                     "origin": "Tokyo",
-                    "intent": {"intent_type": "initial_planning"},
+                    "intent": {"intent_type": "new_trip"},
                 }
             }
-            yield {"scout_fanout": {}}
-            yield {"flight_agent": {}}
-            yield {"hotel_agent": {}}
-            yield {"weather_agent": {}}
-            yield {"itinerary_agent": {}}
+            yield {"research": {}}
+            yield {"flights": {}}
+            yield {"hotels": {}}
+            yield {"weather": {}}
+            yield {"itinerary": {}}
 
         mock_graph.astream = fake_astream
 
@@ -1069,17 +1064,17 @@ class TestPydanticArchitecture(unittest.TestCase):
             "origin": "Tokyo",
             "messages": [AIMessage(content="Kyoto 3-day plan ready.")],
             "llm_calls": 5,
-            "flight_results": "Train details",
-            "hotel_results": "Ryokan details",
-            "weather_results": "Sunny 20C",
-            "itinerary": "Day 1-3 details",
+            "flights": "Train details",
+            "hotels": "Ryokan details",
+            "weather": "Sunny 20C",
+            "itinerary_text": "Day 1-3 details",
             "response_type": "plan",
         }
         mock_graph.aget_state = AsyncMock(return_value=mock_final_snapshot)
 
         async def collect_events():
             events = []
-            async for ev in astream_travel_agent(
+            async for ev in stream_travel_agent(
                 "Plan a trip to Kyoto",
                 thread_id="test_stream_123",
                 user_id="test-user",
@@ -1087,7 +1082,7 @@ class TestPydanticArchitecture(unittest.TestCase):
                 events.append(ev)
             return events
 
-        with patch("src.graph.runner._verify_llm_configured"), \
+        with patch("src.graph.runner._require_api_key"), \
              patch("src.graph.runner.get_travel_graph", return_value=mock_graph):
             events = asyncio.run(collect_events())
 
@@ -1098,14 +1093,14 @@ class TestPydanticArchitecture(unittest.TestCase):
 
         node_events = [e for e in events if e["event"] == "node_complete"]
         nodes_emitted = [e["node"] for e in node_events]
-        self.assertIn("router_agent", nodes_emitted)
-        self.assertIn("scout_fanout", nodes_emitted)
-        self.assertIn("flight_agent", nodes_emitted)
-        self.assertIn("hotel_agent", nodes_emitted)
-        self.assertIn("weather_agent", nodes_emitted)
-        self.assertIn("itinerary_agent", nodes_emitted)
+        self.assertIn("router", nodes_emitted)
+        self.assertIn("research", nodes_emitted)
+        self.assertIn("flights", nodes_emitted)
+        self.assertIn("hotels", nodes_emitted)
+        self.assertIn("weather", nodes_emitted)
+        self.assertIn("itinerary", nodes_emitted)
 
-        router_event = next(e for e in node_events if e["node"] == "router_agent")
+        router_event = next(e for e in node_events if e["node"] == "router")
         self.assertEqual(router_event["destination"], "Kyoto")
         self.assertEqual(router_event["origin"], "Tokyo")
 
@@ -1115,22 +1110,22 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertEqual(complete_event["result"]["destination"], "Kyoto")
         self.assertEqual(complete_event["result"]["llm_calls"], 5)
 
-    def test_astream_router_event_exposes_activation_flags(self):
-        """The router event tells clients which scouts will actually run."""
+    def test_stream_router_event_exposes_activation_flags(self):
+        """The router event tells clients which research steps will actually run."""
         import asyncio
         from unittest.mock import AsyncMock, MagicMock, patch
         from langchain_core.messages import AIMessage
-        from src.graph.runner import astream_travel_agent
+        from src.graph.runner import stream_travel_agent
 
         mock_graph = MagicMock()
 
         async def fake_astream(*args, **kwargs):
             yield {
-                "router_agent": {
+                "router": {
                     "destination": "Kyoto",
                     "origin": "Tokyo",
                     "intent": {
-                        "intent_type": "update_accommodations",
+                        "intent_type": "change_hotels",
                         "needs_flights": False,
                         "needs_hotels": True,
                         "needs_weather": False,
@@ -1138,12 +1133,12 @@ class TestPydanticArchitecture(unittest.TestCase):
                     },
                 }
             }
-            # LangGraph reports a skipped scout as an empty (None) update.
-            yield {"scout_fanout": {"response_type": "plan"}}
-            yield {"flight_agent": None}
-            yield {"hotel_agent": {"hotel_results": "Ryokan details"}}
-            yield {"weather_agent": None}
-            yield {"itinerary_agent": {"itinerary": "Day 1-3 details"}}
+            # LangGraph reports a skipped step as an empty (None) update.
+            yield {"research": {"response_type": "plan"}}
+            yield {"flights": None}
+            yield {"hotels": {"hotels": "Ryokan details"}}
+            yield {"weather": None}
+            yield {"itinerary": {"itinerary_text": "Day 1-3 details"}}
 
         mock_graph.astream = fake_astream
 
@@ -1159,7 +1154,7 @@ class TestPydanticArchitecture(unittest.TestCase):
 
         async def collect_events():
             events = []
-            async for ev in astream_travel_agent(
+            async for ev in stream_travel_agent(
                 "Switch to boutique stays under $150/night",
                 thread_id="test_stream_flags",
                 user_id="test-user",
@@ -1167,31 +1162,95 @@ class TestPydanticArchitecture(unittest.TestCase):
                 events.append(ev)
             return events
 
-        with patch("src.graph.runner._verify_llm_configured"), \
+        with patch("src.graph.runner._require_api_key"), \
              patch("src.graph.runner.get_travel_graph", return_value=mock_graph):
             events = asyncio.run(collect_events())
 
-        router_event = next(e for e in events if e.get("node") == "router_agent")
-        self.assertEqual(router_event["intent_type"], "update_accommodations")
+        router_event = next(e for e in events if e.get("node") == "router")
+        self.assertEqual(router_event["intent_type"], "change_hotels")
         self.assertIs(router_event["needs_flights"], False)
         self.assertIs(router_event["needs_hotels"], True)
         self.assertIs(router_event["needs_weather"], False)
         self.assertIs(router_event["needs_itinerary"], False)
 
-        # Skipped scouts still announce completion despite their empty update.
+        # Skipped steps still announce completion despite their empty update.
         nodes_emitted = [e["node"] for e in events if e["event"] == "node_complete"]
         self.assertEqual(
             nodes_emitted,
             [
-                "router_agent",
-                "scout_fanout",
-                "flight_agent",
-                "hotel_agent",
-                "weather_agent",
-                "itinerary_agent",
+                "router",
+                "research",
+                "flights",
+                "hotels",
+                "weather",
+                "itinerary",
             ],
         )
         self.assertEqual(events[-1]["event"], "complete")
+
+    def test_build_input_accepts_legacy_state_keys(self):
+        """Verify threads saved before the rename keep their trip context."""
+        from src.graph.runner import _build_input, _merge_legacy_channels
+
+        values = {"user_id": "guest-1", "estimated_budget": "40,000 JPY"}
+        raw = {
+            "user_query": "Plan a trip to Kyoto",
+            "flight_results": "Train details",
+            "hotel_results": "Ryokan details",
+            "weather_results": "Sunny 20C",
+            "itinerary_model": [{"day_number": 1, "title": "Arrival"}],
+            "itinerary": "Day 1 details",
+            "trip_summary": "A calm trip.",
+            "followup_history": ["hi"],
+        }
+
+        merged = _merge_legacy_channels(values, raw)
+        self.assertEqual(merged["query"], "Plan a trip to Kyoto")
+        self.assertEqual(merged["flights"], "Train details")
+
+        prepared = _build_input("Add a day trip", merged, "guest-1")
+        self.assertEqual(prepared["flights"], "Train details")
+        self.assertEqual(prepared["itinerary_text"], "Day 1 details")
+        self.assertEqual(prepared["itinerary_days"][0]["title"], "Arrival")
+        self.assertEqual(prepared["summary"], "A calm trip.")
+        self.assertEqual(prepared["estimated_budget"], "40,000 JPY")
+        self.assertEqual(prepared["history"], ["hi", "Add a day trip"])
+
+    def test_load_existing_state_reads_legacy_checkpoint_channels(self):
+        """Verify old checkpoints are read from the stored blob once on resume."""
+        import asyncio
+        from unittest.mock import AsyncMock, MagicMock
+        from src.graph.runner import _load_existing_state
+
+        config = {"configurable": {"thread_id": "thread-legacy"}}
+        saved = MagicMock()
+        saved.checkpoint = {
+            "channel_values": {
+                "user_query": "Plan a trip to Kyoto",
+                "flight_results": "Train details",
+            }
+        }
+        checkpointer = MagicMock()
+        checkpointer.aget_tuple = AsyncMock(return_value=saved)
+
+        graph = MagicMock()
+        graph.checkpointer = checkpointer
+        graph.aget_state = AsyncMock(
+            return_value=MagicMock(values={"user_id": "guest-1"})
+        )
+
+        values = asyncio.run(_load_existing_state(graph, config))
+        self.assertEqual(values["query"], "Plan a trip to Kyoto")
+        self.assertEqual(values["flights"], "Train details")
+        checkpointer.aget_tuple.assert_awaited_once()
+
+        # A thread written after the rename never touches the raw blob.
+        graph.aget_state = AsyncMock(
+            return_value=MagicMock(values={"query": "Current trip", "user_id": "guest-1"})
+        )
+        values = asyncio.run(_load_existing_state(graph, config))
+        self.assertEqual(values["query"], "Current trip")
+        self.assertEqual(checkpointer.aget_tuple.await_count, 1)
 
 
 if __name__ == "__main__":
