@@ -41,7 +41,7 @@ A semantic router decides what kind of request it is, then either asks a clarify
 - **Provider fallback with hard timeouts.** DeepSeek Flash is primary; Gemini Flash is the emergency fallback. A slow provider cannot hang the request indefinitely.
 - **Durable, browser-scoped state.** LangGraph checkpoints and saved trips live in SQLite. No sign-in: a bearer guest token ties trips to the device, and cross-profile thread access is rejected.
 - **Streaming UX.** Server-Sent Events report each node as it completes, so the UI can show the pipeline moving instead of a blank spinner.
-- **A demo quota, not a blank check.** Sliding windows per guest and per IP return a friendly `429` with `Retry-After`, and new guest-profile creation is capped so tokens cannot be farmed.
+- **A demo quota, not a blank check.** Sliding windows per guest and per IP return a friendly `429` with `Retry-After`, and new guest-profile creation is capped so tokens cannot be farmed. Defaults are 8 plans / 10 min and 50 / day per guest, 25 / 10 min and 200 / day per IP.
 
 ---
 
