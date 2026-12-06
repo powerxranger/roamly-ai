@@ -72,6 +72,17 @@ class PostgresTripStoreTests(unittest.IsolatedAsyncioTestCase):
 
         other = await trips_db.create_guest_user()
         self.assertIsNone(await trips_db.get_trip("pg-thread", other["id"]))
+
+        share_token = await trips_db.create_share_link("pg-thread", guest["id"])
+        self.assertTrue(share_token)
+        shared = await trips_db.get_shared_trip(share_token)
+        self.assertIsNotNone(shared)
+        self.assertEqual(shared["plan"]["destination_title"], "Kyoto")
+        self.assertNotIn("user_id", shared)
+
+        self.assertTrue(await trips_db.revoke_share_link("pg-thread", guest["id"]))
+        self.assertIsNone(await trips_db.get_shared_trip(share_token))
+
         self.assertFalse(await trips_db.delete_trip("pg-thread", other["id"]))
         self.assertTrue(await trips_db.delete_trip("pg-thread", guest["id"]))
 

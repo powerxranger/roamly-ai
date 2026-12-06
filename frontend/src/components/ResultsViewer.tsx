@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { ActiveTab, TravelSuccessResponse } from '../types';
 import { parseTripResponse } from '../utils/parser';
+import { createShareLink } from '../api';
 import { TripHeader } from './TripHeader';
 import { InlineMarkdown } from './MarkdownRenderer';
 import { FlightBoard } from './FlightBoard';
@@ -22,12 +23,29 @@ interface ResultsViewerProps {
   query: string;
   baseQuery?: string;
   onSelectPrompt?: (prompt: string) => void;
+  shareEnabled?: boolean;
+  readOnly?: boolean;
 }
 
-export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQuery, onSelectPrompt }) => {
+export const ResultsViewer: React.FC<ResultsViewerProps> = ({
+  data,
+  query,
+  baseQuery,
+  onSelectPrompt,
+  shareEnabled = true,
+  readOnly = false,
+}) => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
 
   const parsedPlan = React.useMemo(() => parseTripResponse(query, data, baseQuery), [query, data, baseQuery]);
+
+  const shareHandler = React.useMemo(() => {
+    if (!shareEnabled || !data.thread_id) return undefined;
+    return async () => {
+      const token = await createShareLink(data.thread_id);
+      return `${window.location.origin}/share/${token}`;
+    };
+  }, [shareEnabled, data.thread_id]);
 
   const tabs: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
     {
@@ -60,7 +78,12 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
   return (
     <div className="w-full space-y-5 print:hidden">
       <div className="print:hidden">
-        <TripHeader plan={parsedPlan} rawResponse={data} />
+        <TripHeader
+          plan={parsedPlan}
+          rawResponse={data}
+          onShare={shareHandler}
+          showCopy={!readOnly}
+        />
       </div>
 
       {/* Tabs */}
@@ -295,7 +318,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
             )}
 
             {/* Suggested next steps */}
-            {parsedPlan.followupSuggestions && parsedPlan.followupSuggestions.length > 0 && (
+            {onSelectPrompt && parsedPlan.followupSuggestions && parsedPlan.followupSuggestions.length > 0 && (
               <div className="space-y-3 rounded-2xl border border-line bg-cream p-6 shadow-paper">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-terracotta">
                   <Sliders className="h-4 w-4" />
