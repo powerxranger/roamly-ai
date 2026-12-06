@@ -937,6 +937,114 @@
         border-color: var(--terracotta);
       }
 
+      /* Merged section subheads */
+      .subhead {
+        margin: 28px 0 14px;
+        font-family: var(--font-display);
+        font-size: 20px;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+
+      .subhead:first-of-type {
+        margin-top: 0;
+      }
+
+      /* Compact agent table */
+      .agent-table {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+        background: var(--cream);
+        box-shadow: var(--shadow);
+      }
+
+      .agent-row {
+        display: grid;
+        grid-template-columns: 120px 90px minmax(0, 1fr) 170px;
+        gap: 14px;
+        align-items: center;
+        padding: 11px 18px;
+        border-top: 1px solid rgba(220, 203, 180, 0.55);
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+
+      .agent-row:first-child {
+        border-top: none;
+      }
+
+      .agent-row.head {
+        padding-top: 9px;
+        padding-bottom: 9px;
+        background: rgba(251, 246, 236, 0.7);
+        font-family: var(--font-mono);
+        font-size: 9px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--terracotta);
+      }
+
+      .agent-row strong {
+        font-size: 13px;
+        color: var(--ink);
+      }
+
+      .agent-row .role {
+        font-family: var(--font-mono);
+        font-size: 9px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .agent-row .agent-source {
+        justify-self: start;
+        font-family: var(--font-mono);
+        font-size: 9.5px;
+        color: var(--inkblue);
+        text-decoration: none;
+        border-bottom: 1px solid rgba(35, 57, 91, 0.2);
+      }
+
+      .agent-row .agent-source:hover {
+        color: var(--terracotta);
+        border-color: var(--terracotta);
+      }
+
+      /* Design principles */
+      .principles {
+        list-style: none;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 24px;
+        margin-top: 4px;
+      }
+
+      .principles li {
+        position: relative;
+        padding-left: 16px;
+        font-size: 12.5px;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+
+      .principles li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.55em;
+        width: 6px;
+        height: 6px;
+        border-radius: 2px;
+        background: var(--marigold);
+      }
+
+      .principles strong {
+        color: var(--ink);
+      }
+
       /* Decisions */
       .decisions {
         display: grid;
@@ -1189,6 +1297,10 @@
           display: none;
         }
 
+        .principles {
+          grid-template-columns: 1fr;
+        }
+
         .path-cards {
           margin-top: 18px;
         }
@@ -1201,6 +1313,36 @@
           flex: 0 0 auto;
           height: 26px;
           transform: rotate(90deg);
+        }
+      }
+
+      @media (max-width: 700px) {
+        .agent-row.head {
+          display: none;
+        }
+
+        .agent-row {
+          grid-template-columns: 1fr auto;
+          gap: 4px 10px;
+          padding: 13px 16px;
+        }
+
+        .agent-row strong {
+          grid-column: 1;
+        }
+
+        .agent-row .role {
+          grid-column: 2;
+          justify-self: end;
+        }
+
+        .agent-row .agent-job {
+          grid-column: 1 / -1;
+        }
+
+        .agent-row .agent-source {
+          grid-column: 1 / -1;
+          margin-top: 4px;
         }
       }
 
@@ -1313,14 +1455,16 @@
           <div class="section-head">
             <span class="section-index">01</span>
             <div>
-              <h2>The 10-second version</h2>
+              <h2>How a request flows</h2>
               <p class="section-note">
-                Every message takes one of three paths. Roamly picks the cheapest
-                path that can still answer well, so greetings and questions never
-                pay for a full planning run.
+                Every message is routed to one of three paths. Only the planning
+                path fans out to research, waits at a barrier, then synthesizes
+                the trip.
               </p>
             </div>
           </div>
+
+          <h3 class="subhead">Choose a path</h3>
 
           <div class="flow-map">
             <div class="entry-row">
@@ -1411,19 +1555,7 @@
               </article>
             </div>
           </div>
-        </section>
-
-        <section id="planning-run">
-          <div class="section-head">
-            <span class="section-index">02</span>
-            <div>
-              <h2>Inside a planning run</h2>
-              <p class="section-note">
-                The graph fans out to three research agents, waits for all of them
-                at a fan-in barrier, then synthesizes one structured itinerary.
-              </p>
-            </div>
-          </div>
+          <h3 class="subhead">Run the plan</h3>
 
           <div class="run-map">
             <div class="run-node">
@@ -1553,7 +1685,7 @@
 
         <section id="hard-problems">
           <div class="section-head">
-            <span class="section-index">03</span>
+            <span class="section-index">02</span>
             <div>
               <h2>Two hard problems</h2>
               <p class="section-note">
@@ -1669,212 +1801,95 @@
           </div>
         </section>
 
-        <section id="agents">
+        <section id="agents-decisions">
+          <div class="section-head">
+            <span class="section-index">03</span>
+            <div>
+              <h2>Agents &amp; decisions</h2>
+              <p class="section-note">
+                Seven nodes share one typed state. The rows are the inventory;
+                the principles are the choices that shape the graph.
+              </p>
+            </div>
+          </div>
+
+          <h3 class="subhead">The seven nodes</h3>
+
+          <div class="agent-table">
+            <div class="agent-row head" aria-hidden="true">
+              <span>Agent</span>
+              <span>Role</span>
+              <span>Job</span>
+              <span>Source</span>
+            </div>
+
+            <div class="agent-row">
+              <strong>Router</strong>
+              <span class="role">Routing</span>
+              <span class="agent-job">Classifies intent, destination, origin, dates, and the path to take.</span>
+              <a class="agent-source" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/router.py" target="_blank" rel="noopener noreferrer">router.py ↗</a>
+            </div>
+            <div class="agent-row">
+              <strong>Quick reply</strong>
+              <span class="role">Guardrail</span>
+              <span class="agent-job">Declines non-travel work and asks for the missing city before research.</span>
+              <a class="agent-source" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/quick_reply.py" target="_blank" rel="noopener noreferrer">quick_reply.py ↗</a>
+            </div>
+            <div class="agent-row">
+              <strong>Advice</strong>
+              <span class="role">Local Q&amp;A</span>
+              <span class="agent-job">Answers from the saved plan plus one search; no full re-plan.</span>
+              <a class="agent-source" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/advice.py" target="_blank" rel="noopener noreferrer">advice.py ↗</a>
+            </div>
+            <div class="agent-row">
+              <strong>Flights &amp; transit</strong>
+              <span class="role">Research</span>
+              <span class="agent-job">Compares air, rail, and road with fares, durations, and terminals.</span>
+              <a class="agent-source" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/flights.py" target="_blank" rel="noopener noreferrer">flights.py ↗</a>
+            </div>
+            <div class="agent-row">
+              <strong>Hotels</strong>
+              <span class="role">Research</span>
+              <span class="agent-job">Finds three stays across luxury, boutique, and value tiers.</span>
+              <a class="agent-source" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/hotels.py" target="_blank" rel="noopener noreferrer">hotels.py ↗</a>
+            </div>
+            <div class="agent-row">
+              <strong>Weather</strong>
+              <span class="role">Research</span>
+              <span class="agent-job">Calls OpenWeather FastMCP for current conditions and a forecast.</span>
+              <a class="agent-source" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/weather.py" target="_blank" rel="noopener noreferrer">weather.py ↗</a>
+            </div>
+            <div class="agent-row">
+              <strong>Itinerary</strong>
+              <span class="role">Synthesis</span>
+              <span class="agent-job">Waits for all research, then writes the plan, budget, and packing notes.</span>
+              <a class="agent-source" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/itinerary.py" target="_blank" rel="noopener noreferrer">itinerary.py ↗</a>
+            </div>
+          </div>
+
+          <h3 class="subhead">Design principles</h3>
+
+          <ul class="principles">
+            <li><strong>Typed state over prose scraping.</strong> Structured fields, additive reducers, one shared TripState.</li>
+            <li><strong>Parallel research, one barrier.</strong> Three branches run together; the itinerary waits for all of them.</li>
+            <li><strong>One primary, one fallback.</strong> DeepSeek first; Gemini handles 429s and timeouts.</li>
+            <li><strong>Postgres in production, SQLite locally.</strong> One repository and connection seam for both engines.</li>
+          </ul>
+        </section>
+
+        <section id="reliability">
           <div class="section-head">
             <span class="section-index">04</span>
             <div>
-              <h2>Meet the agents</h2>
+              <h2>Reliability &amp; deployment</h2>
               <p class="section-note">
-                Seven nodes share one typed state. Each returns a partial update;
-                LangGraph merges it into <span class="mono">TripState</span>.
-              </p>
-            </div>
-          </div>
-
-          <div class="agents">
-            <article class="agent">
-              <div class="agent-head">
-                <span class="agent-icon" aria-hidden="true">🧭</span>
-                <div>
-                  <span class="agent-role">Routing</span>
-                  <h3>Router</h3>
-                </div>
-                <span class="agent-num">01</span>
-              </div>
-              <p>
-                Converts free text into a structured intent: destination, origin,
-                dates, budget signals, and the path to take.
-              </p>
-              <a class="code-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/router.py" target="_blank" rel="noopener noreferrer">backend/src/agents/router.py ↗</a>
-            </article>
-
-            <article class="agent">
-              <div class="agent-head">
-                <span class="agent-icon" aria-hidden="true">💬</span>
-                <div>
-                  <span class="agent-role">Guardrail</span>
-                  <h3>Quick reply</h3>
-                </div>
-                <span class="agent-num">02</span>
-              </div>
-              <p>
-                Declines non-travel work, narrows continents into real routes, and
-                asks for the missing city before research begins.
-              </p>
-              <a class="code-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/quick_reply.py" target="_blank" rel="noopener noreferrer">backend/src/agents/quick_reply.py ↗</a>
-            </article>
-
-            <article class="agent">
-              <div class="agent-head">
-                <span class="agent-icon" aria-hidden="true">🍜</span>
-                <div>
-                  <span class="agent-role">Local Q&amp;A</span>
-                  <h3>Advice</h3>
-                </div>
-                <span class="agent-num">03</span>
-              </div>
-              <p>
-                Grounded recommendations from the current plan plus one search.
-                Answers in one fast hop, no re-plan.
-              </p>
-              <a class="code-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/advice.py" target="_blank" rel="noopener noreferrer">backend/src/agents/advice.py ↗</a>
-            </article>
-
-            <article class="agent">
-              <div class="agent-head">
-                <span class="agent-icon" aria-hidden="true">✈️</span>
-                <div>
-                  <span class="agent-role">Research</span>
-                  <h3>Flights &amp; transit</h3>
-                </div>
-                <span class="agent-num">04</span>
-              </div>
-              <p>
-                Compares air, rail, and road options with fares, durations,
-                terminals, and a recommended mode.
-              </p>
-              <a class="code-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/flights.py" target="_blank" rel="noopener noreferrer">backend/src/agents/flights.py ↗</a>
-            </article>
-
-            <article class="agent">
-              <div class="agent-head">
-                <span class="agent-icon" aria-hidden="true">🏨</span>
-                <div>
-                  <span class="agent-role">Research</span>
-                  <h3>Hotels</h3>
-                </div>
-                <span class="agent-num">05</span>
-              </div>
-              <p>
-                Finds three stays across luxury, boutique, and value tiers with
-                nightly prices, neighborhoods, and amenities.
-              </p>
-              <a class="code-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/hotels.py" target="_blank" rel="noopener noreferrer">backend/src/agents/hotels.py ↗</a>
-            </article>
-
-            <article class="agent">
-              <div class="agent-head">
-                <span class="agent-icon" aria-hidden="true">🌤️</span>
-                <div>
-                  <span class="agent-role">Research</span>
-                  <h3>Weather</h3>
-                </div>
-                <span class="agent-num">06</span>
-              </div>
-              <p>
-                Calls a local OpenWeather FastMCP server and returns current
-                conditions plus a multi-day forecast.
-              </p>
-              <a class="code-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/weather.py" target="_blank" rel="noopener noreferrer">backend/src/agents/weather.py ↗</a>
-            </article>
-
-            <article class="agent">
-              <div class="agent-head">
-                <span class="agent-icon" aria-hidden="true">🗓️</span>
-                <div>
-                  <span class="agent-role">Synthesis</span>
-                  <h3>Itinerary</h3>
-                </div>
-                <span class="agent-num">07</span>
-              </div>
-              <p>
-                The fan-in barrier. Waits for all research, then writes the
-                day-by-day plan, total budget, and packing notes.
-              </p>
-              <a class="code-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/itinerary.py" target="_blank" rel="noopener noreferrer">backend/src/agents/itinerary.py ↗</a>
-            </article>
-          </div>
-        </section>
-
-        <section id="decisions">
-          <div class="section-head">
-            <span class="section-index">05</span>
-            <div>
-              <h2>Decisions that matter</h2>
-              <p class="section-note">
-                Four choices shape the system more than any framework choice.
-              </p>
-            </div>
-          </div>
-
-          <div class="decisions">
-            <article class="decision">
-              <span class="d-label">Decision 01 · data shape</span>
-              <h3>Typed state, not text scraping</h3>
-              <p>
-                Every node reads and writes a <span class="mono">TripState</span>
-                TypedDict. Structured fields replace regex over model prose, and
-                additive annotations keep parallel writes safe.
-              </p>
-              <p class="payoff"><strong>Payoff</strong> Deterministic merges, fewer retries, and a graph that is testable without the UI.</p>
-            </article>
-
-            <article class="decision">
-              <span class="d-label">Decision 02 · latency</span>
-              <h3>Parallel research, one barrier</h3>
-              <p>
-                Flights, hotels, and weather run concurrently. The itinerary node
-                is the only barrier, so it never guesses which fields are ready.
-              </p>
-              <p class="payoff"><strong>Payoff</strong> Shorter wall-clock time than a sequential chain, with a predictable synthesis input.</p>
-            </article>
-
-            <article class="decision">
-              <span class="d-label">Decision 03 · reliability</span>
-              <h3>Two models, one fallback order</h3>
-              <p>
-                DeepSeek Flash is the primary for every call. Gemini Flash is the
-                sole fallback when DeepSeek is rate-limited or unavailable.
-                Pydantic validates structured output.
-              </p>
-              <p class="payoff"><strong>Payoff</strong> A provider outage degrades latency, not the whole product.</p>
-            </article>
-
-            <article class="decision">
-              <span class="d-label">Decision 04 · persistence</span>
-              <h3>Two stores behind one seam</h3>
-              <p>
-                LangGraph checkpoints live by <span class="mono">thread_id</span>;
-                trip history holds saved plans and hashed guest tokens. Postgres in
-                production, SQLite locally.
-              </p>
-              <p class="payoff"><strong>Payoff</strong> Durable threads and portable local development without two code paths.</p>
-            </article>
-          </div>
-        </section>
-
-        <section id="failure">
-          <div class="section-head">
-            <span class="section-index">06</span>
-            <div>
-              <h2>When a dependency fails</h2>
-              <p class="section-note">
-                The happy path is table stakes. The more useful design question is
-                what the product does when a provider is down or a tool returns
-                nothing.
+                What happens when a tool, store, or token fails — and where the
+                app runs.
               </p>
             </div>
           </div>
 
           <div class="resilience">
-            <article class="res">
-              <div class="res-head">
-                <span class="dot warn"></span>
-                <strong>Model provider</strong>
-              </div>
-              <p>Timeout, 429, or provider error → retry the same call on Gemini Flash. If neither key exists, return <span class="mono">428</span> with the missing key.</p>
-            </article>
-
             <article class="res">
               <div class="res-head">
                 <span class="dot warn"></span>
@@ -1915,19 +1930,7 @@
               <p>Guest or IP exhausts a window → <span class="mono">429</span> with <span class="mono">Retry-After</span>. A global daily ceiling is the cost backstop.</p>
             </article>
           </div>
-        </section>
-
-        <section id="deploy">
-          <div class="section-head">
-            <span class="section-index">07</span>
-            <div>
-              <h2>Where it runs</h2>
-              <p class="section-note">
-                Static frontend, a long-running API, and a managed Postgres
-                database. Local development swaps Postgres for SQLite.
-              </p>
-            </div>
-          </div>
+          <h3 class="subhead">Where it runs</h3>
 
           <div class="deploy-flow">
             <div class="deploy-card">
@@ -1978,12 +1981,11 @@
 
         <section id="next">
           <div class="section-head">
-            <span class="section-index">08</span>
+            <span class="section-index">05</span>
             <div>
-              <h2>What I'd build next</h2>
+              <h2>What&rsquo;s next</h2>
               <p class="section-note">
-                The honest roadmap. These are the gaps a production team would
-                close first.
+                The gaps a production team would close first.
               </p>
             </div>
           </div>
