@@ -236,6 +236,22 @@ export const EssentialsPanel: React.FC<EssentialsPanelProps> = ({
                   </a>
                 )}
                 {contact.note && <p className="mt-1 text-xs text-muted">{contact.note}</p>}
+                {contact.source &&
+                  (contact.source.startsWith('http') && !printMode ? (
+                    <a
+                      href={contact.source}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-1 block truncate text-[10px] text-muted underline decoration-dotted hover:text-terracotta"
+                      title={contact.source}
+                    >
+                      Source: {contact.source}
+                    </a>
+                  ) : (
+                    <p className="mt-1 break-all text-[10px] text-muted">
+                      Source: {contact.source}
+                    </p>
+                  ))}
               </div>
             ))}
           </div>

@@ -1,5 +1,7 @@
 """Combines flights, hotels, weather, and live web consensus into a structured itinerary and trip summary."""
 
+import re
+
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from src.agents.prompts import ITINERARY_PROMPT
@@ -10,8 +12,8 @@ from src.config.settings import (
     LLM_THINKING_PLAN,
 )
 from src.graph.state import TripState
-from src.models.trip import DestinationEssentials, Essentials, Itinerary, ItineraryDay
-from src.utils.emergency import emergency_for_country
+from src.mcp_servers.web_search import tavily_mcp_search
+from src.models.trip import Essentials, Itinerary, ItineraryDay
 from src.utils.llm_calls import count_llm_calls
 from src.utils.place import is_place_like, normalize_place
 from src.utils.plan_builder import build_trip_plan
@@ -25,35 +27,51 @@ def _resolve_plan_destination(*candidates: str | None) -> str:
     return ""
 
 
-def _finalize_essentials(essentials: Essentials | dict | None) -> dict | None:
-    """Attach curated emergency contacts to planner-generated essentials.
-
-    Emergency numbers never come from the model. The model only supplies the
-    country code; the numbers are looked up from a static table so a bad prompt
-    cannot produce a wrong phone number.
-    """
+def _essentials_dict(essentials: Essentials | dict | None) -> dict | None:
+    """Return a serializable essentials block, or None when there is nothing to show."""
     if not essentials:
         return None
     raw = essentials.model_dump() if isinstance(essentials, Essentials) else essentials
-    base = Essentials.model_validate(raw)
+    model = Essentials.model_validate(raw)
     has_content = bool(
-        base.phrases
-        or base.etiquette
-        or base.souvenirs
-        or base.cash.currency
-        or base.cash.daily_range
-        or base.cash.card_acceptance
-        or base.cash.notes
+        model.phrases
+        or model.etiquette
+        or model.souvenirs
+        or model.cash.currency
+        or model.cash.daily_range
+        or model.cash.card_acceptance
+        or model.cash.notes
+        or model.emergency
+        or model.emergency_note
     )
-    if not has_content:
-        return None
-    contacts, note = emergency_for_country(base.country_code)
-    final = DestinationEssentials(
-        **base.model_dump(),
-        emergency=contacts,
-        emergency_note=note,
-    )
-    return final.model_dump()
+    return model.model_dump() if has_content else None
+
+
+async def _emergency_search_context(destination: str) -> str:
+    """Fetch live emergency-contact context so the model never invents numbers."""
+    try:
+        results = await tavily_mcp_search(
+            f"official emergency phone numbers {destination} police ambulance fire embassy"
+        )
+        return str(results) if results else ""
+    except Exception as search_err:
+        print(f"[Itinerary] Emergency contact search unavailable ({search_err}).")
+        return ""
+
+
+def _ground_emergency_contacts(contacts, context: str) -> list:
+    """Keep only contacts whose number appears in the live search context."""
+    if not contacts:
+        return []
+    haystack = re.sub(r"[^\d]", "", context or "")
+    if not haystack:
+        return []
+    grounded = []
+    for contact in contacts:
+        digits = re.sub(r"[^\d]", "", contact.number or "")
+        if digits and digits in haystack:
+            grounded.append(contact)
+    return grounded
 
 
 async def plan_itinerary(state: TripState):
@@ -110,6 +128,8 @@ async def plan_itinerary(state: TripState):
         elif intent.get("refinement_summary"):
             refinement_context = f"Traveler style, companions, and preferences: '{intent.get('refinement_summary')}'. Tailor daily pace, activities, and dining accordingly."
 
+        emergency_context = await _emergency_search_context(prompt_destination)
+
         try:
             structured_llm = get_structured_llm(
                 Itinerary,
@@ -126,6 +146,7 @@ async def plan_itinerary(state: TripState):
                 hotels=state.get("hotels", "") or "Standard accommodations.",
                 weather=state.get("weather", "") or "Seasonal climate.",
                 refinement_context=refinement_context or "Initial planning.",
+                emergency_context=emergency_context or "No live emergency-contact data was available for this destination.",
             )
 
             result: Itinerary = await structured_llm.ainvoke([
@@ -139,6 +160,15 @@ async def plan_itinerary(state: TripState):
             estimated_budget = result.estimated_budget
             recommendations = result.recommendations
             followup_suggestions = result.followup_suggestions
+            result.essentials.emergency = _ground_emergency_contacts(
+                result.essentials.emergency,
+                emergency_context,
+            )
+            if not result.essentials.emergency:
+                result.essentials.emergency_note = (
+                    "Emergency numbers could not be verified from live sources. "
+                    "Confirm them locally on arrival."
+                )
             essentials = result.essentials
             generated_destination = result.destination or ""
             llm_increment = 1
@@ -162,7 +192,7 @@ async def plan_itinerary(state: TripState):
         flight_destination,
     )
 
-    essentials = _finalize_essentials(essentials)
+    essentials = _essentials_dict(essentials)
 
     model_dicts = [d.model_dump() for d in days]
 

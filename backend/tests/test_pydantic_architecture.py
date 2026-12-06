@@ -633,11 +633,13 @@ class TestPydanticArchitecture(unittest.TestCase):
             hotels="Downtown stays.",
             weather="Mild autumn weather.",
             refinement_context="Initial planning.",
+            emergency_context="Boston police: 911. Source: boston.gov",
         )
         self.assertIn("Departure Origin: Delhi", prompt)
         self.assertIn("Boston", prompt)
         self.assertIn("Transit Duration and Arrival Pacing", prompt)
         self.assertIn("jet lag recovery", prompt)
+        self.assertIn("Emergency Contact Context: Boston police: 911", prompt)
 
     def test_weather_mcp_server_daily_aggregation_for_timeline(self):
         """Verify Weather MCP server aggregates 3-hour raw forecasts into daily timeline forecasts."""
@@ -810,7 +812,8 @@ class TestPydanticArchitecture(unittest.TestCase):
         mock_chain = MagicMock()
         mock_chain.ainvoke = AsyncMock(return_value=mock_plan)
 
-        with patch("src.agents.itinerary.get_structured_llm", return_value=mock_chain):
+        with patch("src.agents.itinerary.tavily_mcp_search", new=AsyncMock(return_value="Japan police: 110")), \
+             patch("src.agents.itinerary.get_structured_llm", return_value=mock_chain):
             result_fresh = asyncio.run(plan_itinerary(state_fresh))
 
         self.assertEqual(len(result_fresh["itinerary_days"]), 2)

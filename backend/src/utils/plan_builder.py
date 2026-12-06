@@ -2,7 +2,7 @@
 
 from typing import Any
 from src.models.trip import (
-    DestinationEssentials,
+    Essentials,
     TransitInfo,
     Hotel,
     ItineraryDay,
@@ -34,9 +34,7 @@ def build_trip_plan(
     hotels = [Hotel(**h) for h in (hotel_data or [])]
     itinerary_days = [ItineraryDay(**d) for d in (itinerary_data or [])]
     weather = Weather(**(weather_data or {}))
-    essentials_model = (
-        DestinationEssentials(**essentials) if essentials else None
-    )
+    essentials_model = Essentials(**essentials) if essentials else None
 
     days_count = len(itinerary_days) or duration_days or 0
     duration_label = f"{days_count} {'Day' if days_count == 1 else 'Days'}" if days_count else ""

@@ -51,7 +51,9 @@ describe('parseTripResponse essentials', () => {
           card_acceptance: 'Cards work in most shops, but many temples and small stalls are cash-only.',
           notes: ['Withdraw from 7-Eleven ATMs.'],
         },
-        emergency: [{ label: 'Police', number: '110' }],
+        emergency: [
+          { label: 'Police', number: '110', source: 'https://www.npa.go.jp' },
+        ],
         emergency_note: 'Confirm locally on arrival.',
       },
     });
@@ -69,7 +71,11 @@ describe('parseTripResponse essentials', () => {
     expect(parsed.essentials.souvenirs[0].whereToBuy).toBe('Asakusa');
     expect(parsed.essentials.cash.dailyRange).toBe('¥8,000 - ¥12,000');
     expect(parsed.essentials.cash.notes).toHaveLength(1);
-    expect(parsed.essentials.emergency[0]).toEqual({ label: 'Police', number: '110' });
+    expect(parsed.essentials.emergency[0]).toEqual({
+      label: 'Police',
+      number: '110',
+      source: 'https://www.npa.go.jp',
+    });
     expect(parsed.essentials.emergencyNote).toBe('Confirm locally on arrival.');
   });
 

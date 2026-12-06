@@ -37,6 +37,7 @@ export interface EmergencyContactPayload {
   label: string;
   number: string;
   note?: string;
+  source?: string;
 }
 
 export interface EssentialsPayload {
@@ -278,6 +279,7 @@ export interface ParsedEmergencyContact {
   label: string;
   number: string;
   note?: string;
+  source?: string;
 }
 
 export interface ParsedEssentials {

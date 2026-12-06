@@ -105,6 +105,7 @@ export function parseTripResponse(
           label: contact.label,
           number: contact.number,
           note: contact.note,
+          source: contact.source,
         })),
         emergencyNote: data.plan.essentials?.emergency_note,
       },
