@@ -15,6 +15,14 @@ from dataclasses import dataclass
 
 from starlette.requests import Request
 
+from src.config.settings import (
+    RATE_LIMIT_ENABLED,
+    RATE_LIMIT_PLAN_GUEST_BURST,
+    RATE_LIMIT_PLAN_GUEST_BURST_WINDOW,
+    RATE_LIMIT_PLAN_GUEST_DAILY,
+    RATE_LIMIT_PLAN_GUEST_DAILY_WINDOW,
+)
+
 
 @dataclass(frozen=True)
 class RateLimit:
@@ -95,3 +103,51 @@ def client_ip(request: Request) -> str:
         return real_ip.strip()
 
     return request.client.host if request.client else "unknown"
+
+
+def limit_message(retry_after: int, kind: str = "planning") -> str:
+    """Human-readable wait message for a blocked request."""
+    minutes = max(1, round(retry_after / 60))
+    unit = "minute" if minutes == 1 else "minutes"
+
+    if kind == "profile":
+        return (
+            "Too many new demo profiles from this network. "
+            f"Please try again in about {minutes} {unit}."
+        )
+    if kind == "message":
+        return (
+            "You're sending messages faster than the demo allows. "
+            f"Please try again in about {minutes} {unit}."
+        )
+    return (
+        "You've reached the demo's planning limit for now. "
+        f"Please try again in about {minutes} {unit}."
+    )
+
+
+# Planning quota is checked after the router classifies the request, so only
+# the expensive research/synthesis path consumes it.
+planning_limiter = SlidingWindowLimiter()
+
+
+async def enforce_planning_quota(user_id: str) -> None:
+    """Raise when a guest has spent its planning budget for the window."""
+    if not RATE_LIMIT_ENABLED or not user_id:
+        return
+
+    windows = (
+        (
+            f"plan-plan-burst:{user_id}",
+            RateLimit(RATE_LIMIT_PLAN_GUEST_BURST, RATE_LIMIT_PLAN_GUEST_BURST_WINDOW),
+        ),
+        (
+            f"plan-plan-daily:{user_id}",
+            RateLimit(RATE_LIMIT_PLAN_GUEST_DAILY, RATE_LIMIT_PLAN_GUEST_DAILY_WINDOW),
+        ),
+    )
+
+    for key, limit in windows:
+        allowed, retry_after, _remaining = await planning_limiter.hit(key, limit)
+        if not allowed:
+            raise RateLimitExceeded(limit_message(retry_after), retry_after)

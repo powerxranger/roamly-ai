@@ -1,14 +1,18 @@
 """Tests for the public-demo rate limiter."""
 
 import unittest
+from unittest.mock import AsyncMock, patch
 
 from starlette.requests import Request
 
+from src.config.settings import RATE_LIMIT_PLAN_GUEST_BURST
 from src.utils.rate_limit import (
     RateLimit,
     RateLimitExceeded,
     SlidingWindowLimiter,
     client_ip,
+    enforce_planning_quota,
+    planning_limiter,
 )
 
 
@@ -105,6 +109,43 @@ class ClientIpTests(unittest.TestCase):
         error = RateLimitExceeded("Try later", 42)
         self.assertEqual(error.message, "Try later")
         self.assertEqual(error.retry_after, 42)
+
+
+class PlanningQuotaTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        await planning_limiter.reset()
+
+    async def asyncTearDown(self):
+        await planning_limiter.reset()
+
+    async def test_blocks_after_the_guest_burst(self):
+        for _ in range(RATE_LIMIT_PLAN_GUEST_BURST):
+            await enforce_planning_quota("user-1")
+
+        with self.assertRaises(RateLimitExceeded):
+            await enforce_planning_quota("user-1")
+
+    async def test_guests_have_independent_budgets(self):
+        for _ in range(RATE_LIMIT_PLAN_GUEST_BURST):
+            await enforce_planning_quota("user-1")
+
+        await enforce_planning_quota("user-2")
+
+    async def test_chat_intents_do_not_charge_the_planning_quota(self):
+        from src.graph.graph import planning_quota_guard
+
+        with patch(
+            "src.graph.graph.enforce_planning_quota", new=AsyncMock()
+        ) as enforce:
+            await planning_quota_guard(
+                {"intent": {"intent_type": "general_question"}, "user_id": "u"}
+            )
+            enforce.assert_not_awaited()
+
+            await planning_quota_guard(
+                {"intent": {"intent_type": "initial_planning"}, "user_id": "u"}
+            )
+            enforce.assert_awaited_once_with("u")
 
 
 if __name__ == "__main__":

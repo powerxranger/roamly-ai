@@ -728,6 +728,12 @@
             </div>
           </div>
 
+          <p class="section-note" style="margin-top: 16px;">
+            A planning quota gate sits between the router and these three paths:
+            it charges only planning and refinement runs, not greetings or
+            advisor Q&amp;A.
+          </p>
+
           <div class="paths">
             <article class="path">
               <span class="path-kicker">Path 01 · out of scope</span>
@@ -1042,8 +1048,8 @@
                 </tr>
                 <tr>
                   <td><strong>Demo quota</strong></td>
-                  <td>Guest or IP exhausts a planning window</td>
-                  <td>429 with <span class="mono">Retry-After</span> before the graph starts; new guest profiles are capped per network.</td>
+                  <td>Guest or IP exhausts a window</td>
+                  <td>429 with <span class="mono">Retry-After</span>. A generous message gate runs first; the planning quota is charged after the router, so greetings and advisor Q&amp;A do not consume it.</td>
                 </tr>
               </tbody>
             </table>

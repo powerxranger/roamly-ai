@@ -27,16 +27,16 @@ from src.config.settings import (
     GEMINI_API_KEY,
     GEMINI_MODEL,
     RATE_LIMIT_ENABLED,
-    RATE_LIMIT_GUEST_BURST,
-    RATE_LIMIT_GUEST_BURST_WINDOW,
     RATE_LIMIT_GUEST_CREATE,
     RATE_LIMIT_GUEST_CREATE_WINDOW,
-    RATE_LIMIT_GUEST_DAILY,
-    RATE_LIMIT_GUEST_DAILY_WINDOW,
-    RATE_LIMIT_IP_BURST,
-    RATE_LIMIT_IP_BURST_WINDOW,
-    RATE_LIMIT_IP_DAILY,
-    RATE_LIMIT_IP_DAILY_WINDOW,
+    RATE_LIMIT_MESSAGE_GUEST_BURST,
+    RATE_LIMIT_MESSAGE_GUEST_BURST_WINDOW,
+    RATE_LIMIT_MESSAGE_GUEST_DAILY,
+    RATE_LIMIT_MESSAGE_GUEST_DAILY_WINDOW,
+    RATE_LIMIT_MESSAGE_IP_BURST,
+    RATE_LIMIT_MESSAGE_IP_BURST_WINDOW,
+    RATE_LIMIT_MESSAGE_IP_DAILY,
+    RATE_LIMIT_MESSAGE_IP_DAILY_WINDOW,
     has_llm_key,
 )
 from src.graph.runner import arun_travel_agent, astream_travel_agent
@@ -45,6 +45,7 @@ from src.utils.rate_limit import (
     RateLimitExceeded,
     SlidingWindowLimiter,
     client_ip,
+    limit_message,
 )
 
 
@@ -104,7 +105,7 @@ app.add_middleware(
 
 # Shared in-process counters for the public demo. Restarts reset the budget,
 # which is acceptable for a single-instance portfolio deployment.
-planning_limiter = SlidingWindowLimiter()
+message_limiter = SlidingWindowLimiter()
 
 
 @app.exception_handler(RateLimitExceeded)
@@ -143,47 +144,56 @@ async def require_user(authorization: str | None = Header(default=None)) -> dict
     return user
 
 
-def _planning_limit_message(retry_after: int) -> str:
-    minutes = max(1, round(retry_after / 60))
-    unit = "minute" if minutes == 1 else "minutes"
-    return (
-        "You've reached the demo's planning limit for now. "
-        f"Please try again in about {minutes} {unit}."
-    )
-
-
-async def planning_guard(
+async def message_guard(
     request: Request,
     user: dict = Depends(require_user),
 ) -> dict:
-    """Apply guest and IP budgets before an expensive planning run starts."""
+    """Apply a generous message gate before the graph starts.
+
+    The expensive planning path has its own quota after the router classifies
+    the request, so greetings and local Q&A do not consume planning budget.
+    """
     if not RATE_LIMIT_ENABLED:
         return user
 
     ip = client_ip(request)
     windows = (
         (
-            f"guest-burst:{user['id']}",
-            RateLimit(RATE_LIMIT_GUEST_BURST, RATE_LIMIT_GUEST_BURST_WINDOW),
+            f"message-guest-burst:{user['id']}",
+            RateLimit(
+                RATE_LIMIT_MESSAGE_GUEST_BURST,
+                RATE_LIMIT_MESSAGE_GUEST_BURST_WINDOW,
+            ),
         ),
         (
-            f"guest-daily:{user['id']}",
-            RateLimit(RATE_LIMIT_GUEST_DAILY, RATE_LIMIT_GUEST_DAILY_WINDOW),
+            f"message-guest-daily:{user['id']}",
+            RateLimit(
+                RATE_LIMIT_MESSAGE_GUEST_DAILY,
+                RATE_LIMIT_MESSAGE_GUEST_DAILY_WINDOW,
+            ),
         ),
         (
-            f"ip-burst:{ip}",
-            RateLimit(RATE_LIMIT_IP_BURST, RATE_LIMIT_IP_BURST_WINDOW),
+            f"message-ip-burst:{ip}",
+            RateLimit(
+                RATE_LIMIT_MESSAGE_IP_BURST,
+                RATE_LIMIT_MESSAGE_IP_BURST_WINDOW,
+            ),
         ),
         (
-            f"ip-daily:{ip}",
-            RateLimit(RATE_LIMIT_IP_DAILY, RATE_LIMIT_IP_DAILY_WINDOW),
+            f"message-ip-daily:{ip}",
+            RateLimit(
+                RATE_LIMIT_MESSAGE_IP_DAILY,
+                RATE_LIMIT_MESSAGE_IP_DAILY_WINDOW,
+            ),
         ),
     )
 
     for key, limit in windows:
-        allowed, retry_after, _remaining = await planning_limiter.hit(key, limit)
+        allowed, retry_after, _remaining = await message_limiter.hit(key, limit)
         if not allowed:
-            raise RateLimitExceeded(_planning_limit_message(retry_after), retry_after)
+            raise RateLimitExceeded(
+                limit_message(retry_after, "message"), retry_after
+            )
 
     return user
 
@@ -267,17 +277,13 @@ async def health_check():
 async def create_guest(request: Request):
     """Create a browser-scoped guest profile and return its bearer token."""
     if RATE_LIMIT_ENABLED:
-        allowed, retry_after, _remaining = await planning_limiter.hit(
+        allowed, retry_after, _remaining = await message_limiter.hit(
             f"guest-create:{client_ip(request)}",
             RateLimit(RATE_LIMIT_GUEST_CREATE, RATE_LIMIT_GUEST_CREATE_WINDOW),
         )
         if not allowed:
-            minutes = max(1, round(retry_after / 60))
-            unit = "minute" if minutes == 1 else "minutes"
             raise RateLimitExceeded(
-                "Too many new demo profiles from this network. "
-                f"Please try again in about {minutes} {unit}.",
-                retry_after,
+                limit_message(retry_after, "profile"), retry_after
             )
 
     try:
@@ -302,7 +308,7 @@ async def create_guest(request: Request):
 @app.post("/api/travel/stream")
 async def travel_planner_stream(
     request_data: TravelRequest,
-    user=Depends(planning_guard),
+    user=Depends(message_guard),
 ):
     """Server-Sent Events (SSE) streaming endpoint for real-time multi-agent execution."""
     user_message = request_data.message.strip()
@@ -324,6 +330,14 @@ async def travel_planner_stream(
                 user_id=user["id"],
             ):
                 yield f"data: {json.dumps(event_payload)}\n\n"
+        except RateLimitExceeded as e:
+            err_dict = {
+                "event": "error",
+                "status_code": 429,
+                "error": e.message,
+                "retry_after": e.retry_after,
+            }
+            yield f"data: {json.dumps(err_dict)}\n\n"
         except PermissionError as e:
             err_dict = {
                 "event": "error",
@@ -376,7 +390,7 @@ async def travel_planner_stream(
 @app.post("/api/travel")
 async def travel_planner(
     request_data: TravelRequest,
-    user=Depends(planning_guard),
+    user=Depends(message_guard),
 ):
     if request_data.stream:
         return await travel_planner_stream(request_data, user)
@@ -433,6 +447,17 @@ async def travel_planner(
                 "error": str(e),
                 "missing": missing_keys,
             }
+        )
+
+    except RateLimitExceeded as e:
+        return JSONResponse(
+            status_code=429,
+            content={
+                "success": False,
+                "error": e.message,
+                "retry_after": e.retry_after,
+            },
+            headers={"Retry-After": str(e.retry_after)},
         )
 
     except Exception as e:
