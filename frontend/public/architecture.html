@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Roamly — System Architecture</title>
+    <title>How Roamly works — Architecture</title>
     <meta
       name="description"
-      content="How Roamly's multi-agent travel planner works: LangGraph routing, parallel research steps, MCP integrations, model fallback, and durable state."
+      content="A recruiter-friendly tour of Roamly's architecture: LangGraph routing, parallel research agents, MCP tools, model fallback, and durable state."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -63,7 +63,7 @@
 
       .page {
         width: 100%;
-        max-width: 1160px;
+        max-width: 1120px;
         margin: 0 auto;
         padding: 28px 24px 72px;
       }
@@ -114,8 +114,8 @@
       }
 
       header.hero {
-        padding: 56px 0 40px;
-        max-width: 780px;
+        padding: 56px 0 8px;
+        max-width: 860px;
       }
 
       .eyebrow {
@@ -129,7 +129,7 @@
       h1 {
         margin-top: 12px;
         font-family: var(--font-display);
-        font-size: clamp(2.6rem, 6vw, 4.6rem);
+        font-size: clamp(2.5rem, 6vw, 4.4rem);
         font-weight: 600;
         line-height: 1.02;
         letter-spacing: -0.03em;
@@ -144,7 +144,7 @@
         margin-top: 18px;
         font-size: 16px;
         color: var(--muted);
-        max-width: 640px;
+        max-width: 660px;
       }
 
       .meta {
@@ -169,23 +169,56 @@
         color: var(--muted);
       }
 
-      .route {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-top: 30px;
-        color: var(--terracotta);
-        opacity: 0.55;
+      /* At-a-glance stats */
+      .stat-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 32px;
       }
 
-      .route svg {
-        width: 180px;
-        height: 18px;
+      .stat {
+        background: var(--cream);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 16px 18px;
+        box-shadow: var(--shadow);
+      }
+
+      .stat .num {
+        display: block;
+        font-family: var(--font-display);
+        font-size: 34px;
+        font-weight: 600;
+        line-height: 1;
+        color: var(--terracotta);
+      }
+
+      .stat .label {
+        display: block;
+        margin-top: 7px;
+        font-family: var(--font-mono);
+        font-size: 9.5px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .stat .sub {
+        display: block;
+        margin-top: 5px;
+        font-size: 11px;
+        line-height: 1.45;
+        color: var(--muted);
       }
 
       section {
-        padding: 44px 0;
+        padding: 48px 0;
         border-top: 1px solid var(--line);
+      }
+
+      section:first-of-type {
+        margin-top: 40px;
       }
 
       .section-head {
@@ -214,33 +247,41 @@
         margin-top: 6px;
         font-size: 13px;
         color: var(--muted);
-        max-width: 680px;
+        max-width: 700px;
       }
 
-      /* Pipeline */
-      .pipeline {
+      /* Request flow map */
+      .flow-map {
         display: flex;
-        flex-wrap: wrap;
-        align-items: stretch;
-        gap: 10px;
+        flex-direction: column;
+        align-items: center;
       }
 
-      .pipe-node {
-        flex: 1 1 190px;
-        min-width: 170px;
+      .entry-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      .node {
         background: var(--cream);
         border: 1px solid var(--line);
         border-radius: 12px;
-        padding: 16px;
+        padding: 14px 18px;
+        min-width: 168px;
+        text-align: center;
         box-shadow: var(--shadow);
-        position: relative;
       }
 
-      .pipe-node.accent {
-        border-color: rgba(194, 84, 44, 0.35);
+      .node.accent {
+        border-color: rgba(194, 84, 44, 0.4);
+        background: linear-gradient(180deg, #fffdf8 0%, #fdf6e8 100%);
       }
 
-      .pipe-node .kicker {
+      .kicker {
+        display: block;
         font-family: var(--font-mono);
         font-size: 9px;
         letter-spacing: 0.16em;
@@ -248,46 +289,40 @@
         color: var(--terracotta);
       }
 
-      .pipe-node strong {
+      .node strong {
         display: block;
-        margin-top: 7px;
+        margin-top: 6px;
         font-size: 14px;
         font-weight: 700;
       }
 
-      .pipe-node small {
+      .node small {
         display: block;
-        margin-top: 4px;
+        margin-top: 3px;
         font-size: 11px;
-        line-height: 1.5;
+        line-height: 1.45;
         color: var(--muted);
       }
 
-      .pipe-link {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex: 0 0 auto;
-        font-family: var(--font-mono);
-        font-size: 9px;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--muted);
+      .arrow {
+        color: var(--terracotta);
+        font-size: 18px;
+        line-height: 1;
       }
 
-      .pipe-link span {
-        padding: 3px 7px;
-        border: 1px dashed var(--line);
-        border-radius: 999px;
-        background: var(--paper);
+      .branch {
+        display: block;
+        width: 100%;
+        max-width: 900px;
+        height: 60px;
+        margin: 0 auto;
       }
 
-      /* Branch paths */
-      .paths {
+      .path-cards {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 14px;
-        margin-top: 20px;
+        width: 100%;
       }
 
       .path {
@@ -298,20 +333,33 @@
         box-shadow: var(--shadow);
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 11px;
       }
 
-      .path.planning {
-        border-color: rgba(233, 162, 59, 0.55);
+      .path.highlight {
+        border-color: rgba(233, 162, 59, 0.6);
         background: linear-gradient(180deg, #fffdf8 0%, #fdf6e8 100%);
+      }
+
+      .path-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .path-icon {
+        font-size: 20px;
+        line-height: 1;
       }
 
       .path-kicker {
         font-family: var(--font-mono);
         font-size: 9px;
-        letter-spacing: 0.16em;
+        letter-spacing: 0.14em;
         text-transform: uppercase;
         color: var(--muted);
+        text-align: right;
       }
 
       .path h3 {
@@ -327,7 +375,7 @@
         color: var(--muted);
       }
 
-      .path-flow {
+      .flow-pills {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -336,7 +384,7 @@
         padding-top: 4px;
       }
 
-      .flow-pill {
+      .pill {
         font-family: var(--font-mono);
         font-size: 9px;
         letter-spacing: 0.06em;
@@ -347,7 +395,7 @@
         color: var(--ink);
       }
 
-      .flow-pill.strong {
+      .pill.strong {
         border-color: rgba(194, 84, 44, 0.4);
         color: var(--terracotta);
       }
@@ -357,65 +405,97 @@
         color: var(--terracotta);
       }
 
-      /* Agent grid */
-      .agents {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        gap: 12px;
-      }
-
-      .agent {
-        background: var(--cream);
+      /* Planning run diagram */
+      .run-map {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 26px 20px;
         border: 1px solid var(--line);
-        border-radius: 12px;
-        padding: 16px 18px;
+        border-radius: 16px;
+        background: rgba(255, 253, 248, 0.62);
         box-shadow: var(--shadow);
       }
 
-      .agent-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
+      .run-node {
+        width: 100%;
+        max-width: 380px;
+        background: var(--cream);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px 18px;
+        text-align: center;
       }
 
-      .agent h3 {
-        font-size: 14px;
-        font-weight: 700;
+      .run-node.accent {
+        border-color: rgba(194, 84, 44, 0.4);
+        background: linear-gradient(180deg, #fffdf8 0%, #fdf6e8 100%);
       }
 
-      .agent-num {
+      .run-node.small {
+        max-width: none;
+        padding: 13px 12px;
+      }
+
+      .run-node.small strong {
+        font-size: 12.5px;
+      }
+
+      .run-node.small small {
+        font-size: 10.5px;
+      }
+
+      .run-connector {
+        position: relative;
+        width: 2px;
+        height: 30px;
+        background: var(--line);
+      }
+
+      .run-connector span {
+        position: absolute;
+        left: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        white-space: nowrap;
         font-family: var(--font-mono);
-        font-size: 10px;
+        font-size: 8.5px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
         color: var(--terracotta);
-        border: 1px solid rgba(194, 84, 44, 0.3);
-        border-radius: 5px;
-        padding: 1px 5px;
       }
 
-      .agent p {
-        margin-top: 7px;
-        font-size: 12px;
-        line-height: 1.6;
+      .parallel {
+        width: 100%;
+        max-width: 760px;
+      }
+
+      .parallel-label {
+        display: block;
+        text-align: center;
+        margin-bottom: 10px;
+        font-family: var(--font-mono);
+        font-size: 9px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
         color: var(--muted);
       }
 
-      .agent code {
-        display: inline-block;
-        margin-top: 10px;
-        font-family: var(--font-mono);
-        font-size: 10px;
-        color: var(--inkblue);
+      .parallel-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
       }
 
-      /* Two column blocks */
-      .split {
+      /* Insight cards and chart */
+      .insight-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 16px;
+        margin-top: 20px;
       }
 
-      .panel {
+      .insight-card {
         background: var(--cream);
         border: 1px solid var(--line);
         border-radius: 14px;
@@ -423,24 +503,195 @@
         box-shadow: var(--shadow);
       }
 
-      .panel h3 {
+      .insight-card h3 {
         font-family: var(--font-display);
         font-size: 19px;
         font-weight: 600;
-        margin-bottom: 6px;
       }
 
-      .panel > p {
+      .insight-card > p {
+        margin-top: 5px;
+        margin-bottom: 16px;
         font-size: 12px;
         color: var(--muted);
-        margin-bottom: 14px;
+      }
+
+      .chart {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .bar-row {
+        display: grid;
+        grid-template-columns: 76px minmax(0, 1fr) 38px;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .bar-label {
+        font-family: var(--font-mono);
+        font-size: 9.5px;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+
+      .bar-track {
+        height: 12px;
+        border-radius: 999px;
+        background: rgba(220, 203, 180, 0.42);
+        overflow: hidden;
+      }
+
+      .bar {
+        height: 100%;
+        border-radius: 999px;
+        background: var(--inkblue);
+      }
+
+      .bar.warm {
+        background: var(--marigold);
+      }
+
+      .bar.hot {
+        background: var(--terracotta);
+      }
+
+      .bar-value {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--ink);
+        text-align: right;
+      }
+
+      .chart-caption {
+        margin-top: 14px;
+        font-size: 11px;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+
+      .calls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .call-viz {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-bottom: 16px;
+      }
+
+      .donut {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 92px;
+        height: 92px;
+        border-radius: 50%;
+        background: conic-gradient(
+          var(--terracotta) 0 20%,
+          var(--marigold) 20% 80%,
+          var(--inkblue) 80% 100%
+        );
+      }
+
+      .donut::after {
+        content: "";
+        position: absolute;
+        inset: 14px;
+        border-radius: 50%;
+        background: var(--cream);
+      }
+
+      .donut .donut-num {
+        position: relative;
+        z-index: 1;
+        font-family: var(--font-display);
+        font-size: 26px;
+        font-weight: 600;
+        line-height: 1;
+        color: var(--ink);
+        text-align: center;
+      }
+
+      .donut small {
+        display: block;
+        margin-top: 2px;
+        font-family: var(--font-mono);
+        font-size: 8px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .legend {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+
+      .legend span {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+
+      .swatch {
+        width: 9px;
+        height: 9px;
+        border-radius: 3px;
+        flex: 0 0 auto;
+      }
+
+      .swatch.route {
+        background: var(--terracotta);
+      }
+
+      .swatch.research {
+        background: var(--marigold);
+      }
+
+      .swatch.synth {
+        background: var(--inkblue);
+      }
+
+      .call-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--line);
+        background: var(--paper);
+        border-radius: 8px;
+        padding: 6px 9px;
+        font-size: 10.5px;
+        color: var(--ink);
+      }
+
+      .call-chip b {
+        font-family: var(--font-mono);
+        font-size: 9px;
+        color: var(--terracotta);
+      }
+
+      .plus {
+        font-size: 11px;
+        color: var(--muted);
       }
 
       .list {
         list-style: none;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 9px;
+        margin-top: 16px;
       }
 
       .list li {
@@ -467,86 +718,202 @@
         font-weight: 700;
       }
 
+      /* Agents */
+      .agents {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 12px;
+      }
+
+      .agent {
+        background: var(--cream);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px 18px;
+        box-shadow: var(--shadow);
+      }
+
+      .agent-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .agent-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 38px;
+        height: 38px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--paper);
+        font-size: 18px;
+        line-height: 1;
+      }
+
+      .agent-role {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 8.5px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--terracotta);
+      }
+
+      .agent h3 {
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1.25;
+      }
+
+      .agent-num {
+        margin-left: auto;
+        flex: 0 0 auto;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--muted);
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 1px 5px;
+      }
+
+      .agent p {
+        margin-top: 10px;
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--muted);
+      }
+
+      .agent code {
+        display: inline-block;
+        margin-top: 10px;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--inkblue);
+      }
+
+      /* Decisions */
+      .decisions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .decision {
+        background: var(--cream);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 20px 22px;
+        box-shadow: var(--shadow);
+      }
+
+      .d-label {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 9px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--terracotta);
+      }
+
+      .decision h3 {
+        margin-top: 7px;
+        font-family: var(--font-display);
+        font-size: 19px;
+        font-weight: 600;
+        line-height: 1.25;
+      }
+
+      .decision p {
+        margin-top: 7px;
+        font-size: 12.5px;
+        line-height: 1.6;
+        color: var(--muted);
+      }
+
+      .payoff {
+        margin-top: 12px;
+        padding-top: 11px;
+        border-top: 1px dashed var(--line);
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--ink);
+      }
+
+      .payoff strong {
+        font-family: var(--font-mono);
+        font-size: 9px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--forest);
+        margin-right: 6px;
+      }
+
+      /* Resilience */
+      .resilience {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .res {
+        background: var(--cream);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px 18px;
+        box-shadow: var(--shadow);
+      }
+
+      .res-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--forest);
+        flex: 0 0 auto;
+      }
+
+      .dot.warn {
+        background: var(--marigold);
+      }
+
+      .dot.stop {
+        background: var(--terracotta);
+      }
+
+      .res-head strong {
+        font-size: 13px;
+      }
+
+      .res p {
+        margin-top: 6px;
+        font-size: 12px;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+
       .mono {
         font-family: var(--font-mono);
         font-size: 10.5px;
         color: var(--inkblue);
       }
 
-      code.inline {
-        font-family: var(--font-mono);
-        font-size: 11px;
-        background: rgba(220, 203, 180, 0.35);
-        border-radius: 4px;
-        padding: 1px 5px;
-        color: var(--inkblue);
-      }
-
-      /* Table */
-      .table-wrap {
-        overflow-x: auto;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        background: var(--cream);
-        box-shadow: var(--shadow);
-      }
-
-      table {
-        width: 100%;
-        border-collapse: collapse;
-        min-width: 640px;
-      }
-
-      caption {
-        text-align: left;
-        padding: 14px 18px;
-        font-family: var(--font-mono);
-        font-size: 10px;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--muted);
-        border-bottom: 1px solid var(--line);
-      }
-
-      th,
-      td {
-        text-align: left;
-        padding: 12px 18px;
-        border-bottom: 1px solid rgba(220, 203, 180, 0.55);
-        vertical-align: top;
-      }
-
-      th {
-        font-family: var(--font-mono);
-        font-size: 10px;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
-        color: var(--terracotta);
-        font-weight: 500;
-        background: rgba(251, 246, 236, 0.7);
-      }
-
-      td {
-        font-size: 12.5px;
-        color: var(--muted);
-      }
-
-      td strong {
-        color: var(--ink);
-      }
-
-      tbody tr:last-child td {
-        border-bottom: none;
-      }
-
-      /* Deploy */
-      .deploy {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 12px;
+      /* Deployment */
+      .deploy-flow {
+        display: flex;
+        align-items: stretch;
+        gap: 0;
       }
 
       .deploy-card {
+        flex: 1 1 0;
         background: var(--cream);
         border: 1px solid var(--line);
         border-radius: 12px;
@@ -555,6 +922,7 @@
       }
 
       .deploy-card .where {
+        display: block;
         font-family: var(--font-mono);
         font-size: 9px;
         letter-spacing: 0.16em;
@@ -564,7 +932,7 @@
 
       .deploy-card h3 {
         margin-top: 6px;
-        font-size: 14px;
+        font-size: 15px;
         font-weight: 700;
       }
 
@@ -577,7 +945,64 @@
 
       .deploy-card .mono {
         display: block;
-        margin-top: 8px;
+        margin-top: 10px;
+        word-break: break-word;
+      }
+
+      .deploy-arrow {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 34px;
+        color: var(--terracotta);
+        font-size: 17px;
+      }
+
+      .stack {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 18px;
+      }
+
+      /* Roadmap */
+      .roadmap {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .roadmap-card {
+        background: var(--cream);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 18px;
+        box-shadow: var(--shadow);
+      }
+
+      .tag {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 8.5px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--terracotta);
+        border: 1px solid rgba(194, 84, 44, 0.3);
+        border-radius: 999px;
+        padding: 2px 8px;
+      }
+
+      .roadmap-card h3 {
+        margin-top: 9px;
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .roadmap-card p {
+        margin-top: 6px;
+        font-size: 12px;
+        line-height: 1.55;
+        color: var(--muted);
       }
 
       footer {
@@ -602,28 +1027,63 @@
         text-underline-offset: 2px;
       }
 
-      .fineprint {
-        font-family: var(--font-mono);
-        font-size: 9.5px;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--muted);
-        opacity: 0.8;
-      }
+      @media (max-width: 900px) {
+        .stat-strip {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
 
-      @media (max-width: 860px) {
-        .paths,
-        .split,
-        .deploy {
+        .path-cards,
+        .parallel-grid,
+        .insight-grid,
+        .decisions,
+        .resilience,
+        .roadmap {
           grid-template-columns: 1fr;
         }
 
-        .pipe-link span {
+        .branch {
           display: none;
+        }
+
+        .path-cards {
+          margin-top: 18px;
+        }
+
+        .deploy-flow {
+          flex-direction: column;
+        }
+
+        .deploy-arrow {
+          flex: 0 0 auto;
+          height: 26px;
+          transform: rotate(90deg);
+        }
+      }
+
+      @media (max-width: 560px) {
+        .page {
+          padding: 20px 16px 56px;
         }
 
         header.hero {
           padding-top: 36px;
+        }
+
+        .entry-row {
+          gap: 8px;
+        }
+
+        .node {
+          min-width: 140px;
+          padding: 12px 14px;
+        }
+
+        .run-map {
+          padding: 18px 12px;
+        }
+
+        .bar-row {
+          grid-template-columns: 64px minmax(0, 1fr) 34px;
         }
       }
 
@@ -645,8 +1105,7 @@
 
         .topbar,
         .back,
-        .meta,
-        .route {
+        .meta {
           display: none;
         }
 
@@ -660,17 +1119,17 @@
     <div class="page">
       <div class="topbar">
         <a class="back" href="/">← Back to Roamly</a>
-        <span class="topbar-mark">System architecture</span>
+        <span class="topbar-mark">How Roamly works</span>
       </div>
 
       <header class="hero">
-        <div class="eyebrow">Inside Roamly</div>
-        <h1>One request,<br /><em>three paths.</em></h1>
+        <div class="eyebrow">Architecture, minus the jargon</div>
+        <h1>Built like a planner,<br /><em>not a chatbot.</em></h1>
         <p class="lede">
-          Roamly is a multi-agent travel planner built on LangGraph. A semantic
-          router decides whether a message needs a quick reply, a fast local
-          answer, or a full research plan. Planning fans out to three research
-          steps in parallel, then a barrier synthesizes the itinerary.
+          Roamly turns one travel message into a researched, day-by-day plan.
+          Behind the interface is a LangGraph agent pipeline that routes intent,
+          runs three research agents in parallel, and synthesizes a budgeted
+          itinerary.
         </p>
         <div class="meta">
           <span class="chip">LangGraph</span>
@@ -678,330 +1137,457 @@
           <span class="chip">React + Vite</span>
           <span class="chip">FastMCP</span>
           <span class="chip">DeepSeek → Gemini</span>
-          <span class="chip">SQLite / Postgres</span>
+          <span class="chip">Postgres / SQLite</span>
         </div>
-        <div class="route" aria-hidden="true">
-          <svg viewBox="0 0 180 18" fill="none">
-            <path
-              d="M2 14C32 3 55 16 88 8s52-4 90 2"
-              stroke="currentColor"
-              stroke-width="1.2"
-              stroke-linecap="round"
-              stroke-dasharray="2 6"
-            />
-            <circle cx="2" cy="14" r="2" fill="currentColor" />
-            <circle cx="178" cy="10" r="2" fill="currentColor" />
-          </svg>
+
+        <div class="stat-strip">
+          <div class="stat">
+            <span class="num">7</span>
+            <span class="label">Agents</span>
+            <span class="sub">One router, three paths, three research nodes</span>
+          </div>
+          <div class="stat">
+            <span class="num">3</span>
+            <span class="label">Parallel steps</span>
+            <span class="sub">Flights, hotels, and weather run together</span>
+          </div>
+          <div class="stat">
+            <span class="num">5</span>
+            <span class="label">Model calls</span>
+            <span class="sub">For one standard plan, not one per chat turn</span>
+          </div>
+          <div class="stat">
+            <span class="num">1</span>
+            <span class="label">Hop for follow-ups</span>
+            <span class="sub">Advice reuses the saved plan instead of re-planning</span>
+          </div>
         </div>
       </header>
 
       <main>
-        <section id="lifecycle">
+        <section id="overview">
           <div class="section-head">
             <span class="section-index">01</span>
             <div>
-              <h2>Request lifecycle</h2>
+              <h2>The 10-second version</h2>
               <p class="section-note">
-                The browser never talks to an agent directly. It opens one SSE
-                stream and renders each node as it completes.
+                Every message takes one of three paths. Roamly picks the cheapest
+                path that can still answer well, so greetings and questions never
+                pay for a full planning run.
               </p>
             </div>
           </div>
 
-          <div class="pipeline">
-            <div class="pipe-node">
-              <span class="kicker">Client</span>
-              <strong>React SPA</strong>
-              <small>Vite + TypeScript + Tailwind, served as static files from Vercel.</small>
+          <div class="flow-map">
+            <div class="entry-row">
+              <div class="node">
+                <span class="kicker">Traveler</span>
+                <strong>Your message</strong>
+                <small>Free text, no forms</small>
+              </div>
+              <span class="arrow" aria-hidden="true">→</span>
+              <div class="node accent">
+                <span class="kicker">One decision</span>
+                <strong>Semantic router</strong>
+                <small>Intent, destination, origin, dates</small>
+              </div>
             </div>
-            <div class="pipe-link"><span>SSE</span></div>
-            <div class="pipe-node">
-              <span class="kicker">Gateway</span>
-              <strong>FastAPI</strong>
-              <small>Bearer guest token, CORS, validation, rate-limit translation.</small>
+
+            <svg class="branch" viewBox="0 0 900 60" fill="none" aria-hidden="true">
+              <path
+                d="M450 2v18M450 20H150v38M450 20h300v38M450 20v38"
+                stroke="var(--line)"
+                stroke-width="1.4"
+                stroke-linecap="round"
+              />
+              <circle cx="450" cy="2" r="3" fill="var(--terracotta)" />
+              <circle cx="150" cy="58" r="3" fill="var(--line)" />
+              <circle cx="450" cy="58" r="3" fill="var(--line)" />
+              <circle cx="750" cy="58" r="3" fill="var(--line)" />
+            </svg>
+
+            <div class="path-cards">
+              <article class="path">
+                <div class="path-top">
+                  <span class="path-icon" aria-hidden="true">💬</span>
+                  <span class="path-kicker">Path 01 · out of scope</span>
+                </div>
+                <h3>Quick reply</h3>
+                <p>
+                  Off-topic messages, prompt injection, or a missing departure
+                  city get a short clarification instead of a wasted planning run.
+                </p>
+                <div class="flow-pills">
+                  <span class="pill">Router</span>
+                  <span class="flow-arrow">→</span>
+                  <span class="pill strong">Quick reply</span>
+                  <span class="flow-arrow">→</span>
+                  <span class="pill">End</span>
+                </div>
+              </article>
+
+              <article class="path">
+                <div class="path-top">
+                  <span class="path-icon" aria-hidden="true">🍜</span>
+                  <span class="path-kicker">Path 02 · local question</span>
+                </div>
+                <h3>Advice</h3>
+                <p>
+                  Food, neighborhoods, and follow-ups reuse the saved itinerary
+                  plus one targeted search. No full re-plan, no repeated research.
+                </p>
+                <div class="flow-pills">
+                  <span class="pill">Router</span>
+                  <span class="flow-arrow">→</span>
+                  <span class="pill strong">Advice</span>
+                  <span class="flow-arrow">→</span>
+                  <span class="pill">End</span>
+                </div>
+              </article>
+
+              <article class="path highlight">
+                <div class="path-top">
+                  <span class="path-icon" aria-hidden="true">🗺️</span>
+                  <span class="path-kicker">Path 03 · new trip or change</span>
+                </div>
+                <h3>Research &amp; synthesize</h3>
+                <p>
+                  Flights, hotels, and weather fan out in parallel. The itinerary
+                  agent waits at a barrier, then writes the full plan and budget.
+                </p>
+                <div class="flow-pills">
+                  <span class="pill">Router</span>
+                  <span class="flow-arrow">→</span>
+                  <span class="pill">3 research</span>
+                  <span class="flow-arrow">→</span>
+                  <span class="pill strong">Itinerary</span>
+                  <span class="flow-arrow">→</span>
+                  <span class="pill">Plan</span>
+                </div>
+              </article>
             </div>
-            <div class="pipe-link"><span>ainvoke</span></div>
-            <div class="pipe-node accent">
-              <span class="kicker">Router</span>
-              <strong>Semantic Router</strong>
-              <small>Classifies intent, extracts destination and origin, then picks a path.</small>
+          </div>
+        </section>
+
+        <section id="planning-run">
+          <div class="section-head">
+            <span class="section-index">02</span>
+            <div>
+              <h2>Inside a planning run</h2>
+              <p class="section-note">
+                The graph fans out to three research agents, waits for all of them
+                at a fan-in barrier, then synthesizes one structured itinerary.
+              </p>
             </div>
           </div>
 
-          <p class="section-note" style="margin-top: 16px;">
-            A planning quota gate sits between the router and these three paths:
-            it charges only planning and refinement runs, not greetings or
-            advice Q&amp;A.
-          </p>
+          <div class="run-map">
+            <div class="run-node">
+              <span class="kicker">1 · classify</span>
+              <strong>Router</strong>
+              <small>Structured intent, no keyword lists</small>
+            </div>
 
-          <div class="paths">
-            <article class="path">
-              <span class="path-kicker">Path 01 · out of scope</span>
-              <h3>Quick reply</h3>
-              <p>
-                Off-topic messages, prompt injection, vague regions, or a missing
-                departure city get a short, helpful clarification instead of a
-                wasted planning run.
-              </p>
-              <div class="path-flow">
-                <span class="flow-pill">Router</span>
-                <span class="flow-arrow">→</span>
-                <span class="flow-pill strong">Quick reply</span>
-                <span class="flow-arrow">→</span>
-                <span class="flow-pill">END</span>
-              </div>
-            </article>
+            <div class="run-connector" aria-hidden="true">
+              <span>fan-out</span>
+            </div>
 
-            <article class="path">
-              <span class="path-kicker">Path 02 · local Q&amp;A</span>
-              <h3>Advice</h3>
-              <p>
-                Food, neighborhoods, and follow-up questions are answered from the
-                active itinerary plus a fresh Tavily search, without re-running the
-                full research pipeline.
-              </p>
-              <div class="path-flow">
-                <span class="flow-pill">Router</span>
-                <span class="flow-arrow">→</span>
-                <span class="flow-pill strong">Advice</span>
-                <span class="flow-arrow">→</span>
-                <span class="flow-pill">END</span>
+            <div class="parallel">
+              <span class="parallel-label">Three research agents run at the same time</span>
+              <div class="parallel-grid">
+                <div class="run-node small">
+                  <span class="kicker">Research</span>
+                  <strong>Flights &amp; transit</strong>
+                  <small>Air, rail, road</small>
+                </div>
+                <div class="run-node small">
+                  <span class="kicker">Research</span>
+                  <strong>Hotels</strong>
+                  <small>Three price tiers</small>
+                </div>
+                <div class="run-node small">
+                  <span class="kicker">Research</span>
+                  <strong>Weather</strong>
+                  <small>Current + forecast</small>
+                </div>
               </div>
-            </article>
+            </div>
 
-            <article class="path planning">
-              <span class="path-kicker">Path 03 · plan or modify</span>
-              <h3>Research &amp; synthesize</h3>
-              <p>
-                The flights, hotels, and weather steps run in parallel. The itinerary
-                agent waits at a fan-in barrier, then emits the full structured
-                plan, budget, and follow-up suggestions.
-              </p>
-              <div class="path-flow">
-                <span class="flow-pill">Fan-out</span>
-                <span class="flow-arrow">→</span>
-                <span class="flow-pill">Flight · Hotel · Weather</span>
-                <span class="flow-arrow">→</span>
-                <span class="flow-pill strong">Itinerary</span>
-                <span class="flow-arrow">→</span>
-                <span class="flow-pill">END</span>
+            <div class="run-connector" aria-hidden="true">
+              <span>fan-in barrier</span>
+            </div>
+
+            <div class="run-node accent">
+              <span class="kicker">2 · synthesize</span>
+              <strong>Itinerary</strong>
+              <small>Day-by-day plan, budget, packing notes</small>
+            </div>
+
+            <div class="run-connector" aria-hidden="true"><span>SSE stream</span></div>
+
+            <div class="run-node">
+              <span class="kicker">3 · respond</span>
+              <strong>Structured trip</strong>
+              <small>Streamed to the browser over SSE</small>
+            </div>
+          </div>
+
+          <div class="insight-grid">
+            <div class="insight-card">
+              <h3>Time budget per step</h3>
+              <p>Small tasks stay cheap; only the synthesis step gets the long leash.</p>
+              <div class="chart" role="img" aria-label="Timeout budgets: router 15 seconds, each research step 15 seconds, itinerary 90 seconds">
+                <div class="bar-row">
+                  <span class="bar-label">Router</span>
+                  <div class="bar-track"><div class="bar" style="width: 17%"></div></div>
+                  <span class="bar-value">15s</span>
+                </div>
+                <div class="bar-row">
+                  <span class="bar-label">Flights</span>
+                  <div class="bar-track"><div class="bar" style="width: 17%"></div></div>
+                  <span class="bar-value">15s</span>
+                </div>
+                <div class="bar-row">
+                  <span class="bar-label">Hotels</span>
+                  <div class="bar-track"><div class="bar" style="width: 17%"></div></div>
+                  <span class="bar-value">15s</span>
+                </div>
+                <div class="bar-row">
+                  <span class="bar-label">Weather</span>
+                  <div class="bar-track"><div class="bar" style="width: 17%"></div></div>
+                  <span class="bar-value">15s</span>
+                </div>
+                <div class="bar-row">
+                  <span class="bar-label">Itinerary</span>
+                  <div class="bar-track"><div class="bar hot" style="width: 100%"></div></div>
+                  <span class="bar-value">90s</span>
+                </div>
               </div>
-            </article>
+              <p class="chart-caption">
+                Per-agent token caps and timeouts keep the small nodes fast. The
+                itinerary gets a separate budget because it merges every research
+                result into one plan.
+              </p>
+            </div>
+
+            <div class="insight-card">
+              <h3>Five calls, one plan</h3>
+              <p>A standard plan does not call a model once per token or per page.</p>
+              <div class="call-viz">
+                <div
+                  class="donut"
+                  role="img"
+                  aria-label="Call mix: 1 routing call, 3 research calls, 1 synthesis call"
+                >
+                  <span class="donut-num">5<small>calls</small></span>
+                </div>
+                <div class="legend">
+                  <span><i class="swatch route" aria-hidden="true"></i>Routing · 1</span>
+                  <span><i class="swatch research" aria-hidden="true"></i>Research · 3</span>
+                  <span><i class="swatch synth" aria-hidden="true"></i>Synthesis · 1</span>
+                </div>
+              </div>
+              <div class="calls">
+                <span class="call-chip"><b>01</b> Router</span>
+                <span class="plus">+</span>
+                <span class="call-chip"><b>02</b> Flights</span>
+                <span class="plus">+</span>
+                <span class="call-chip"><b>03</b> Hotels</span>
+                <span class="plus">+</span>
+                <span class="call-chip"><b>04</b> Weather</span>
+                <span class="plus">+</span>
+                <span class="call-chip"><b>05</b> Itinerary</span>
+              </div>
+              <ul class="list">
+                <li><strong>Semantic routing</strong> avoids fragile keyword lists and handles paraphrases.</li>
+                <li><strong>Parallel branches</strong> cut wall-clock time instead of stacking research calls.</li>
+                <li><strong>One barrier</strong> keeps synthesis deterministic: all three research fields exist before the itinerary starts.</li>
+              </ul>
+            </div>
           </div>
         </section>
 
         <section id="agents">
           <div class="section-head">
-            <span class="section-index">02</span>
+            <span class="section-index">03</span>
             <div>
-              <h2>The agents</h2>
+              <h2>Meet the agents</h2>
               <p class="section-note">
-                Seven nodes, one shared typed state. Each agent returns a partial
-                update; LangGraph merges it into <span class="mono">TripState</span>.
+                Seven nodes share one typed state. Each returns a partial update;
+                LangGraph merges it into <span class="mono">TripState</span>.
               </p>
             </div>
           </div>
 
           <div class="agents">
             <article class="agent">
-              <div class="agent-top"><h3>Router</h3><span class="agent-num">01</span></div>
+              <div class="agent-head">
+                <span class="agent-icon" aria-hidden="true">🧭</span>
+                <div>
+                  <span class="agent-role">Routing</span>
+                  <h3>Router</h3>
+                </div>
+                <span class="agent-num">01</span>
+              </div>
               <p>
-                Converts free text into a structured <span class="mono">Intent</span>:
-                destination, origin, dates, budget signals, and intent type. No
-                keyword matching.
+                Converts free text into a structured intent: destination, origin,
+                dates, budget signals, and the path to take.
               </p>
               <code>src/agents/router.py</code>
             </article>
 
             <article class="agent">
-              <div class="agent-top"><h3>Quick reply</h3><span class="agent-num">02</span></div>
+              <div class="agent-head">
+                <span class="agent-icon" aria-hidden="true">💬</span>
+                <div>
+                  <span class="agent-role">Guardrail</span>
+                  <h3>Quick reply</h3>
+                </div>
+                <span class="agent-num">02</span>
+              </div>
               <p>
-                Declines non-travel work, narrows continents into concrete routes,
-                and asks for the missing departure city before any research begins.
+                Declines non-travel work, narrows continents into real routes, and
+                asks for the missing city before research begins.
               </p>
               <code>src/agents/quick_reply.py</code>
             </article>
 
             <article class="agent">
-              <div class="agent-top"><h3>Advice</h3><span class="agent-num">03</span></div>
+              <div class="agent-head">
+                <span class="agent-icon" aria-hidden="true">🍜</span>
+                <div>
+                  <span class="agent-role">Local Q&amp;A</span>
+                  <h3>Advice</h3>
+                </div>
+                <span class="agent-num">03</span>
+              </div>
               <p>
-                Grounded local recommendations and travel Q&amp;A. Reads the current
-                plan, adds a targeted search, and answers in one fast hop.
+                Grounded recommendations from the current plan plus one search.
+                Answers in one fast hop, no re-plan.
               </p>
               <code>src/agents/advice.py</code>
             </article>
 
             <article class="agent">
-              <div class="agent-top"><h3>Flight &amp; transit</h3><span class="agent-num">04</span></div>
+              <div class="agent-head">
+                <span class="agent-icon" aria-hidden="true">✈️</span>
+                <div>
+                  <span class="agent-role">Research</span>
+                  <h3>Flights &amp; transit</h3>
+                </div>
+                <span class="agent-num">04</span>
+              </div>
               <p>
                 Compares air, rail, and road options with fares, durations,
-                terminals, and a recommended mode for the route.
+                terminals, and a recommended mode.
               </p>
               <code>src/agents/flights.py</code>
             </article>
 
             <article class="agent">
-              <div class="agent-top"><h3>Hotels</h3><span class="agent-num">05</span></div>
+              <div class="agent-head">
+                <span class="agent-icon" aria-hidden="true">🏨</span>
+                <div>
+                  <span class="agent-role">Research</span>
+                  <h3>Hotels</h3>
+                </div>
+                <span class="agent-num">05</span>
+              </div>
               <p>
-                Finds three stays across luxury, boutique, and value tiers, with
+                Finds three stays across luxury, boutique, and value tiers with
                 nightly prices, neighborhoods, and amenities.
               </p>
               <code>src/agents/hotels.py</code>
             </article>
 
             <article class="agent">
-              <div class="agent-top"><h3>Weather</h3><span class="agent-num">06</span></div>
+              <div class="agent-head">
+                <span class="agent-icon" aria-hidden="true">🌤️</span>
+                <div>
+                  <span class="agent-role">Research</span>
+                  <h3>Weather</h3>
+                </div>
+                <span class="agent-num">06</span>
+              </div>
               <p>
-                Extracts the primary city, calls the local OpenWeather FastMCP
-                server, and returns current conditions plus a multi-day forecast.
+                Calls a local OpenWeather FastMCP server and returns current
+                conditions plus a multi-day forecast.
               </p>
               <code>src/agents/weather.py</code>
             </article>
 
             <article class="agent">
-              <div class="agent-top"><h3>Itinerary</h3><span class="agent-num">07</span></div>
+              <div class="agent-head">
+                <span class="agent-icon" aria-hidden="true">🗓️</span>
+                <div>
+                  <span class="agent-role">Synthesis</span>
+                  <h3>Itinerary</h3>
+                </div>
+                <span class="agent-num">07</span>
+              </div>
               <p>
-                The fan-in barrier. Waits for all three research steps, then synthesizes the
-                day-by-day plan, total budget, packing notes, and suggestions.
+                The fan-in barrier. Waits for all research, then writes the
+                day-by-day plan, total budget, and packing notes.
               </p>
               <code>src/agents/itinerary.py</code>
             </article>
           </div>
         </section>
 
-        <section id="rails">
-          <div class="section-head">
-            <span class="section-index">03</span>
-            <div>
-              <h2>Data and model rails</h2>
-              <p class="section-note">
-                Live tools through MCP, one primary model with a hard fallback, and
-                two database stores with different jobs.
-              </p>
-            </div>
-          </div>
-
-          <div class="split">
-            <div class="panel">
-              <h3>MCP integrations</h3>
-              <p>Every external fact is fetched through a typed tool call.</p>
-              <ul class="list">
-                <li>
-                  <strong>Tavily MCP</strong> over streamable HTTP supplies live
-                  flight, rail, and hotel search results.
-                </li>
-                <li>
-                  <strong>OpenWeather FastMCP</strong> runs as a local stdio
-                  subprocess and returns current conditions plus forecasts.
-                </li>
-                <li>
-                  <strong>Postcards</strong> are pre-resized Wikimedia Commons photos
-                  bundled with the frontend, so the landing page has no image lookup
-                  on its critical path. The backend resolver remains for future
-                  destinations and still falls back to an emoji tile.
-                </li>
-                <li>
-                  Tool failures degrade to an empty result for that research step, so the
-                  itinerary can still be produced.
-                </li>
-              </ul>
-            </div>
-
-            <div class="panel">
-              <h3>Model routing</h3>
-              <p>One order for every call, planning or conversational.</p>
-              <ul class="list">
-                <li>
-                  <strong>DeepSeek Flash</strong> is the paid primary and receives
-                  every call first.
-                </li>
-                <li>
-                  <strong>Gemini Flash</strong> is the sole emergency fallback when
-                  DeepSeek is rate limited or unavailable.
-                </li>
-                <li>
-                  Structured output is validated with Pydantic, so the graph never
-                  scrapes strings with regex.
-                </li>
-                <li>
-                  Per-agent token caps and a 15s request timeout keep small tasks
-                  cheap; itinerary synthesis gets a separate 90s budget. A standard
-                  plan uses five LLM calls.
-                </li>
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        <section id="state">
+        <section id="decisions">
           <div class="section-head">
             <span class="section-index">04</span>
             <div>
-              <h2>State and persistence</h2>
+              <h2>Decisions that matter</h2>
               <p class="section-note">
-                The graph is durable and the history is user-scoped. Both stores sit
-                behind narrow modules and run on Postgres in production or SQLite
-                locally.
+                Four choices shape the system more than any framework choice.
               </p>
             </div>
           </div>
 
-          <div class="split">
-            <div class="panel">
-              <h3>TripState</h3>
-              <p>A single TypedDict flows through every node.</p>
-              <ul class="list">
-                <li>
-                  <span class="mono">messages</span> and <span class="mono">llm_calls</span>
-                  are additive annotations, which keeps parallel branches safe.
-                </li>
-                <li>
-                  Structured fields (<span class="mono">intent</span>,
-                  <span class="mono">flight_data</span>,
-                  <span class="mono">hotel_data</span>,
-                  <span class="mono">weather_data</span>,
-                  <span class="mono">itinerary_days</span>) replace text scraping.
-                </li>
-                <li>
-                  Follow-ups reuse the stored itinerary, so a request like "swap to
-                  boutique stays" does not lose the earlier research.
-                </li>
-              </ul>
-            </div>
+          <div class="decisions">
+            <article class="decision">
+              <span class="d-label">Decision 01 · data shape</span>
+              <h3>Typed state, not text scraping</h3>
+              <p>
+                Every node reads and writes a <span class="mono">TripState</span>
+                TypedDict. Structured fields replace regex over model prose, and
+                additive annotations keep parallel writes safe.
+              </p>
+              <p class="payoff"><strong>Payoff</strong> Deterministic merges, fewer retries, and a graph that is testable without the UI.</p>
+            </article>
 
-            <div class="panel">
-              <h3>Two stores, one seam</h3>
-              <p>Checkpoint state and user history use Postgres in production, SQLite locally.</p>
-              <ul class="list">
-                <li>
-                  <strong>Checkpoint store</strong> holds LangGraph threads keyed by
-                  <span class="mono">thread_id</span>. Production uses the Postgres
-                  saver over a connection pool; local development uses SQLite.
-                </li>
-                <li>
-                  <strong>Trip history</strong> holds saved trips, the full
-                  transcript, and hashed guest tokens. The same repository runs on
-                  either engine through a small connection adapter.
-                </li>
-                <li>
-                  A browser-scoped bearer token maps to one profile. Opening a thread
-                  that belongs to another profile returns <span class="mono">403</span>.
-                </li>
-                <li>
-                  Sharing stores an unguessable token on the trip. The public
-                  endpoint returns only the title, itinerary, and plan; the owner
-                  profile and transcript are never exposed. Links are revocable.
-                </li>
-                <li>
-                  History writes are best effort: a failed save never fails the
-                  travel response. <span class="mono">GET /health</span> and
-                  <span class="mono">GET /api/config</span> report which backend
-                  is active; health returns 503 with
-                  <span class="mono">status: degraded</span> when a store failed
-                  to initialize.
-                </li>
-              </ul>
-            </div>
+            <article class="decision">
+              <span class="d-label">Decision 02 · latency</span>
+              <h3>Parallel research, one barrier</h3>
+              <p>
+                Flights, hotels, and weather run concurrently. The itinerary node
+                is the only barrier, so it never guesses which fields are ready.
+              </p>
+              <p class="payoff"><strong>Payoff</strong> Shorter wall-clock time than a sequential chain, with a predictable synthesis input.</p>
+            </article>
+
+            <article class="decision">
+              <span class="d-label">Decision 03 · reliability</span>
+              <h3>Two models, one fallback order</h3>
+              <p>
+                DeepSeek Flash is the primary for every call. Gemini Flash is the
+                sole fallback when DeepSeek is rate-limited or unavailable.
+                Pydantic validates structured output.
+              </p>
+              <p class="payoff"><strong>Payoff</strong> A provider outage degrades latency, not the whole product.</p>
+            </article>
+
+            <article class="decision">
+              <span class="d-label">Decision 04 · persistence</span>
+              <h3>Two stores behind one seam</h3>
+              <p>
+                LangGraph checkpoints live by <span class="mono">thread_id</span>;
+                trip history holds saved plans and hashed guest tokens. Postgres in
+                production, SQLite locally.
+              </p>
+              <p class="payoff"><strong>Payoff</strong> Durable threads and portable local development without two code paths.</p>
+            </article>
           </div>
         </section>
 
@@ -1009,62 +1595,63 @@
           <div class="section-head">
             <span class="section-index">05</span>
             <div>
-              <h2>Failure modes</h2>
+              <h2>When a dependency fails</h2>
               <p class="section-note">
-                The happy path is one thing; what happens when a dependency is down
-                is the more interesting design.
+                The happy path is table stakes. The more useful design question is
+                what the product does when a provider is down or a tool returns
+                nothing.
               </p>
             </div>
           </div>
 
-          <div class="table-wrap">
-            <table>
-              <caption>Degradation policy by dependency</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Dependency</th>
-                  <th scope="col">Failure</th>
-                  <th scope="col">Response</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><strong>DeepSeek</strong></td>
-                  <td>Timeout, 429, or provider error</td>
-                  <td>Retry the same call on Gemini Flash. If neither key exists, return 428 with the missing key.</td>
-                </tr>
-                <tr>
-                  <td><strong>Tavily or weather</strong></td>
-                  <td>Tool error or empty payload</td>
-                  <td>Return an empty research field for that step; the itinerary still synthesizes.</td>
-                </tr>
-                <tr>
-                  <td><strong>Database store</strong></td>
-                  <td>Postgres or SQLite cannot open at boot</td>
-                  <td>Log loudly and fall back to SQLite; if that also fails, keep the API running with history disabled.</td>
-                </tr>
-                <tr>
-                  <td><strong>Trip history</strong></td>
-                  <td>Write or schema error</td>
-                  <td>Disable saving for that request without blocking planning.</td>
-                </tr>
-                <tr>
-                  <td><strong>Guest token</strong></td>
-                  <td>Missing or invalid bearer token</td>
-                  <td>401 before the graph starts; the client creates a fresh guest profile.</td>
-                </tr>
-                <tr>
-                  <td><strong>Thread ownership</strong></td>
-                  <td>Token does not match the stored profile</td>
-                  <td>403, and the thread is not loaded.</td>
-                </tr>
-                <tr>
-                  <td><strong>Demo quota</strong></td>
-                  <td>Guest or IP exhausts a window</td>
-                  <td>429 with <span class="mono">Retry-After</span>. A generous message gate runs first; the planning quota is charged after the router, so greetings and advice do not consume it. A global daily ceiling is the cost backstop.</td>
-                </tr>
-              </tbody>
-            </table>
+          <div class="resilience">
+            <article class="res">
+              <div class="res-head">
+                <span class="dot warn"></span>
+                <strong>Model provider</strong>
+              </div>
+              <p>Timeout, 429, or provider error → retry the same call on Gemini Flash. If neither key exists, return <span class="mono">428</span> with the missing key.</p>
+            </article>
+
+            <article class="res">
+              <div class="res-head">
+                <span class="dot warn"></span>
+                <strong>Research tool</strong>
+              </div>
+              <p>Tavily or weather fails → return an empty field for that step. The itinerary still synthesizes from the remaining research.</p>
+            </article>
+
+            <article class="res">
+              <div class="res-head">
+                <span class="dot"></span>
+                <strong>Database store</strong>
+              </div>
+              <p>Postgres or SQLite cannot open at boot → log loudly and fall back to SQLite. If that fails too, keep the API running with history disabled.</p>
+            </article>
+
+            <article class="res">
+              <div class="res-head">
+                <span class="dot"></span>
+                <strong>Trip history write</strong>
+              </div>
+              <p>A failed save never fails the travel response. History writes are best-effort; <span class="mono">/health</span> reports the active backend.</p>
+            </article>
+
+            <article class="res">
+              <div class="res-head">
+                <span class="dot stop"></span>
+                <strong>Guest token or ownership</strong>
+              </div>
+              <p>Missing or invalid bearer token → <span class="mono">401</span> before the graph starts. Opening another profile's thread → <span class="mono">403</span>, and the thread is not loaded.</p>
+            </article>
+
+            <article class="res">
+              <div class="res-head">
+                <span class="dot stop"></span>
+                <strong>Demo quota</strong>
+              </div>
+              <p>Guest or IP exhausts a window → <span class="mono">429</span> with <span class="mono">Retry-After</span>. A global daily ceiling is the cost backstop.</p>
+            </article>
           </div>
         </section>
 
@@ -1072,59 +1659,107 @@
           <div class="section-head">
             <span class="section-index">06</span>
             <div>
-              <h2>Deployment topology</h2>
+              <h2>Where it runs</h2>
               <p class="section-note">
-                Static frontend, long-running API, and a managed Postgres
-                database. Rate limits are per process; a multi-instance
-                deployment moves the counters to Redis.
+                Static frontend, a long-running API, and a managed Postgres
+                database. Local development swaps Postgres for SQLite.
               </p>
             </div>
           </div>
 
-          <div class="deploy">
+          <div class="deploy-flow">
             <div class="deploy-card">
               <span class="where">Frontend</span>
               <h3>Vercel</h3>
               <p>
                 Vite build output. A catch-all rewrite sends client routes to
-                <span class="mono">index.html</span>; the architecture page stays a
-                static file.
+                <span class="mono">index.html</span>; this page stays a static file.
               </p>
               <span class="mono">VITE_API_BASE_URL</span>
             </div>
+
+            <div class="deploy-arrow" aria-hidden="true">→</div>
 
             <div class="deploy-card">
               <span class="where">Backend</span>
               <h3>Render</h3>
               <p>
-                Uvicorn serves the FastAPI app and the health check probes
-                <span class="mono">/health</span>. Secrets live in environment
-                variables, not the repo.
+                Uvicorn serves FastAPI and streams agent progress over SSE.
+                Secrets live in environment variables, not the repo.
               </p>
-              <span class="mono">DEEPSEEK_API_KEY · TAVILY_API_KEY · OPENWEATHER_API_KEY · DATABASE_URL</span>
+              <span class="mono">DEEPSEEK_API_KEY · TAVILY_API_KEY · OPENWEATHER_API_KEY</span>
             </div>
+
+            <div class="deploy-arrow" aria-hidden="true">→</div>
 
             <div class="deploy-card">
               <span class="where">Data</span>
               <h3>Managed Postgres</h3>
               <p>
-                Any managed Postgres works; a free Neon project is enough. Local
-                development uses SQLite. <span class="mono">DATABASE_URL</span>
-                is set as a Render secret, and <span class="mono">render.yaml</span>
-                does not provision a database.
+                Any managed Postgres works; a free Neon project is enough.
+                <span class="mono">DATABASE_URL</span> is set as a Render secret.
               </p>
               <span class="mono">DATABASE_URL · Neon</span>
             </div>
+          </div>
+
+          <div class="stack" aria-label="Stack">
+            <span class="chip">React + TypeScript</span>
+            <span class="chip">Tailwind</span>
+            <span class="chip">FastAPI</span>
+            <span class="chip">LangGraph</span>
+            <span class="chip">MCP</span>
+            <span class="chip">Pydantic</span>
+            <span class="chip">Postgres</span>
+          </div>
+        </section>
+
+        <section id="next">
+          <div class="section-head">
+            <span class="section-index">07</span>
+            <div>
+              <h2>What I'd build next</h2>
+              <p class="section-note">
+                The honest roadmap. These are the gaps a production team would
+                close first.
+              </p>
+            </div>
+          </div>
+
+          <div class="roadmap">
+            <article class="roadmap-card">
+              <span class="tag">Next</span>
+              <h3>Redis-backed quotas</h3>
+              <p>
+                Rate-limit counters are per process today. A multi-instance
+                deployment moves them to Redis so limits stay global.
+              </p>
+            </article>
+            <article class="roadmap-card">
+              <span class="tag">Next</span>
+              <h3>Traces per graph node</h3>
+              <p>
+                Add OpenTelemetry spans around routing, each research branch, and
+                synthesis to see where latency and cost actually land.
+              </p>
+            </article>
+            <article class="roadmap-card">
+              <span class="tag">Next</span>
+              <h3>Golden-set evals</h3>
+              <p>
+                A small suite of routing and itinerary cases would catch prompt
+                regressions before they reach a traveler.
+              </p>
+            </article>
           </div>
         </section>
       </main>
 
       <footer>
         <span>
-          Roamly · <a href="/">back to the app</a> ·
+          © 2026 Roamly · <a href="/">back to the app</a> ·
           <a href="https://github.com/powerxranger/roamly-ai" target="_blank" rel="noopener noreferrer">source on GitHub</a>
         </span>
-        <span class="fineprint">React · FastAPI · LangGraph · MCP</span>
       </footer>
     </div>
   </body>
