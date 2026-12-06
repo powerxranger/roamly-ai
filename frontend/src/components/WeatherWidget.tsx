@@ -3,7 +3,6 @@ import {
   CloudSun,
   CheckSquare,
   Square,
-  Compass,
   Briefcase
 } from 'lucide-react';
 import { ParsedWeatherInfo } from '../types';
@@ -52,22 +51,11 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
                   <CloudSun className="h-6 w-6" />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h4 className="break-words font-display text-lg font-semibold tracking-tight text-ink">
-                      Seasonal climate outlook
-                    </h4>
-                    {weather.source && (
-                      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                        weather.source === 'openweather'
-                          ? 'border-forest/25 bg-forest/10 text-forest'
-                          : 'border-terracotta/20 bg-terracotta/10 text-terracotta'
-                      }`}>
-                        {weather.source === 'openweather' ? 'OpenWeather' : 'Live search'}
-                      </span>
-                    )}
-                  </div>
+                  <h4 className="break-words font-display text-lg font-semibold tracking-tight text-ink">
+                    Seasonal climate outlook
+                  </h4>
                   <p className="break-words text-xs text-muted">
-                    Live meteorological analysis for {destination}
+                    What to expect in {destination}
                   </p>
                 </div>
               </div>
@@ -88,7 +76,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
               {weather.currentConditions && (
                 <div className="rounded-xl border border-line bg-paper p-4">
                   <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
-                    Current atmospheric conditions
+                    Current conditions
                   </div>
                   <p className="break-anywhere text-sm text-ink/90">
                     <InlineMarkdown content={weather.currentConditions} />
@@ -109,10 +97,6 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
             </div>
           </div>
 
-          <div className="flex items-start gap-2 border-t border-line pt-4 text-xs text-muted">
-            <Compass className="mt-0.5 h-4 w-4 shrink-0 text-terracotta" />
-            <span className="break-anywhere">FastMCP weather stream connected via OpenWeather & Tavily</span>
-          </div>
         </div>
 
         {/* Packing checklist */}
@@ -179,10 +163,6 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
                 );
               })}
             </div>
-          </div>
-
-          <div className="break-words border-t border-line pt-4 text-xs text-muted">
-            Tailored dynamically to regional climate forecasts.
           </div>
         </div>
 

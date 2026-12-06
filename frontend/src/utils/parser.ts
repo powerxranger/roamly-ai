@@ -76,7 +76,6 @@ export function parseTripResponse(
         temperature: data.plan.weather.temperature,
         forecastSummary: data.plan.weather.forecast_summary,
         packingList: data.plan.weather.packing_list,
-        source: data.plan.weather.source,
         rawText: data.plan.weather.raw_text || data.weather_results || '',
       },
       recommendations: data.plan.recommendations || [],

@@ -62,9 +62,8 @@ async function requestGuestToken(): Promise<string> {
 
   try {
     response = await fetch(`${BASE_URL}/api/guest`, { method: 'POST' });
-  } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : 'Network error';
-    throw new ApiError(`Could not start a guest profile. (${errorMsg})`, 0);
+  } catch {
+    throw new ApiError('Could not start a guest profile. Please try again.', 0);
   }
 
   let data: any;
@@ -76,7 +75,7 @@ async function requestGuestToken(): Promise<string> {
 
   if (!response.ok || !data?.success || !data?.token) {
     throw new ApiError(
-      data?.error || `Could not start a guest profile (HTTP ${response.status}).`,
+      data?.error || 'Could not start a guest profile. Please try again.',
       response.status
     );
   }
@@ -148,10 +147,9 @@ export async function planTravel(request: TravelRequest): Promise<TravelSuccessR
       },
       body: JSON.stringify(request),
     });
-  } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : 'Network error';
+  } catch {
     throw new ApiError(
-      `Unable to connect to Roamly backend server. Please verify the backend is running. (${errorMsg})`,
+      'Unable to connect to Roamly. Please check your connection and try again.',
       0
     );
   }
@@ -161,13 +159,13 @@ export async function planTravel(request: TravelRequest): Promise<TravelSuccessR
     data = await response.json();
   } catch {
     throw new ApiError(
-      `Received invalid response from server (HTTP ${response.status}).`,
+      'Roamly returned an unexpected response. Please try again.',
       response.status
     );
   }
 
   if (!response.ok || !data.success) {
-    const errorMessage = data?.error || `Request failed with HTTP ${response.status}`;
+    const errorMessage = data?.error || 'Something went wrong. Please try again.';
     throw new ApiError(errorMessage, response.status, data?.raw_error, data?.missing);
   }
 
@@ -181,7 +179,7 @@ export async function listTrips(): Promise<TripSummary[]> {
   try {
     data = await response.json();
   } catch {
-    throw new ApiError(`Could not load saved trips (HTTP ${response.status}).`, response.status);
+    throw new ApiError('Could not load saved trips. Please try again.', response.status);
   }
 
   if (!response.ok || !data?.success) {
@@ -200,7 +198,7 @@ export async function getTrip(threadId: string): Promise<TripRecord> {
   try {
     data = await response.json();
   } catch {
-    throw new ApiError(`Could not load trip (HTTP ${response.status}).`, response.status);
+    throw new ApiError('Could not load trip. Please try again.', response.status);
   }
 
   if (!response.ok || !data?.success || !data?.trip) {
@@ -237,7 +235,7 @@ export async function createShareLink(threadId: string): Promise<string> {
   try {
     data = await response.json();
   } catch {
-    throw new ApiError(`Could not share trip (HTTP ${response.status}).`, response.status);
+    throw new ApiError('Could not share trip. Please try again.', response.status);
   }
 
   if (!response.ok || !data?.success || !data?.share_token) {
@@ -261,7 +259,7 @@ export async function getSharedTrip(token: string): Promise<SharedTrip | null> {
     data = await response.json();
   } catch {
     throw new ApiError(
-      `Could not load shared itinerary (HTTP ${response.status}).`,
+      'Could not load shared itinerary. Please try again.',
       response.status
     );
   }
@@ -297,9 +295,8 @@ export async function planTravelStream(
     // A cancelled request is not a connection failure; let the caller handle it.
     if (isAbortError(err)) throw err;
 
-    const errorMsg = err instanceof Error ? err.message : 'Network error';
     throw new ApiError(
-      `Unable to connect to Roamly backend server. Please verify the backend is running. (${errorMsg})`,
+      'Unable to connect to Roamly. Please check your connection and try again.',
       0
     );
   }
@@ -315,7 +312,7 @@ export async function planTravelStream(
     } catch {
       // not json
     }
-    const errorMessage = errData?.error || `Request failed with HTTP ${response.status}`;
+    const errorMessage = errData?.error || 'Something went wrong. Please try again.';
     throw new ApiError(errorMessage, response.status, errData?.raw_error, errData?.missing);
   }
 
@@ -351,7 +348,7 @@ export async function planTravelStream(
             finalResult = parsed.result;
           } else if (parsed.event === 'error') {
             throw new ApiError(
-              parsed.error || 'Server error occurred during streaming.',
+              parsed.error || 'Something went wrong while preparing your plan. Please try again.',
               parsed.status_code || 500,
               undefined,
               parsed.missing
@@ -368,7 +365,7 @@ export async function planTravelStream(
   }
 
   if (!finalResult) {
-    throw new ApiError('Stream closed before receiving complete response.', 500);
+    throw new ApiError('The connection ended before your plan was ready. Please try again.', 500);
   }
 
   return finalResult;

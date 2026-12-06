@@ -123,7 +123,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="text-xs font-bold uppercase tracking-[0.18em] text-terracotta">
-                    Recommended travel medium
+                    Recommended option
                   </span>
                   {flights.primaryMode && (
                     <span className="shrink-0 rounded-full border border-forest/25 bg-forest/15 px-2.5 py-0.5 text-xs font-bold text-forest">
@@ -146,7 +146,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
           <div className="mt-6 space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-muted">
               <Route className="h-4 w-4 text-terracotta" />
-              <span>Available transit mediums</span>
+              <span>Transit options</span>
             </div>
 
             <div className={`grid grid-cols-1 gap-3 ${alternativesGridClass}`}>
