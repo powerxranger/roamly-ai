@@ -78,9 +78,12 @@ LLM_MAX_TOKENS_PLAN = int(os.getenv("LLM_MAX_TOKENS_PLAN", "8000"))
 # Persistence
 # =========================
 
+# Production database. When set, both LangGraph checkpoints and trip history
+# use Postgres. When unset, local development and tests use SQLite below.
+DATABASE_URL = os.getenv("DATABASE_URL") or None
+
 # Durable LangGraph checkpoint store. SQLite keeps local development
-# zero-config; a later DATABASE_URL can swap in a Postgres saver without
-# changing the graph or API layer.
+# zero-config; DATABASE_URL switches to the Postgres saver in production.
 DATA_DIR = PROJECT_DIR / "data"
 CHECKPOINT_DB_PATH = os.getenv(
     "CHECKPOINT_DB_PATH", str(DATA_DIR / "roamly.sqlite")

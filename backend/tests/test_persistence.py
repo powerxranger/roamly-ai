@@ -50,6 +50,7 @@ class PersistenceTests(unittest.IsolatedAsyncioTestCase):
             try:
                 await cp.init_checkpointer(db_path)
                 self.assertTrue(cp.is_durable())
+                self.assertEqual(cp.get_checkpointer_backend(), "sqlite")
 
                 graph = _build_graph(cp.get_checkpointer())
                 await graph.ainvoke({"value": 41, "messages": []}, config=config)
@@ -57,6 +58,7 @@ class PersistenceTests(unittest.IsolatedAsyncioTestCase):
                 # Simulate a process restart: drop the connections, reopen the file.
                 await cp.close_checkpointer()
                 self.assertFalse(cp.is_durable())
+                self.assertEqual(cp.get_checkpointer_backend(), "memory")
 
                 await cp.init_checkpointer(db_path)
                 reopened = _build_graph(cp.get_checkpointer())

@@ -678,7 +678,7 @@
           <span class="chip">React + Vite</span>
           <span class="chip">FastMCP</span>
           <span class="chip">DeepSeek → Gemini</span>
-          <span class="chip">SQLite state</span>
+          <span class="chip">SQLite / Postgres</span>
         </div>
         <div class="route" aria-hidden="true">
           <svg viewBox="0 0 180 18" fill="none">
@@ -876,7 +876,7 @@
               <h2>Data and model rails</h2>
               <p class="section-note">
                 Live tools through MCP, one primary model with a hard fallback, and
-                two SQLite stores with different jobs.
+                two database stores with different jobs.
               </p>
             </div>
           </div>
@@ -940,7 +940,8 @@
               <h2>State and persistence</h2>
               <p class="section-note">
                 The graph is durable and the history is user-scoped. Both stores sit
-                behind narrow modules, so Postgres can replace them later.
+                behind narrow modules and run on Postgres in production or SQLite
+                locally.
               </p>
             </div>
           </div>
@@ -969,16 +970,18 @@
             </div>
 
             <div class="panel">
-              <h3>Two SQLite stores</h3>
-              <p>Checkpoint state and user history are deliberately separate.</p>
+              <h3>Two stores, one seam</h3>
+              <p>Checkpoint state and user history use Postgres in production, SQLite locally.</p>
               <ul class="list">
                 <li>
-                  <strong>roamly.sqlite</strong> holds LangGraph checkpoints keyed by
-                  <span class="mono">thread_id</span>. Threads survive restarts.
+                  <strong>Checkpoint store</strong> holds LangGraph threads keyed by
+                  <span class="mono">thread_id</span>. Production uses the Postgres
+                  saver over a connection pool; local development uses SQLite.
                 </li>
                 <li>
-                  <strong>trips.sqlite</strong> holds saved trips, the full
-                  transcript, and hashed guest tokens.
+                  <strong>Trip history</strong> holds saved trips, the full
+                  transcript, and hashed guest tokens. The same repository runs on
+                  either engine through a small connection adapter.
                 </li>
                 <li>
                   A browser-scoped bearer token maps to one profile. Opening a thread
@@ -986,7 +989,9 @@
                 </li>
                 <li>
                   History writes are best effort: a failed save never fails the
-                  travel response.
+                  travel response. <span class="mono">GET /health</span> and
+                  <span class="mono">GET /api/config</span> report which backend
+                  is active, so a fallback is never invisible.
                 </li>
               </ul>
             </div>
@@ -1027,9 +1032,9 @@
                   <td>Return an empty research field for that scout; the itinerary still synthesizes.</td>
                 </tr>
                 <tr>
-                  <td><strong>SQLite checkpointer</strong></td>
-                  <td>Cannot open at boot</td>
-                  <td>Log, fall back to in-memory threads, keep the API running.</td>
+                  <td><strong>Database store</strong></td>
+                  <td>Postgres or SQLite cannot open at boot</td>
+                  <td>Log loudly and fall back to SQLite; if that also fails, keep the API running with history disabled.</td>
                 </tr>
                 <tr>
                   <td><strong>Trip history</strong></td>
@@ -1062,8 +1067,8 @@
             <div>
               <h2>Deployment topology</h2>
               <p class="section-note">
-                Static frontend, long-running API, and a deliberate note about
-                ephemeral disks. Rate limits are per process; a multi-instance
+                Static frontend, long-running API, and a managed Postgres
+                database. Rate limits are per process; a multi-instance
                 deployment moves the counters to Redis.
               </p>
             </div>
@@ -1089,18 +1094,18 @@
                 <span class="mono">/health</span>. Secrets live in environment
                 variables, not the repo.
               </p>
-              <span class="mono">DEEPSEEK_API_KEY · TAVILY_API_KEY · OPENWEATHER_API_KEY</span>
+              <span class="mono">DEEPSEEK_API_KEY · TAVILY_API_KEY · OPENWEATHER_API_KEY · DATABASE_URL</span>
             </div>
 
             <div class="deploy-card">
               <span class="where">Data</span>
-              <h3>SQLite files</h3>
+              <h3>Postgres</h3>
               <p>
-                Local development is zero-config. On Render, attach a persistent
-                disk or swap the saver and trip store for Postgres; both seams are
-                already isolated.
+                Render provisions a managed Postgres database. Local development
+                falls back to SQLite with no setup; the same schema and repository
+                code run on either engine.
               </p>
-              <span class="mono">backend/data/*.sqlite</span>
+              <span class="mono">DATABASE_URL · render.yaml</span>
             </div>
           </div>
         </section>

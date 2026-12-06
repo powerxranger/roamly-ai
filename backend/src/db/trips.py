@@ -1,13 +1,15 @@
-"""SQLite-backed trip history and conversation transcript.
+"""Trip history and conversation transcript storage.
+
+Postgres is used in production (``DATABASE_URL``); SQLite keeps local
+development and tests zero-config. Both engines share the same schema and
+repository through a small connection adapter.
 
 Each conversation thread stores its latest structured ``TripPlan`` plus the
 full user/assistant transcript, so reopening a trip restores every turn -
 including clarification questions and later chat-only follow-ups - rather
 than only the last exchange.
 
-This module is the persistence seam: a Postgres implementation can replace it
-later without changing the graph, the runner, or the API layer. Writes are
-best effort; history never fails a travel response.
+Writes are best effort; history never fails a travel response.
 """
 
 from __future__ import annotations
@@ -20,11 +22,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import aiosqlite
+from src.config.settings import DATABASE_URL, TRIPS_DB_PATH
+from src.db.connection import (
+    StoreConnection,
+    connect_postgres,
+    connect_sqlite,
+)
 
-from src.config.settings import TRIPS_DB_PATH
-
-_connection: aiosqlite.Connection | None = None
+_connection: StoreConnection | None = None
 # Created during startup so it binds to the application's event loop. Held
 # per-store rather than at module import so tests can use their own loop.
 _write_lock: asyncio.Lock | None = None
@@ -59,20 +64,53 @@ CREATE TABLE IF NOT EXISTS users (
 """
 
 
-async def init_trips_db(db_path: str | None = None) -> None:
-    """Open the trip history store, creating or upgrading its schema."""
+async def init_trips_db(
+    db_path: str | None = None,
+    dsn: str | None = None,
+) -> None:
+    """Open the trip history store, creating or upgrading its schema.
+
+    ``dsn`` is explicit for tests. With neither argument, ``DATABASE_URL``
+    selects Postgres and the local SQLite file is used otherwise.
+    """
     global _connection, _write_lock
 
     if _connection is not None:
         return
 
+    target = dsn or (DATABASE_URL if db_path is None else None)
+
+    if target:
+        conn = None
+        try:
+            conn = await connect_postgres(target)
+            await conn.executescript(_SCHEMA)
+            await conn.execute(
+                "ALTER TABLE trips ADD COLUMN IF NOT EXISTS "
+                "messages_json TEXT NOT NULL DEFAULT '[]'"
+            )
+            await conn.commit()
+            _connection = conn
+            _write_lock = asyncio.Lock()
+            print("[Trips] Using Postgres trip history store")
+            return
+        except Exception as exc:
+            if conn is not None:
+                try:
+                    await conn.close()
+                except Exception:
+                    pass
+            if dsn:
+                raise
+            print(
+                f"[Trips] Postgres unavailable ({exc}); "
+                "falling back to SQLite."
+            )
+
     path = Path(db_path or TRIPS_DB_PATH)
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    conn = await aiosqlite.connect(str(path))
-    conn.row_factory = aiosqlite.Row
-    await conn.execute("PRAGMA journal_mode=WAL")
-    await conn.execute("PRAGMA busy_timeout=5000")
+    conn = await connect_sqlite(str(path))
     await conn.executescript(_SCHEMA)
     await _migrate(conn)
     await conn.commit()
@@ -82,10 +120,10 @@ async def init_trips_db(db_path: str | None = None) -> None:
     print(f"[Trips] Using trip history store at {path}")
 
 
-async def _migrate(conn: aiosqlite.Connection) -> None:
+async def _migrate(conn: StoreConnection) -> None:
     """Add columns introduced after the first release, in place."""
     cursor = await conn.execute("PRAGMA table_info(trips)")
-    columns = {row[1] for row in await cursor.fetchall()}
+    columns = {_row_value(row, "name", 1) for row in await cursor.fetchall()}
     await cursor.close()
 
     if "messages_json" not in columns:
@@ -107,8 +145,13 @@ async def close_trips_db() -> None:
     _write_lock = None
 
 
-def _get_connection() -> aiosqlite.Connection | None:
+def _get_connection() -> StoreConnection | None:
     return _connection
+
+
+def get_trips_backend() -> str:
+    """Active trip store engine for health and diagnostics."""
+    return _connection.dialect if _connection is not None else "uninitialized"
 
 
 def _get_lock() -> asyncio.Lock:
@@ -142,10 +185,10 @@ async def create_guest_user() -> dict[str, str]:
     now = datetime.now(timezone.utc).isoformat()
 
     async with _get_lock():
-        cursor = await conn.execute("SELECT COUNT(*) FROM users")
+        cursor = await conn.execute("SELECT COUNT(*) AS total FROM users")
         row = await cursor.fetchone()
         await cursor.close()
-        existing_users = int(row[0]) if row else 0
+        existing_users = int(_row_value(row, "total", 0)) if row else 0
 
         await conn.execute(
             """
@@ -177,12 +220,15 @@ async def get_user_by_token(token: str) -> dict[str, Any] | None:
     if conn is None or not token:
         return None
 
-    cursor = await conn.execute(
-        "SELECT id, is_guest, created_at, last_seen_at FROM users WHERE token_hash = ?",
-        (_hash_token(token),),
-    )
-    row = await cursor.fetchone()
-    await cursor.close()
+    cursor = None
+    row = None
+    async with _get_lock():
+        cursor = await conn.execute(
+            "SELECT id, is_guest, created_at, last_seen_at FROM users WHERE token_hash = ?",
+            (_hash_token(token),),
+        )
+        row = await cursor.fetchone()
+        await cursor.close()
 
     return dict(row) if row else None
 
@@ -195,6 +241,13 @@ def _parse_json(value: Any, fallback: Any) -> Any:
     except (TypeError, json.JSONDecodeError):
         return fallback
     return parsed
+
+
+def _row_value(row: Any, key: str, index: int = 0) -> Any:
+    """Read a column by name (Postgres dict rows) or position (SQLite rows)."""
+    if isinstance(row, dict):
+        return row.get(key)
+    return row[index]
 
 
 def _transcript(row: dict[str, Any], plan: Any) -> list[dict[str, Any]]:
@@ -231,20 +284,23 @@ async def list_trips(user_id: str, limit: int = 50) -> list[dict[str, Any]]:
 
     safe_limit = max(1, min(int(limit), 200))
 
-    cursor = await conn.execute(
-        """
-        SELECT thread_id, title, destination, origin, duration_label,
-               estimated_budget, status, created_at, updated_at, query,
-               messages_json
-        FROM trips
-        WHERE user_id = ?
-        ORDER BY updated_at DESC
-        LIMIT ?
-        """,
-        (user_id, safe_limit),
-    )
-    rows = await cursor.fetchall()
-    await cursor.close()
+    cursor = None
+    rows = []
+    async with _get_lock():
+        cursor = await conn.execute(
+            """
+            SELECT thread_id, title, destination, origin, duration_label,
+                   estimated_budget, status, created_at, updated_at, query,
+                   messages_json
+            FROM trips
+            WHERE user_id = ?
+            ORDER BY updated_at DESC
+            LIMIT ?
+            """,
+            (user_id, safe_limit),
+        )
+        rows = await cursor.fetchall()
+        await cursor.close()
 
     trips: list[dict[str, Any]] = []
 
@@ -293,19 +349,22 @@ async def get_trip(
     if conn is None:
         return None
 
-    if user_id is None:
-        cursor = await conn.execute(
-            "SELECT * FROM trips WHERE thread_id = ?",
-            (thread_id,),
-        )
-    else:
-        cursor = await conn.execute(
-            "SELECT * FROM trips WHERE thread_id = ? AND user_id = ?",
-            (thread_id, user_id),
-        )
+    cursor = None
+    row = None
+    async with _get_lock():
+        if user_id is None:
+            cursor = await conn.execute(
+                "SELECT * FROM trips WHERE thread_id = ?",
+                (thread_id,),
+            )
+        else:
+            cursor = await conn.execute(
+                "SELECT * FROM trips WHERE thread_id = ? AND user_id = ?",
+                (thread_id, user_id),
+            )
 
-    row = await cursor.fetchone()
-    await cursor.close()
+        row = await cursor.fetchone()
+        await cursor.close()
 
     if row is None:
         return None
@@ -327,15 +386,18 @@ async def list_thread_ids_without_transcript() -> list[dict[str, Any]]:
     if conn is None:
         return []
 
-    cursor = await conn.execute(
-        """
-        SELECT thread_id, answer
-        FROM trips
-        WHERE messages_json IS NULL OR messages_json = '[]'
-        """
-    )
-    rows = await cursor.fetchall()
-    await cursor.close()
+    cursor = None
+    rows = []
+    async with _get_lock():
+        cursor = await conn.execute(
+            """
+            SELECT thread_id, answer
+            FROM trips
+            WHERE messages_json IS NULL OR messages_json = '[]'
+            """
+        )
+        rows = await cursor.fetchall()
+        await cursor.close()
 
     return [dict(row) for row in rows]
 

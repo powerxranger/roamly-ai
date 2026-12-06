@@ -9,13 +9,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from src.clients.checkpointer import close_checkpointer, init_checkpointer
+from src.clients.checkpointer import (
+    close_checkpointer,
+    get_checkpointer_backend,
+    init_checkpointer,
+)
 from src.clients.destination_images import fetch_destination_image
 from src.db.trips import (
     close_trips_db,
     create_guest_user,
     delete_trip,
     get_trip,
+    get_trips_backend,
     get_user_by_token,
     init_trips_db,
     list_trips,
@@ -227,6 +232,10 @@ async def read_config():
         content={
             "ready": is_ready,
             "configured_providers": configured_providers,
+            "storage": {
+                "trips": get_trips_backend(),
+                "checkpoints": get_checkpointer_backend(),
+            },
             "missing": []
             if is_ready
             else ["DEEPSEEK_API_KEY or GEMINI_API_KEY"],
@@ -265,6 +274,10 @@ async def health_check():
         "status": "ok",
         "message": "AI Travel Planner API is running",
         "ready": is_ready,
+        "storage": {
+            "trips": get_trips_backend(),
+            "checkpoints": get_checkpointer_backend(),
+        },
         "missing": [] if is_ready else ["DEEPSEEK_API_KEY or GEMINI_API_KEY"],
     }
 

@@ -54,7 +54,7 @@ A semantic router decides what kind of request it is, then either asks a clarify
 - **Typed state end to end.** Pydantic models replace regex scraping, so every agent reads and writes the same validated shape.
 - **MCP at the edges.** Tavily is called over streamable HTTP; weather runs against a local FastMCP stdio server.
 - **Provider fallback with hard timeouts.** DeepSeek Flash is primary; Gemini Flash is the emergency fallback. A slow provider cannot hang the request indefinitely.
-- **Durable, browser-scoped state.** LangGraph checkpoints and saved trips live in SQLite. No sign-in: a bearer guest token ties trips to the device, and cross-profile thread access is rejected.
+- **Durable, browser-scoped state.** LangGraph checkpoints and saved trips use SQLite locally and Postgres in production. No sign-in: a bearer guest token ties trips to the device, and cross-profile thread access is rejected.
 - **Streaming UX.** Server-Sent Events report each node as it completes, so the UI can show the pipeline moving instead of a blank spinner.
 - **Two-tier demo limits.** A generous message gate (60 / 10 min, 500 / day per guest; 200 / 10 min, 1,500 / day per IP) protects the API, while planning runs have their own quota (30 / 10 min, 200 / day per guest) charged *after* the router, so greetings, guardrails, and advisor Q&A never consume planning budget. A global 1,000-plan daily ceiling is the real cost backstop.
 
@@ -92,7 +92,7 @@ The three research scouts only depend on the initial intent, which is why they c
 | API | **FastAPI** | Async streaming, typed request models, simple deployment |
 | Models | **DeepSeek Flash → Gemini Flash** | Paid primary with a single, explicit fallback |
 | Tooling | **FastMCP** | Typed tools over stdio (weather) and HTTP (Tavily) |
-| State | **SQLite + aiosqlite** | Zero-config local persistence behind a swappable seam |
+| State | **SQLite / Postgres** | Zero-config local SQLite; managed Postgres in production |
 | Frontend | **React + Vite + TypeScript + Tailwind** | Fast iteration and a component-driven results view |
 | Streaming | **SSE** | Node-by-node progress without WebSocket overhead |
 
@@ -127,6 +127,8 @@ npm run dev
 
 The app runs at **http://localhost:5173**. Vite proxies `/api` and `/health` to the backend, so no local CORS setup is needed.
 
+> **Postgres note:** production and CI run Postgres on Linux. Local Windows development uses SQLite so the stdio weather MCP keeps working. If you need Postgres locally, use WSL or the CI service rather than switching the local event loop.
+
 > Bare minimum to boot: one LLM key, plus Tavily and OpenWeather for the full planning path. Missing research keys degrade individual sections rather than crashing the request.
 
 ---
@@ -138,7 +140,7 @@ cd backend
 uv run pytest -q
 ```
 
-71 backend tests cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, and API behavior.
+75 backend tests cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, and API behavior. Three of them run against a real Postgres service in CI.
 
 GitHub Actions runs the backend suite and the frontend production build on every push to `main` and every pull request.
 
@@ -157,7 +159,7 @@ The project is designed for a split deployment.
 | --- | --- | --- |
 | Frontend | **Vercel** | Root directory `frontend`; set `VITE_API_BASE_URL` to the Render API URL |
 | Backend | **Render** | Root directory `backend`; start `uvicorn main:app --host 0.0.0.0 --port $PORT`; health check `/health` |
-| State | **SQLite files** | `backend/data/roamly.sqlite` and `backend/data/trips.sqlite` |
+| State | **Postgres** | Provisioned by `render.yaml`; local dev falls back to SQLite |
 
 `render.yaml` and `frontend/vercel.json` are included. Environment variables for the backend:
 
@@ -167,10 +169,11 @@ GEMINI_API_KEY=...            # optional fallback
 TAVILY_API_KEY=...
 OPENWEATHER_API_KEY=...
 CORS_ORIGINS=*                # or your Vercel origin
+DATABASE_URL=postgresql://... # Render injects this from the managed database
 RATE_LIMIT_ENABLED=true       # guest + IP planning windows
 ```
 
-**Persistence caveat:** Render's default filesystem is ephemeral. For durable production history, attach a persistent disk or replace the SQLite stores with Postgres. Both are isolated behind `src/clients/checkpointer.py` and `src/db/trips.py`, so the graph and API do not change.
+**Persistence:** local development uses SQLite with no setup. In production, set `DATABASE_URL`; the included Render blueprint provisions a Postgres database and injects the connection string. Both the LangGraph checkpoint store and trip history are isolated behind `src/clients/checkpointer.py` and `src/db/trips.py`, so the same graph and API run on either engine. `GET /health` and `GET /api/config` report the active `trips` and `checkpoints` backends, so a fallback is never invisible.
 
 ---
 
@@ -181,6 +184,7 @@ RATE_LIMIT_ENABLED=true       # guest + IP planning windows
 - **Fan-out, then a barrier.** Parallel scouts cut wall-clock time, while the itinerary agent still receives a complete picture.
 - **Explicit fallback, not a router.** DeepSeek is always first, Gemini is always second. One predictable order is easier to reason about than provider scoring.
 - **Guest tokens instead of accounts.** The demo stays frictionless while still scoping trips to a browser profile. The storage layer can be swapped for real auth later.
+- **Same repository, two databases.** SQLite keeps local development zero-config; Postgres is selected by `DATABASE_URL` in production. The schema and queries stay identical behind a tiny connection adapter.
 - **Rate limits in-process, on purpose.** A single-instance demo keeps counters in memory; moving them to Redis is a one-module swap, and the limits are already isolated behind a small interface.
 - **Best-effort everything at the edges.** History, imagery, and individual research tools must never take down a planning request.
 
@@ -195,10 +199,10 @@ roamly-ai/
 │   ├── src/
 │   │   ├── agents/             # router, guardrail, advisor, scouts, itinerary
 │   │   ├── graph/              # graph wiring, shared state, runner
-│   │   ├── clients/            # LLM chain, SQLite checkpointer, images
-│   │   ├── db/                 # trip history + transcript store
+│   │   ├── clients/            # LLM chain, SQLite/Postgres checkpointer, images
+│   │   ├── db/                 # trip history + transcript store, DB adapter
 │   │   └── mcp_servers/        # Tavily HTTP and weather stdio servers
-│   └── tests/                  # 71 unit/integration tests
+│   └── tests/                  # 75 unit/integration tests
 ├── frontend/
 │   ├── src/components/         # landing, chat, results, drawers
 │   ├── public/architecture.html
@@ -211,7 +215,7 @@ roamly-ai/
 
 ## 🚧 Known limits / next steps
 
-- SQLite is ideal for a portfolio demo but not for multi-instance production; Postgres is the next persistence step.
+- Production persistence requires `DATABASE_URL`. The included Render blueprint uses a free Postgres instance, which Render expires after 30 days; use a paid plan or another managed Postgres for a long-lived demo.
 - Guest profiles are device-scoped by design. Real accounts and shareable public trip links are not implemented yet.
 - The four sample postcards use CC-licensed Wikimedia photos, resized and bundled locally. See [`frontend/public/postcards/CREDITS.md`](frontend/public/postcards/CREDITS.md). A production build would use a licensed image provider.
 - The sample set is intentionally small: Paris, Thailand, Japan, and Rajasthan.

@@ -34,6 +34,16 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         await trips_db.close_trips_db()
 
+    async def test_reports_the_active_trip_backend(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                await trips_db.init_trips_db(str(Path(tmp) / "trips.sqlite"))
+                self.assertEqual(trips_db.get_trips_backend(), "sqlite")
+            finally:
+                await trips_db.close_trips_db()
+
+        self.assertEqual(trips_db.get_trips_backend(), "uninitialized")
+
     async def test_plan_turns_accumulate_and_update(self):
         with tempfile.TemporaryDirectory() as tmp:
             try:
