@@ -68,7 +68,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, cla
         // inline code
         .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-[#F3E8D8] border border-line text-terracotta text-xs font-mono">$1</code>')
         // links
-        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-terracotta hover:text-[#A84524] underline underline-offset-2">$1</a>');
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-terracotta hover:text-[#8F371A] underline underline-offset-2">$1</a>');
     };
 
     for (let i = 0; i < lines.length; i++) {

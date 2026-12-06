@@ -91,7 +91,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
         </div>
 
         {/* Actions */}
-        <div className="flex flex-row items-center gap-2.5 self-start lg:flex-col lg:items-end">
+        <div className="flex w-full flex-row items-center gap-2.5 self-start lg:w-auto lg:flex-col lg:items-end">
           <button
             type="button"
             onClick={handleCopy}
@@ -109,14 +109,17 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
               </>
             )}
           </button>
+          <span className="sr-only" role="status" aria-live="polite">
+            {copied ? 'Trip plan copied to clipboard' : ''}
+          </span>
 
           <button
             type="button"
             onClick={handleDownload}
-            className="flex flex-1 items-center justify-center gap-2 rounded-full border border-terracotta bg-terracotta px-4 py-2.5 text-xs font-semibold text-cream transition hover:bg-[#A84524] lg:flex-none"
+            className="flex flex-1 items-center justify-center gap-2 rounded-full border border-terracotta bg-terracotta px-4 py-2.5 text-xs font-semibold text-cream transition hover:bg-[#8F371A] lg:flex-none"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Export .md</span>
+            <span className="whitespace-nowrap">Export .md</span>
           </button>
         </div>
       </div>

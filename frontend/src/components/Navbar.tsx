@@ -58,6 +58,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenTrips}
+              aria-label="My Trips"
               className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-3 py-1.5 text-xs font-semibold text-ink transition hover:border-terracotta/40 hover:text-terracotta"
               title="Open your saved trips"
             >
@@ -70,6 +71,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenSpecs}
+              aria-label="System Specs"
               className="hidden items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1.5 text-xs font-medium text-muted transition hover:text-ink md:inline-flex"
               title="Open the system architecture drawer"
             >
@@ -85,6 +87,15 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Backend health */}
           <div
+            role="status"
+            aria-live="polite"
+            aria-label={
+              isOnline === true
+                ? 'Roamly backend online'
+                : isOnline === false
+                ? 'Roamly backend offline'
+                : 'Connecting to Roamly backend'
+            }
             className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
               isOnline === true
                 ? 'border-forest/25 bg-forest/10 text-forest'
@@ -115,6 +126,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             href="/architecture.html"
             target="_blank"
             rel="noopener noreferrer"
+            aria-label="Topology (opens in a new tab)"
             title="Inspect the interactive architecture diagram"
             className="hidden items-center gap-1 rounded-full border border-transparent px-2.5 py-1.5 text-xs text-muted transition hover:border-line hover:text-ink lg:flex"
           >

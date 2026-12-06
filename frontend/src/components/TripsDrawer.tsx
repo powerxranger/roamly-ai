@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { listTrips, deleteTrip, ApiError } from '../api';
 import { TripSummary } from '../types';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 interface TripsDrawerProps {
   isOpen: boolean;
@@ -60,6 +61,8 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
     if (isOpen) load();
   }, [isOpen, load]);
 
+  const panelRef = useModalA11y(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const handleDelete = async (event: React.MouseEvent, threadId: string) => {
@@ -81,20 +84,31 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
     <div className="fixed inset-0 z-50 flex justify-end">
       {/* Backdrop */}
       <div
+        aria-hidden="true"
         className="fixed inset-0 bg-ink/40 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
 
       {/* Slide-over panel */}
-      <div className="relative z-10 flex w-full max-w-md flex-col overflow-y-auto border-l border-line bg-paper p-6 shadow-2xl">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="trips-title"
+        tabIndex={-1}
+        className="relative z-10 flex w-full max-w-md flex-col overflow-y-auto border-l border-line bg-paper p-6 shadow-2xl outline-none"
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-line pb-4">
           <div className="flex items-center gap-2.5">
             <div className="rounded-full border border-terracotta/25 bg-terracotta/10 p-2 text-terracotta">
-              <History className="h-5 w-5" />
+              <History className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h3 className="font-display text-xl font-semibold tracking-tight text-ink">
+              <h3
+                id="trips-title"
+                className="font-display text-xl font-semibold tracking-tight text-ink"
+              >
                 My Trips
               </h3>
               <p className="text-xs text-muted">Plans and conversations you can reopen</p>
@@ -106,18 +120,23 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
               type="button"
               onClick={load}
               disabled={loading}
+              aria-label="Refresh saved trips"
               title="Refresh saved trips"
               className="rounded-full border border-line bg-cream p-2 text-muted transition hover:border-terracotta/30 hover:text-ink disabled:opacity-50"
             >
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw
+                aria-hidden="true"
+                className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`}
+              />
             </button>
             <button
               type="button"
               onClick={onClose}
+              aria-label="Close saved trips"
               title="Close"
               className="rounded-full border border-line bg-cream p-2 text-muted transition hover:border-terracotta/30 hover:text-ink"
             >
-              <X className="h-4 w-4" />
+              <X aria-hidden="true" className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -125,14 +144,24 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
         {/* Body */}
         <div className="mt-4 flex-1 space-y-3">
           {error && (
-            <div className="rounded-xl border border-terracotta/30 bg-terracotta/[0.06] px-3 py-2 text-xs text-terracotta">
+            <div
+              role="alert"
+              className="rounded-xl border border-terracotta/30 bg-terracotta/[0.06] px-3 py-2 text-xs text-terracotta"
+            >
               {error}
             </div>
           )}
 
           {loading && trips.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-16 text-muted">
-              <Loader2 className="mb-3 h-6 w-6 animate-spin text-terracotta" />
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex flex-col items-center justify-center py-16 text-muted"
+            >
+              <Loader2
+                aria-hidden="true"
+                className="mb-3 h-6 w-6 animate-spin text-terracotta"
+              />
               <p className="text-xs">Loading saved trips...</p>
             </div>
           )}
@@ -140,7 +169,7 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
           {!loading && trips.length === 0 && (
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <div className="mb-3 rounded-full border border-line bg-cream p-3">
-                <History className="h-6 w-6 text-muted" />
+                <History aria-hidden="true" className="h-6 w-6 text-muted" />
               </div>
               <p className="font-display text-base font-semibold text-ink">
                 No saved trips yet
@@ -157,21 +186,20 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
             return (
               <div
                 key={trip.thread_id}
-                role="button"
-                tabIndex={0}
-                onClick={() => onSelectTrip(trip.thread_id)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    onSelectTrip(trip.thread_id);
-                  }
-                }}
-                className="group cursor-pointer rounded-xl border border-line bg-cream p-4 shadow-paper transition-all hover:border-terracotta/40"
+                className="group flex items-start gap-3 rounded-xl border border-line bg-cream p-4 shadow-paper transition-all hover:border-terracotta/40"
               >
-                <div className="flex items-start justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => onSelectTrip(trip.thread_id)}
+                  aria-label={`Open ${trip.title || trip.destination}`}
+                  className="min-w-0 flex-1 rounded-lg text-left"
+                >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <MapPin className="h-3.5 w-3.5 flex-shrink-0 text-terracotta" />
+                      <MapPin
+                        aria-hidden="true"
+                        className="h-3.5 w-3.5 flex-shrink-0 text-terracotta"
+                      />
                       <h4 className="truncate text-sm font-semibold text-ink group-hover:text-terracotta">
                         {trip.title || trip.destination}
                       </h4>
@@ -185,41 +213,43 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
                       {trip.duration_label && (
                         <span className="inline-flex items-center gap-1">
-                          <CalendarDays className="h-3 w-3 text-muted" />
+                          <CalendarDays aria-hidden="true" className="h-3 w-3 text-muted" />
                           {trip.duration_label}
                         </span>
                       )}
                       {trip.estimated_budget && (
                         <span className="inline-flex items-center gap-1">
-                          <Wallet className="h-3 w-3 text-muted" />
+                          <Wallet aria-hidden="true" className="h-3 w-3 text-muted" />
                           {trip.estimated_budget}
                         </span>
                       )}
                     </div>
 
-                    <p className="mt-1 text-[10px] uppercase tracking-wider text-muted/70">
+                    <p className="mt-1 text-[10px] uppercase tracking-wider text-muted">
                       Updated {formatDate(trip.updated_at)}
                     </p>
                   </div>
+                </button>
 
-                  <div className="flex flex-shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={(event) => handleDelete(event, trip.thread_id)}
-                      disabled={isDeleting}
-                      title="Delete trip"
-                      className="rounded-full p-2 text-muted transition hover:bg-terracotta/10 hover:text-terracotta disabled:opacity-50"
-                    >
-                      {isDeleting ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                    <span className="rounded-full p-2 text-muted transition group-hover:text-terracotta">
-                      <ArrowRight className="h-4 w-4" />
-                    </span>
-                  </div>
+                <div className="flex flex-shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={(event) => handleDelete(event, trip.thread_id)}
+                    disabled={isDeleting}
+                    aria-label={`Delete ${trip.title || trip.destination}`}
+                    title="Delete trip"
+                    className="rounded-full p-2 text-muted transition hover:bg-terracotta/10 hover:text-terracotta disabled:opacity-50"
+                  >
+                    {isDeleting ? (
+                      <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="h-4 w-4 text-muted transition group-hover:text-terracotta"
+                  />
                 </div>
               </div>
             );

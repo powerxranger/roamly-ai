@@ -181,7 +181,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination }
                       : (flights.trainOption.details || 'Express rail connection')}
                   </p>
                   {flights.trainOption.terminals && flights.trainOption.terminals.length > 0 && (
-                    <div className="mt-1 font-mono text-[11px] text-muted/80">
+                    <div className="mt-1 font-mono text-[11px] text-muted">
                       {flights.trainOption.terminals.join(' to ')}
                     </div>
                   )}

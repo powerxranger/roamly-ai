@@ -411,6 +411,13 @@ export const App: React.FC = () => {
   return (
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink relative isolate">
 
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-cream focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink focus:shadow-paper"
+      >
+        Skip to main content
+      </a>
+
       {/* Warm ambient wash (kept behind content so text stays crisp) */}
       <div className="-z-10 pointer-events-none fixed inset-x-0 top-0 h-64 bg-gradient-to-b from-marigold/10 via-paper/70 to-transparent" />
 
@@ -455,9 +462,15 @@ export const App: React.FC = () => {
       />
 
       {/* Main Content Area */}
-      <main className={`flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 transition-all duration-500 ${
-        hasStarted ? 'py-6 sm:py-8 pb-36' : 'flex flex-col items-center justify-center min-h-[calc(100vh-5rem)] py-12'
-      }`}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        aria-label="Trip planner"
+        aria-busy={isProcessing}
+        className={`flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 transition-all duration-500 scroll-mt-24 outline-none ${
+          hasStarted ? 'py-6 sm:py-8 pb-36' : 'flex flex-col items-center justify-center min-h-[calc(100vh-5rem)] py-12'
+        }`}
+      >
 
         {/* ==================================================================== */}
         {/* SCENARIO A: INITIAL CENTERED HERO & INPUT (Clean, like ChatGPT/Perplexity) */}
@@ -516,7 +529,8 @@ export const App: React.FC = () => {
                     disabled={isProcessing}
                     rows={3}
                     placeholder="Where do you want to go? e.g., Plan a 7-day Japan trip in spring for two, mid-range budget, food, temples, and train travel..."
-                    className="w-full resize-none bg-transparent pr-12 text-sm leading-relaxed text-ink placeholder:text-muted/80 focus:outline-none sm:text-base"
+                    aria-label="Describe your trip"
+                    className="w-full resize-none bg-transparent pr-12 text-sm leading-relaxed text-ink placeholder:text-muted focus:outline-none sm:text-base"
                   />
                 </div>
 
@@ -535,7 +549,7 @@ export const App: React.FC = () => {
                   <button
                     type="submit"
                     disabled={!hasPlanningInput || isProcessing}
-                    className="ml-auto inline-flex items-center gap-2 rounded-xl bg-terracotta px-6 py-2.5 text-xs font-semibold text-cream shadow-lg shadow-terracotta/20 transition-all duration-200 hover:bg-[#A84524] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-muted disabled:shadow-none disabled:ring-1 disabled:ring-inset disabled:ring-line sm:text-sm"
+                    className="ml-auto inline-flex items-center gap-2 rounded-xl bg-terracotta px-6 py-2.5 text-xs font-semibold text-cream shadow-lg shadow-terracotta/20 transition-all duration-200 hover:bg-[#8F371A] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-muted disabled:shadow-none disabled:ring-1 disabled:ring-inset disabled:ring-line sm:text-sm"
                   >
                     {isProcessing ? (
                       <>
@@ -626,7 +640,11 @@ export const App: React.FC = () => {
 
               {/* Error Alert Card */}
               {error && (
-                <div className="flex items-start gap-3 rounded-2xl border border-terracotta/30 bg-terracotta/[0.06] p-5 text-ink shadow-paper">
+                <div
+                  role="alert"
+                  aria-live="assertive"
+                  className="flex items-start gap-3 rounded-2xl border border-terracotta/30 bg-terracotta/[0.06] p-5 text-ink shadow-paper"
+                >
                   <ShieldAlert className="mt-0.5 h-5 w-5 flex-shrink-0 text-terracotta" />
                   <div className="flex-1 text-xs sm:text-sm">
                     <div className="mb-0.5 font-display text-base font-semibold text-terracotta">Planning interrupted</div>
@@ -662,7 +680,7 @@ export const App: React.FC = () => {
         <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 w-full max-w-3xl px-4 z-40 animate-in slide-in-from-bottom-6 duration-300">
           <form
             onSubmit={(e) => { e.preventDefault(); handlePlanTrip(); }}
-            className="flex items-center gap-2 rounded-full border border-line bg-cream p-2 shadow-paper sm:p-2.5"
+            className="flex items-center gap-2 rounded-full border border-line bg-cream p-2 shadow-paper transition focus-within:ring-2 focus-within:ring-terracotta/20 sm:p-2.5"
           >
             <input
               type="text"
@@ -671,13 +689,15 @@ export const App: React.FC = () => {
               onKeyDown={handleKeyDown}
               disabled={isProcessing}
               placeholder={isProcessing ? "Searching live travel information..." : "Ask a follow-up question... e.g. 'Add a day trip to Nara on Day 4' or 'Switch to boutique stays under $200/night'"}
-              className="flex-1 bg-transparent px-3 py-1.5 text-xs text-ink placeholder:text-muted/80 focus:outline-none sm:text-sm"
+              aria-label="Ask a follow-up question"
+              className="flex-1 bg-transparent px-3 py-1.5 text-xs text-ink placeholder:text-muted focus:outline-none sm:text-sm"
             />
 
             <button
               type="submit"
               disabled={!query.trim() || isProcessing}
-              className="flex-shrink-0 inline-flex items-center justify-center rounded-full bg-terracotta p-2.5 text-cream shadow-md shadow-terracotta/20 transition hover:bg-[#A84524] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-muted disabled:shadow-none disabled:ring-1 disabled:ring-inset disabled:ring-line sm:px-4 sm:py-2"
+              aria-label={isProcessing ? 'Planning your trip' : 'Send message'}
+              className="flex-shrink-0 inline-flex items-center justify-center rounded-full bg-terracotta p-2.5 text-cream shadow-md shadow-terracotta/20 transition hover:bg-[#8F371A] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-muted disabled:shadow-none disabled:ring-1 disabled:ring-inset disabled:ring-line sm:px-4 sm:py-2"
             >
               {isProcessing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -696,30 +716,31 @@ export const App: React.FC = () => {
       {!hasStarted && (
         <footer className="border-t border-line bg-paper/80 py-6 text-center text-xs text-muted">
           <div className="mx-auto max-w-7xl space-y-1.5 px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-center gap-4 text-xs font-medium text-muted">
+            <div className="flex flex-col items-center gap-1 text-xs font-medium text-muted sm:flex-row sm:gap-4">
               <span className="font-display text-sm font-semibold text-ink">Roamly</span>
-              <span>·</span>
+              <span aria-hidden="true" className="hidden sm:inline">·</span>
               <button
                 type="button"
                 onClick={() => setIsTechSpecsOpen(true)}
-                className="text-terracotta transition hover:text-[#A84524]"
+                className="rounded py-1 text-terracotta transition hover:text-[#8F371A]"
               >
                 System Specs & Architecture
               </button>
-              <span>·</span>
+              <span aria-hidden="true" className="hidden sm:inline">·</span>
               <a
                 href="/architecture.html"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-muted transition hover:text-ink"
+                className="rounded py-1 text-muted transition hover:text-ink"
               >
                 DAG Topology
+                <span className="sr-only"> (opens in a new tab)</span>
               </a>
             </div>
-            <p className="text-[11px] text-muted/90">
+            <p className="text-[11px] text-muted">
               Travel, thoughtfully planned. Trains, road trips, and long weekends.
             </p>
-            <p className="font-mono text-[10px] tracking-wide text-muted/60">
+            <p className="font-mono text-[10px] tracking-wide text-muted">
               LangGraph · FastMCP · DeepSeek → Gemini
             </p>
           </div>

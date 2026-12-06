@@ -1,5 +1,6 @@
 import React from 'react';
 import { X, Cpu, GitFork, Zap, CheckCircle2, Copy, Check, ExternalLink, ShieldAlert } from 'lucide-react';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 interface TechSpecsDrawerProps {
   isOpen: boolean;
@@ -15,6 +16,7 @@ export const TechSpecsDrawer: React.FC<TechSpecsDrawerProps> = ({
   threadId,
 }) => {
   const [copied, setCopied] = React.useState(false);
+  const panelRef = useModalA11y(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -42,12 +44,20 @@ export const TechSpecsDrawer: React.FC<TechSpecsDrawerProps> = ({
     <div className="fixed inset-0 z-50 flex justify-end">
       {/* Backdrop */}
       <div
+        aria-hidden="true"
         className="fixed inset-0 bg-ink/40 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
 
       {/* Slide-over panel */}
-      <div className="relative z-10 flex w-full max-w-lg flex-col justify-between overflow-y-auto border-l border-line bg-paper p-6 shadow-2xl sm:p-8">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="specs-title"
+        tabIndex={-1}
+        className="relative z-10 flex w-full max-w-lg flex-col justify-between overflow-y-auto border-l border-line bg-paper p-6 shadow-2xl outline-none sm:p-8"
+      >
         <div className="space-y-6">
 
           {/* Header */}
@@ -57,12 +67,15 @@ export const TechSpecsDrawer: React.FC<TechSpecsDrawerProps> = ({
                 <GitFork className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-display text-xl font-semibold tracking-tight text-ink">
+                <h3
+                  id="specs-title"
+                  className="font-display text-xl font-semibold tracking-tight text-ink"
+                >
                   System architecture
                 </h3>
                 <p className="text-xs text-muted">
                   Engineering blueprint & multi-agent telemetry
-                  {threadId && <span className="mt-0.5 block font-mono text-[10px] text-muted/70">Thread: {threadId.slice(0, 18)}</span>}
+                  {threadId && <span className="mt-0.5 block font-mono text-[10px] text-muted">Thread: {threadId.slice(0, 18)}</span>}
                 </p>
               </div>
             </div>
@@ -70,9 +83,11 @@ export const TechSpecsDrawer: React.FC<TechSpecsDrawerProps> = ({
             <button
               type="button"
               onClick={onClose}
+              aria-label="Close system architecture"
+              title="Close"
               className="rounded-full border border-line bg-cream p-2 text-muted transition hover:border-terracotta/30 hover:text-ink"
             >
-              <X className="h-4 w-4" />
+              <X aria-hidden="true" className="h-4 w-4" />
             </button>
           </div>
 
@@ -124,7 +139,7 @@ export const TechSpecsDrawer: React.FC<TechSpecsDrawerProps> = ({
               </div>
 
               {/* Path 3: Fast Advisor */}
-              <div className="flex items-center gap-2 pt-1 font-semibold text-[#9A6B1F]">
+              <div className="flex items-center gap-2 pt-1 font-semibold text-[#8A5A00]">
                 <Zap className="h-3.5 w-3.5" />
                 <span>Path 3: Fast Advisor (advisor_agent ➔ END)</span>
               </div>
@@ -149,7 +164,7 @@ export const TechSpecsDrawer: React.FC<TechSpecsDrawerProps> = ({
                 </div>
                 <div className="flex items-center justify-between rounded border border-line bg-paper p-2 text-[11px]">
                   <span>• weather_agent</span>
-                  <span className="font-sans text-[#9A6B1F]">Local FastMCP Stdio subprocess</span>
+                  <span className="font-sans text-[#8A5A00]">Local FastMCP Stdio subprocess</span>
                 </div>
               </div>
 
@@ -201,25 +216,29 @@ export const TechSpecsDrawer: React.FC<TechSpecsDrawerProps> = ({
           >
             {copied ? (
               <>
-                <Check className="h-3.5 w-3.5 text-forest" />
+                <Check aria-hidden="true" className="h-3.5 w-3.5 text-forest" />
                 <span>Copied to clipboard</span>
               </>
             ) : (
               <>
-                <Copy className="h-3.5 w-3.5 text-muted" />
+                <Copy aria-hidden="true" className="h-3.5 w-3.5 text-muted" />
                 <span>Copy architecture summary</span>
               </>
             )}
           </button>
+          <span className="sr-only" role="status" aria-live="polite">
+            {copied ? 'Architecture summary copied to clipboard' : ''}
+          </span>
 
           <a
             href="/architecture.html"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1 rounded-full border border-terracotta bg-terracotta px-4 py-2.5 text-xs font-semibold text-cream transition hover:bg-[#A84524]"
+            className="flex items-center gap-1 rounded-full border border-terracotta bg-terracotta px-4 py-2.5 text-xs font-semibold text-cream transition hover:bg-[#8F371A]"
           >
             <span>Full map</span>
-            <ExternalLink className="h-3.5 w-3.5" />
+            <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>
         </div>
 

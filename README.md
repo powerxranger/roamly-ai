@@ -30,6 +30,21 @@ A semantic router decides what kind of request it is, then either asks a clarify
 
 ![Roamly system architecture](docs/screenshots/architecture.png)
 
+<p align="center">
+  <img src="docs/screenshots/mobile.png" alt="Roamly on a 390px mobile viewport" width="280" />
+</p>
+
+---
+
+## ♿ Accessibility
+
+- Audited with axe-core at **390px and 1440px**: zero WCAG 2.1 A/AA violations on the landing page, all results tabs, both drawers, and the architecture page.
+- Landing verified at **320px and 390px**; results and drawers verified at **390px**, with no horizontal overflow.
+- Dialog focus trap, Escape to close, background scroll lock, and focus restoration to the trigger.
+- ARIA tab pattern with arrow-key, Home, and End navigation for the results tabs.
+- Accessible names on every control, including icon-only buttons.
+- Visible focus rings, a skip link, labelled inputs, live regions for planning/copy status, and `prefers-reduced-motion` support.
+
 ---
 
 ## ✨ What makes it interesting

@@ -43,10 +43,10 @@ export const SamplePrompts: React.FC<SamplePromptsProps> = ({ onSelectPrompt, di
   return (
     <div className="w-full">
       <div className="mb-3 px-1">
-        <div className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
-          <span className="h-1.5 w-1.5 rounded-full bg-marigold" />
+        <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-marigold" />
           Postcards from somewhere new
-        </div>
+        </h2>
         <p className="mt-1 text-[11px] text-muted">
           Pick a starting point, then make it yours in the prompt.
         </p>
@@ -93,13 +93,13 @@ export const SamplePrompts: React.FC<SamplePromptsProps> = ({ onSelectPrompt, di
               </div>
 
               <div className="flex flex-1 flex-col p-4">
-                <h4 className="font-display text-lg font-semibold leading-snug text-ink group-hover:text-terracotta">
+                <span className="block font-display text-lg font-semibold leading-snug text-ink group-hover:text-terracotta">
                   {sample.title}
-                </h4>
+                </span>
 
-                <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-muted">
+                <span className="mt-1.5 line-clamp-2 block text-[11px] leading-relaxed text-muted">
                   {sample.query}
-                </p>
+                </span>
 
                 <div className="mt-auto flex items-center gap-1 pt-3 text-[11px] font-semibold text-terracotta">
                   <span>Open postcard</span>
@@ -111,7 +111,7 @@ export const SamplePrompts: React.FC<SamplePromptsProps> = ({ onSelectPrompt, di
         })}
       </div>
 
-      <p className="mt-2.5 px-1 text-[10px] text-muted/80">
+      <p className="mt-2.5 px-1 text-[10px] text-muted">
         Photos via{' '}
         <a
           href="https://commons.wikimedia.org"

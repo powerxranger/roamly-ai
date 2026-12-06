@@ -169,7 +169,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
                       {isChecked ? (
                         <CheckSquare className="h-4 w-4 text-forest" />
                       ) : (
-                        <Square className="h-4 w-4 text-muted/60" />
+                        <Square aria-hidden="true" className="h-4 w-4 text-muted" />
                       )}
                     </div>
                   </button>

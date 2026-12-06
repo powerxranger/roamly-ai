@@ -62,13 +62,41 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
 
       {/* Tabs */}
       <div className="overflow-x-auto scrollbar-none rounded-full border border-line bg-cream p-1.5 shadow-paper">
-        <nav className="flex min-w-max space-x-1.5">
+        <nav
+          role="tablist"
+          aria-label="Trip plan sections"
+          onKeyDown={(event) => {
+            const currentIndex = tabs.findIndex((tab) => tab.id === activeTab);
+            let nextIndex = currentIndex;
+            if (event.key === 'ArrowRight') {
+              nextIndex = (currentIndex + 1) % tabs.length;
+            } else if (event.key === 'ArrowLeft') {
+              nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+            } else if (event.key === 'Home') {
+              nextIndex = 0;
+            } else if (event.key === 'End') {
+              nextIndex = tabs.length - 1;
+            } else {
+              return;
+            }
+            event.preventDefault();
+            const next = tabs[nextIndex];
+            setActiveTab(next.id);
+            document.getElementById(`tab-${next.id}`)?.focus();
+          }}
+          className="flex min-w-max space-x-1.5"
+        >
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                id={`tab-${tab.id}`}
+                aria-selected={isActive}
+                aria-controls={`panel-${tab.id}`}
+                tabIndex={isActive ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition-all duration-200 sm:text-sm ${
                   isActive
@@ -84,7 +112,13 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
         </nav>
       </div>
 
-      <div className="transition-all duration-300">
+      <div
+        role="tabpanel"
+        id={`panel-${activeTab}`}
+        aria-labelledby={`tab-${activeTab}`}
+        tabIndex={0}
+        className="transition-all duration-300"
+      >
         {activeTab === 'overview' && (
           <div className="space-y-5">
             {/* Quick glimpse cards */}
@@ -92,7 +126,15 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
 
               {/* Itinerary */}
               <div
+                role="button"
+                tabIndex={0}
                 onClick={() => setActiveTab('itinerary')}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setActiveTab('itinerary');
+                  }
+                }}
                 className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
               >
                 <div>
@@ -118,7 +160,15 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
 
               {/* Transit */}
               <div
+                role="button"
+                tabIndex={0}
                 onClick={() => setActiveTab('flights')}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setActiveTab('flights');
+                  }
+                }}
                 className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
               >
                 <div>
@@ -150,7 +200,15 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
 
               {/* Stays */}
               <div
+                role="button"
+                tabIndex={0}
                 onClick={() => setActiveTab('hotels')}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setActiveTab('hotels');
+                  }
+                }}
                 className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
               >
                 <div>
@@ -176,7 +234,15 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
 
               {/* Climate */}
               <div
+                role="button"
+                tabIndex={0}
                 onClick={() => setActiveTab('weather')}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setActiveTab('weather');
+                  }
+                }}
                 className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
               >
                 <div>

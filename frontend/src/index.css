@@ -38,7 +38,7 @@
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #C2542C;
+    background: #AD4420;
   }
 }
 
@@ -61,7 +61,7 @@
 
 .markdown-content h1 { font-size: 1.5rem; }
 .markdown-content h2 { font-size: 1.25rem; border-bottom: 1px solid #E4D5C0; padding-bottom: 0.4rem; }
-.markdown-content h3 { font-size: 1.1rem; color: #C2542C; }
+.markdown-content h3 { font-size: 1.1rem; color: #AD4420; }
 .markdown-content h4 { font-size: 1rem; color: #5C4B3A; }
 
 .markdown-content p {
@@ -94,13 +94,13 @@
 }
 
 .markdown-content a {
-  color: #C2542C;
+  color: #AD4420;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .markdown-content blockquote {
-  border-left: 3px solid #C2542C;
+  border-left: 3px solid #AD4420;
   padding-left: 1rem;
   margin: 1rem 0;
   color: #6B5A48;
@@ -138,7 +138,7 @@
   font-family: 'IBM Plex Mono', monospace;
   font-size: 0.85em;
   background: #F3E8D8;
-  color: #A84524;
+  color: #8F371A;
   padding: 0.15rem 0.4rem;
   border-radius: 0.25rem;
 }
@@ -160,4 +160,31 @@
   top: 0; right: 0; bottom: 0; left: 0;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
   animation: shimmer 1.8s infinite;
+}
+
+/* Visible keyboard focus everywhere. Mouse/touch users keep the quiet look. */
+:focus-visible {
+  outline: 2px solid #AD4420;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* Horizontal tab strips on small screens should scroll without a scrollbar. */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

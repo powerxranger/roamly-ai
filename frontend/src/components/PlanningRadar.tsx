@@ -17,7 +17,12 @@ export const PlanningRadar: React.FC<PlanningRadarProps> = ({
     : 0;
 
   return (
-    <div className="w-full rounded-2xl border border-line bg-cream p-5 shadow-paper sm:p-7">
+    <div
+      role="status"
+      aria-live="polite"
+      aria-atomic="false"
+      className="w-full rounded-2xl border border-line bg-cream p-5 shadow-paper sm:p-7"
+    >
       <div className="mb-6 flex flex-col items-start justify-between gap-3 border-b border-line pb-4 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2.5">
@@ -42,7 +47,14 @@ export const PlanningRadar: React.FC<PlanningRadarProps> = ({
           </p>
         </div>
 
-        <span className="rounded-full border border-line bg-paper px-3 py-1 font-mono text-[11px] font-semibold text-terracotta">
+        <span
+          role="progressbar"
+          aria-valuenow={progressPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Planning progress"
+          className="rounded-full border border-line bg-paper px-3 py-1 font-mono text-[11px] font-semibold text-terracotta"
+        >
           {progressPercent}%
         </span>
       </div>
@@ -68,11 +80,11 @@ export const PlanningRadar: React.FC<PlanningRadarProps> = ({
                   }`}
                 >
                   {isDone ? (
-                    <CheckCircle2 className="h-4 w-4" />
+                    <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
                   ) : isActive ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
                   ) : (
-                    <span className="h-2 w-2 rounded-full bg-current" />
+                    <span aria-hidden="true" className="h-2 w-2 rounded-full bg-current" />
                   )}
                 </div>
 

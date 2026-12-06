@@ -11,7 +11,7 @@ export default {
         paper: '#FBF6EC',
         cream: '#FFFDF8',
         ink: '#2A211A',
-        terracotta: '#C2542C',
+        terracotta: '#AD4420',
         marigold: '#E9A23B',
         inkblue: '#23395B',
         forest: '#3F6B4F',

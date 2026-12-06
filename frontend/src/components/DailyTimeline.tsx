@@ -33,14 +33,22 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
           </h3>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowRaw(!showRaw)}
-          className="flex items-center gap-1 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
-        >
-          <span>{showRaw ? 'Hide raw schedule' : 'View full schedule'}</span>
-          {showRaw ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-        </button>
+        {rawText?.trim() && (
+          <button
+            type="button"
+            onClick={() => setShowRaw(!showRaw)}
+            aria-expanded={showRaw}
+            aria-controls="full-schedule"
+            className="flex items-center gap-1 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
+          >
+            <span>{showRaw ? 'Hide raw schedule' : 'View full schedule'}</span>
+            {showRaw ? (
+              <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
+            )}
+          </button>
+        )}
       </div>
 
       {days.length > 1 && (
@@ -52,13 +60,14 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
                 key={day.dayNumber}
                 type="button"
                 onClick={() => setSelectedDay(day.dayNumber)}
+                aria-pressed={isSelected}
                 className={`flex flex-shrink-0 items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold transition-all duration-200 ${
                   isSelected
                     ? 'border-terracotta bg-terracotta text-cream shadow-paper'
                     : 'border-line bg-cream text-muted hover:border-terracotta/30 hover:text-ink'
                 }`}
               >
-                <Calendar className="h-3.5 w-3.5" />
+                <Calendar aria-hidden="true" className="h-3.5 w-3.5" />
                 <span>Day {day.dayNumber}</span>
               </button>
             );
@@ -145,8 +154,12 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
         </div>
       )}
 
-      {showRaw && rawText && (
-        <div className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/90">
+      {rawText?.trim() && (
+        <div
+          id="full-schedule"
+          hidden={!showRaw}
+          className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/90"
+        >
           {rawText}
         </div>
       )}
