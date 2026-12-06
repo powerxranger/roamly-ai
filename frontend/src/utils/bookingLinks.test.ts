@@ -37,6 +37,27 @@ describe('parseTravelDates', () => {
     });
   });
 
+  it('parses ranges where each date carries its own year and comma', () => {
+    expect(parseTravelDates('Dec 20, 2026 to Dec 25, 2026')).toEqual({
+      checkIn: '2026-12-20',
+      checkOut: '2026-12-25',
+    });
+  });
+
+  it('parses YYYY/MM/DD dates', () => {
+    expect(parseTravelDates('2026/12/20 to 2026/12/25')).toEqual({
+      checkIn: '2026-12-20',
+      checkOut: '2026-12-25',
+    });
+  });
+
+  it('parses repeated month names', () => {
+    expect(parseTravelDates('20 December 2026 to 25 December 2026')).toEqual({
+      checkIn: '2026-12-20',
+      checkOut: '2026-12-25',
+    });
+  });
+
   it('parses a range that only repeats the day', () => {
     expect(parseTravelDates('Nov 12 to 15, 2027')).toEqual({
       checkIn: '2027-11-12',
@@ -126,12 +147,12 @@ describe('buildHotelBookingLinks', () => {
     expect(links[2].url).toContain('kayak.com/hotels/Tokyo/2026-12-20/2026-12-25/2adults');
   });
 
-  it('narrows to one hotel on Booking.com only', () => {
+  it('narrows to one hotel on Booking.com and adds a Google Hotels comparison', () => {
     const links = buildHotelBookingLinks({ destination: 'Tokyo', hotelName: 'Park Hyatt Tokyo' });
 
-    expect(links).toHaveLength(1);
-    expect(links[0].provider).toBe('Booking.com');
+    expect(links.map((link) => link.provider)).toEqual(['Booking.com', 'Google Hotels']);
     expect(links[0].url).toContain('Park+Hyatt+Tokyo%2C+Tokyo');
+    expect(links[1].url).toContain('travel/search?q=Park%20Hyatt%20Tokyo');
   });
 
   it('derives a checkout date from the trip length', () => {
@@ -173,5 +194,25 @@ describe('buildPlanBookingLinks', () => {
     expect(links.flights.length).toBeGreaterThan(0);
     expect(links.stays.length).toBeGreaterThan(0);
     expect(nightsFromPlan(plan)).toBe(5);
+  });
+
+  it('uses the transit destination instead of a multi-city title for flights', () => {
+    const multiCityPlan = {
+      ...plan,
+      destinationTitle: 'Tokyo & Kyoto, Japan',
+      flights: {
+        ...flight,
+        destination: 'Tokyo',
+        airports: [],
+        departureAirport: undefined,
+        arrivalAirport: undefined,
+        rawText: '',
+      },
+    } satisfies ParsedTripPlan;
+
+    const links = buildPlanBookingLinks(multiCityPlan);
+
+    expect(links.flights[0].url).toContain('to%20Tokyo');
+    expect(links.flights[0].url).not.toContain('Kyoto');
   });
 });

@@ -87,6 +87,7 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               title={link.label}
+              aria-label={`${link.label} (opens in a new tab)`}
               className="flex items-center gap-1.5 rounded-full border border-forest/25 bg-forest/10 px-3 py-1.5 text-xs font-semibold text-forest transition hover:border-forest/40 hover:bg-forest/15"
             >
               <span>{link.provider}</span>
@@ -153,24 +154,31 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
                 </div>
               )}
 
-              {buildHotelBookingLinks({
-                destination,
-                hotelName: hotel.name,
-                travelDates,
-                nights,
-              }).map((link) => (
-                <a
-                  key={link.id}
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={link.label}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-terracotta bg-terracotta px-3 py-1.5 text-[11px] font-semibold text-cream transition hover:bg-[#8F371A]"
-                >
-                  <span>Check rates on {link.provider}</span>
-                  <ArrowUpRight aria-hidden="true" className="h-3 w-3 opacity-80" />
-                </a>
-              ))}
+              <div className="flex flex-wrap gap-2">
+                {buildHotelBookingLinks({
+                  destination,
+                  hotelName: hotel.name,
+                  travelDates,
+                  nights,
+                }).map((link, linkIndex) => (
+                  <a
+                    key={link.id}
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={link.label}
+                    aria-label={`${link.label} (opens in a new tab)`}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
+                      linkIndex === 0
+                        ? 'border border-terracotta bg-terracotta text-cream hover:bg-[#8F371A]'
+                        : 'border border-line bg-paper text-ink hover:border-terracotta/40 hover:text-terracotta'
+                    }`}
+                  >
+                    <span>{link.label}</span>
+                    <ArrowUpRight aria-hidden="true" className="h-3 w-3 opacity-80" />
+                  </a>
+                ))}
+              </div>
             </div>
           </div>
         ))}

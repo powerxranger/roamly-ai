@@ -394,7 +394,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
               </div>
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-forest">
-                  Ready to book
+                  Compare live fares
                 </div>
                 <p className="mt-0.5 text-xs leading-relaxed text-muted">
                   Live fares for {flights.origin || 'your origin'} to {destination}
@@ -411,6 +411,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   title={link.label}
+                  aria-label={`${link.label} (opens in a new tab)`}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition ${
                     index === 0
                       ? 'border border-terracotta bg-terracotta text-cream hover:bg-[#8F371A]'

@@ -110,7 +110,12 @@ export function parseTravelDates(raw?: string | null): TravelDateRange {
   const text = (raw || '').replace(/\s+/g, ' ').trim();
   if (!text) return {};
 
-  const isoMatches = text.match(/\b\d{4}-\d{2}-\d{2}\b/g);
+  // Normalise YYYY/MM/DD before checking for ISO dates.
+  const isoText = text.replace(/\b(\d{4})\/(\d{1,2})\/(\d{1,2})\b/g, (_, year, month, day) =>
+    `${year}-${pad(Number(month))}-${pad(Number(day))}`
+  );
+
+  const isoMatches = isoText.match(/\b\d{4}-\d{2}-\d{2}\b/g);
   if (isoMatches) {
     const valid = isoMatches.filter((value) => {
       const [year, month, day] = value.split('-').map(Number);
@@ -121,12 +126,20 @@ export function parseTravelDates(raw?: string | null): TravelDateRange {
     return {};
   }
 
-  // "December 20 to 25", "Dec 20 to Dec 25", "Dec 20-25, 2026"
+  // Years and commas between the two dates ("Dec 20, 2026 to Dec 25, 2026")
+  // otherwise break the range pattern. Parse the days separately.
+  const workingText = text
+    .replace(/\b(?:19|20)\d{2}\b/g, ' ')
+    .replace(/,/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // "December 20 to 25", "Dec 20 to Dec 25", "Dec 20-25"
   const monthFirst = new RegExp(
     `\\b(${MONTH_PATTERN})\\s+(\\d{1,2})(?!\\d)(?:\\s*(?:-|–|—|to|until|through)\\s*(?:(${MONTH_PATTERN})\\s+)?(\\d{1,2})(?!\\d))?`,
     'i'
   );
-  const monthFirstMatch = text.match(monthFirst);
+  const monthFirstMatch = workingText.match(monthFirst);
   if (monthFirstMatch) {
     const firstMonth = monthIndex(monthFirstMatch[1]);
     const firstDay = Number(monthFirstMatch[2]);
@@ -170,7 +183,7 @@ export function parseTravelDates(raw?: string | null): TravelDateRange {
     `\\b(\\d{1,2})(?!\\d)\\s*(?:-|–|—|to|until|through)\\s*(\\d{1,2})(?!\\d)\\s+(${MONTH_PATTERN})\\b`,
     'i'
   );
-  const dayFirstMatch = text.match(dayFirst);
+  const dayFirstMatch = workingText.match(dayFirst);
   if (dayFirstMatch) {
     const month = monthIndex(dayFirstMatch[3]);
     const firstDay = Number(dayFirstMatch[1]);
@@ -188,9 +201,35 @@ export function parseTravelDates(raw?: string | null): TravelDateRange {
     }
   }
 
+  // "20 December to 25 December"
+  const dayFirstRepeatedMonth = new RegExp(
+    `\\b(\\d{1,2})(?!\\d)\\s+(${MONTH_PATTERN})\\s*(?:-|–|—|to|until|through)\\s*(\\d{1,2})(?!\\d)\\s+(${MONTH_PATTERN})\\b`,
+    'i'
+  );
+  const repeatedMonthMatch = workingText.match(dayFirstRepeatedMonth);
+  if (repeatedMonthMatch) {
+    const firstMonth = monthIndex(repeatedMonthMatch[2]);
+    const secondMonth = monthIndex(repeatedMonthMatch[4]);
+    const firstDay = Number(repeatedMonthMatch[1]);
+    const secondDay = Number(repeatedMonthMatch[3]);
+    if (
+      firstMonth !== undefined &&
+      secondMonth !== undefined &&
+      isValidDate(2000, firstMonth, firstDay) &&
+      isValidDate(2000, secondMonth, secondDay)
+    ) {
+      const firstYear = resolveYear(text, firstMonth, firstDay);
+      const secondYear = secondMonth < firstMonth ? firstYear + 1 : firstYear;
+      return {
+        checkIn: toIso(firstYear, firstMonth, firstDay),
+        checkOut: toIso(secondYear, secondMonth, secondDay),
+      };
+    }
+  }
+
   // A lone "20 December" is enough for a check-in date.
   const dayMonth = new RegExp(`\\b(\\d{1,2})(?!\\d)\\s+(${MONTH_PATTERN})\\b`, 'i');
-  const dayMonthMatch = text.match(dayMonth);
+  const dayMonthMatch = workingText.match(dayMonth);
   if (dayMonthMatch) {
     const month = monthIndex(dayMonthMatch[2]);
     const day = Number(dayMonthMatch[1]);
@@ -354,6 +393,15 @@ export function buildHotelBookingLinks(input: HotelBookingInput): BookingLink[] 
     },
   ];
 
+  if (hotelName) {
+    links.push({
+      id: 'google-hotels',
+      provider: 'Google Hotels',
+      label: 'Compare on Google Hotels',
+      url: `https://www.google.com/travel/search?q=${encodeURIComponent(searchTerm)}`,
+    });
+  }
+
   if (!hotelName) {
     links.push({
       id: 'airbnb',
@@ -388,8 +436,8 @@ export function buildPlanBookingLinks(plan: ParsedTripPlan): {
 } {
   return {
     flights: buildFlightBookingLinks({
-      origin: plan.origin,
-      destination: plan.destinationTitle,
+      origin: plan.flights.origin || plan.origin,
+      destination: plan.flights.destination || plan.destinationTitle,
       departureAirport: plan.flights.departureAirport,
       arrivalAirport: plan.flights.arrivalAirport,
       airports: plan.flights.airports,

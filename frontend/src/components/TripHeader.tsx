@@ -54,8 +54,8 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
     `## Flights\n${rawResponse.flight_results}\n\n` +
     `## Accommodations\n${rawResponse.hotel_results}\n\n` +
     `## Weather & Advice\n${rawResponse.weather_results}\n\n` +
-    buildBookingSection('Book Flights', flightBookingLinks) +
-    buildBookingSection('Book Stays', stayBookingLinks) +
+    buildBookingSection('Booking Links: Flights', flightBookingLinks) +
+    buildBookingSection('Booking Links: Stays', stayBookingLinks) +
     `---\nCreated by Roamly`;
 
   const handleCopy = async () => {
@@ -116,10 +116,11 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               title={primaryFlightLink.label}
+              aria-label={`${primaryFlightLink.label} (opens in a new tab)`}
               className="flex flex-1 items-center justify-center gap-2 rounded-full border border-forest/25 bg-forest/10 px-4 py-2.5 text-xs font-semibold text-forest transition hover:border-forest/40 hover:bg-forest/15 lg:flex-none"
             >
               <Plane aria-hidden="true" className="h-3.5 w-3.5" />
-              <span className="whitespace-nowrap">Book flights</span>
+              <span className="whitespace-nowrap">Find flights</span>
               <ArrowUpRight aria-hidden="true" className="h-3 w-3 opacity-70" />
             </a>
           )}
@@ -130,10 +131,11 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               title={primaryStayLink.label}
+              aria-label={`${primaryStayLink.label} (opens in a new tab)`}
               className="flex flex-1 items-center justify-center gap-2 rounded-full border border-forest/25 bg-forest/10 px-4 py-2.5 text-xs font-semibold text-forest transition hover:border-forest/40 hover:bg-forest/15 lg:flex-none"
             >
               <Hotel aria-hidden="true" className="h-3.5 w-3.5" />
-              <span className="whitespace-nowrap">Book stay</span>
+              <span className="whitespace-nowrap">Find stays</span>
               <ArrowUpRight aria-hidden="true" className="h-3 w-3 opacity-70" />
             </a>
           )}
