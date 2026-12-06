@@ -123,20 +123,20 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
         />
       )}
 
-      <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+      <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
         {/* Destination */}
-        <div className="max-w-3xl space-y-2">
+        <div className="min-w-0 max-w-3xl space-y-2">
           <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-terracotta">
             <span className="h-1.5 w-1.5 rounded-full bg-marigold" />
             <span>Your itinerary</span>
           </div>
 
-          <h2 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+          <h2 className="break-words font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
             {titleText}
           </h2>
 
           {(fromLine || plan.travelDates) && (
-            <p className="text-sm text-muted">
+            <p className="break-words text-sm text-muted">
               {fromLine}
               {fromLine && plan.travelDates ? ' · ' : ''}
               {plan.travelDates}
@@ -145,7 +145,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
         </div>
 
         {/* Actions */}
-        <div className="flex w-full flex-row flex-wrap items-center gap-2.5 self-start print:hidden lg:w-auto lg:flex-col lg:items-end">
+        <div className="grid w-full grid-cols-2 gap-2.5 self-start print:hidden sm:max-w-md lg:w-[19rem] lg:max-w-none">
           {primaryFlightLink && (
             <a
               href={primaryFlightLink.url}
@@ -153,7 +153,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
               rel="noopener noreferrer"
               title={primaryFlightLink.label}
               aria-label={`${primaryFlightLink.label} (opens in a new tab)`}
-              className="flex flex-1 items-center justify-center gap-2 rounded-full border border-forest/25 bg-forest/10 px-4 py-2.5 text-xs font-semibold text-forest transition hover:border-forest/40 hover:bg-forest/15 lg:flex-none"
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-forest/25 bg-forest/10 px-4 py-2.5 text-xs font-semibold text-forest transition hover:border-forest/40 hover:bg-forest/15"
             >
               <Plane aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="whitespace-nowrap">Find flights</span>
@@ -168,7 +168,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
               rel="noopener noreferrer"
               title={primaryStayLink.label}
               aria-label={`${primaryStayLink.label} (opens in a new tab)`}
-              className="flex flex-1 items-center justify-center gap-2 rounded-full border border-forest/25 bg-forest/10 px-4 py-2.5 text-xs font-semibold text-forest transition hover:border-forest/40 hover:bg-forest/15 lg:flex-none"
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-forest/25 bg-forest/10 px-4 py-2.5 text-xs font-semibold text-forest transition hover:border-forest/40 hover:bg-forest/15"
             >
               <Hotel aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="whitespace-nowrap">Find stays</span>
@@ -181,7 +181,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
               <button
                 type="button"
                 onClick={handleCopy}
-                className="flex flex-1 items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 lg:flex-none"
+                className="flex w-full items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30"
               >
                 {copied ? (
                   <>
@@ -208,7 +208,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
                 onClick={handleShare}
                 disabled={shareStatus === 'copying'}
                 title="Create a public read-only link to this plan"
-                className="flex flex-1 items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 disabled:cursor-not-allowed disabled:opacity-60 lg:flex-none"
+                className="flex w-full items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Share2 aria-hidden="true" className="h-3.5 w-3.5 text-terracotta" />
                 <span className="whitespace-nowrap">
@@ -231,7 +231,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             type="button"
             onClick={handlePrint}
             title="Choose Save as PDF in the print dialog; enable Background graphics for the full look"
-            className="flex flex-1 items-center justify-center gap-2 rounded-full border border-terracotta bg-terracotta px-4 py-2.5 text-xs font-semibold text-cream transition hover:bg-[#8F371A] lg:flex-none"
+            className="col-span-2 flex w-full items-center justify-center gap-2 rounded-full border border-terracotta bg-terracotta px-4 py-2.5 text-xs font-semibold text-cream transition hover:bg-[#8F371A]"
           >
             <Printer aria-hidden="true" className="h-3.5 w-3.5" />
             <span className="whitespace-nowrap">Save as PDF</span>

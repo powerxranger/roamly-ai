@@ -45,6 +45,8 @@
 /* Markdown prose rendering (on cream cards) */
 .markdown-content {
   line-height: 1.7;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .markdown-content h1,
@@ -206,6 +208,8 @@
 /* Editorial lead used by the trip overview card. */
 .trip-lead {
   color: #3F3327;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .trip-lead p {
@@ -279,6 +283,15 @@
 
 .scrollbar-none::-webkit-scrollbar {
   display: none;
+}
+
+/* Break long tokens (URLs, codes, hotel names) instead of letting them push
+   cards wider than their container. */
+@layer utilities {
+  .break-anywhere {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

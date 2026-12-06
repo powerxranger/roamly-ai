@@ -79,8 +79,8 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
 
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-6">
-          <div className="flex items-center gap-3">
-            <div className="rounded-full border border-terracotta/20 bg-terracotta/10 p-3 text-terracotta">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="shrink-0 rounded-full border border-terracotta/20 bg-terracotta/10 p-3 text-terracotta">
               {flights.primaryMode === 'Train' ? (
                 <Train className="h-6 w-6" />
               ) : flights.primaryMode === 'Road / Drive' || flights.primaryMode === 'Road' ? (
@@ -89,22 +89,22 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                 <Plane className="h-6 w-6" />
               )}
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-terracotta">
                 {flights.routeType || 'Transit details'}
               </span>
-              <h3 className="font-display text-xl font-semibold tracking-tight text-ink">
+              <h3 className="break-words font-display text-xl font-semibold tracking-tight text-ink">
                 Recommended transit path & options
               </h3>
             </div>
           </div>
 
           {(flights.fareRange || flights.trainOption?.fareRange) && (
-            <div className="rounded-full border border-forest/20 bg-forest/10 px-4 py-2 text-right">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-forest">
+            <div className="w-full rounded-2xl border border-forest/20 bg-forest/10 px-4 py-2.5 sm:w-auto sm:text-right">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-forest">
                 {flights.primaryMode === 'Train' ? 'Est. train fare' : (flights.primaryMode === 'Road / Drive' ? 'Est. road cost' : 'Est. roundtrip airfare')}
               </div>
-              <div className="text-lg font-semibold text-forest">
+              <div className="break-anywhere text-lg font-semibold text-forest">
                 {flights.primaryMode === 'Train'
                   ? (flights.trainOption?.fareRange || flights.fareRange)
                   : (flights.fareRange || flights.roadOption?.fareRange)}
@@ -116,23 +116,23 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
         {/* Recommended mode callout */}
         {(flights.primaryMode || flights.modeRecommendation) && (
           <div className="mt-6 flex flex-col items-start justify-between gap-4 rounded-xl border border-terracotta/20 bg-terracotta/[0.04] p-5 sm:flex-row sm:items-center">
-            <div className="flex items-start gap-3">
-              <div className="mt-0.5 rounded-full bg-terracotta/10 p-2.5 text-terracotta">
+            <div className="flex min-w-0 items-start gap-3">
+              <div className="mt-0.5 shrink-0 rounded-full bg-terracotta/10 p-2.5 text-terracotta">
                 <Compass className="h-5 w-5" />
               </div>
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="text-xs font-bold uppercase tracking-[0.18em] text-terracotta">
                     Recommended travel medium
                   </span>
                   {flights.primaryMode && (
-                    <span className="rounded-full border border-forest/25 bg-forest/15 px-2.5 py-0.5 text-xs font-bold text-forest">
+                    <span className="shrink-0 rounded-full border border-forest/25 bg-forest/15 px-2.5 py-0.5 text-xs font-bold text-forest">
                       {flights.primaryMode}
                     </span>
                   )}
                 </div>
                 {flights.modeRecommendation && (
-                  <p className="max-w-2xl text-xs leading-relaxed text-ink/90 sm:text-sm">
+                  <p className="break-anywhere max-w-2xl text-xs leading-relaxed text-ink/90 sm:text-sm">
                     <InlineMarkdown content={flights.modeRecommendation} />
                   </p>
                 )}
@@ -157,26 +157,26 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                     ? 'border-terracotta/40 bg-terracotta/10 shadow-paper'
                     : 'border-line bg-paper'
                 }`}>
-                  <div className="mb-2 flex items-center justify-between">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-inkblue">
                       <Plane className="h-4 w-4" />
                       <span>Flight</span>
                     </div>
                     {flights.primaryMode === 'Flight' && (
-                      <span className="rounded-full border border-forest/25 bg-forest/15 px-2 py-0.5 text-[10px] font-bold text-forest">
+                      <span className="shrink-0 rounded-full border border-forest/25 bg-forest/15 px-2 py-0.5 text-[10px] font-bold text-forest">
                         Recommended
                       </span>
                     )}
                   </div>
-                  <div className="text-sm font-semibold tracking-tight text-ink">
+                  <div className="break-anywhere text-sm font-semibold tracking-tight text-ink">
                     {flights.duration || 'Direct / connecting'}
                   </div>
                   {flights.fareRange && (
-                    <div className="mt-1 text-xs font-semibold text-forest">
+                    <div className="mt-1 break-anywhere text-xs font-semibold text-forest">
                       {flights.fareRange}
                     </div>
                   )}
-                  <p className="mt-2 text-xs leading-relaxed text-muted">
+                  <p className="mt-2 break-anywhere text-xs leading-relaxed text-muted">
                     {flights.airlines && flights.airlines.length > 0 ? `Carriers: ${flights.airlines.slice(0, 3).join(', ')}` : 'Air travel route'}
                   </p>
                 </div>
@@ -189,32 +189,32 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                     ? 'border-terracotta/40 bg-terracotta/10 shadow-paper'
                     : 'border-line bg-paper'
                 }`}>
-                  <div className="mb-2 flex items-center justify-between">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#8A5A00]">
                       <Train className="h-4 w-4" />
                       <span>Train / rail</span>
                     </div>
                     {flights.primaryMode === 'Train' && (
-                      <span className="rounded-full border border-forest/25 bg-forest/15 px-2 py-0.5 text-[10px] font-bold text-forest">
+                      <span className="shrink-0 rounded-full border border-forest/25 bg-forest/15 px-2 py-0.5 text-[10px] font-bold text-forest">
                         Recommended
                       </span>
                     )}
                   </div>
-                  <div className="text-sm font-semibold tracking-tight text-ink">
+                  <div className="break-anywhere text-sm font-semibold tracking-tight text-ink">
                     {flights.trainOption.duration || 'Express rail'}
                   </div>
                   {flights.trainOption.fareRange && (
-                    <div className="mt-1 text-xs font-semibold text-forest">
+                    <div className="mt-1 break-anywhere text-xs font-semibold text-forest">
                       {flights.trainOption.fareRange}
                     </div>
                   )}
-                  <p className="mt-2 text-xs leading-relaxed text-muted">
+                  <p className="mt-2 break-anywhere text-xs leading-relaxed text-muted">
                     {flights.trainOption.operators && flights.trainOption.operators.length > 0
                       ? flights.trainOption.operators.join(', ')
                       : (flights.trainOption.details || 'Express rail connection')}
                   </p>
                   {flights.trainOption.terminals && flights.trainOption.terminals.length > 0 && (
-                    <div className="mt-1 font-mono text-[11px] text-muted">
+                    <div className="mt-1 break-anywhere font-mono text-[11px] text-muted">
                       {flights.trainOption.terminals.join(' to ')}
                     </div>
                   )}
@@ -228,26 +228,26 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                     ? 'border-terracotta/40 bg-terracotta/10 shadow-paper'
                     : 'border-line bg-paper'
                 }`}>
-                  <div className="mb-2 flex items-center justify-between">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-forest">
                       <Car className="h-4 w-4" />
                       <span>Road / drive / cab</span>
                     </div>
                     {(flights.primaryMode === 'Road / Drive' || flights.primaryMode === 'Road') && (
-                      <span className="rounded-full border border-forest/25 bg-forest/15 px-2 py-0.5 text-[10px] font-bold text-forest">
+                      <span className="shrink-0 rounded-full border border-forest/25 bg-forest/15 px-2 py-0.5 text-[10px] font-bold text-forest">
                         Recommended
                       </span>
                     )}
                   </div>
-                  <div className="text-sm font-semibold tracking-tight text-ink">
+                  <div className="break-anywhere text-sm font-semibold tracking-tight text-ink">
                     {flights.roadOption.duration || 'Highway route'}
                   </div>
                   {flights.roadOption.fareRange && (
-                    <div className="mt-1 text-xs font-semibold text-forest">
+                    <div className="mt-1 break-anywhere text-xs font-semibold text-forest">
                       {flights.roadOption.fareRange}
                     </div>
                   )}
-                  <p className="mt-2 text-xs leading-relaxed text-muted">
+                  <p className="mt-2 break-anywhere text-xs leading-relaxed text-muted">
                     {flights.roadOption.operators && flights.roadOption.operators.length > 0
                       ? flights.roadOption.operators.join(', ')
                       : (flights.roadOption.details || 'Expressway and road corridor')}
@@ -269,42 +269,42 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
             </div>
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <div className="space-y-2 rounded-xl border border-line bg-cream p-4">
+              <div className="min-w-0 space-y-2 rounded-xl border border-line bg-cream p-4">
                 <div className="flex items-center gap-2 text-xs font-semibold text-muted">
-                  <Car className="h-4 w-4 text-inkblue" />
+                  <Car className="h-4 w-4 shrink-0 text-inkblue" />
                   <span>Leg 1: ground transfer</span>
                 </div>
-                <div className="text-sm font-semibold text-ink">
+                <div className="break-anywhere text-sm font-semibold text-ink">
                   {flights.origin || 'Origin'} <span className="text-muted">to</span> {flights.departureAirport || 'Departure airport'}
                 </div>
-                <p className="text-xs leading-relaxed text-ink/90">
+                <p className="break-anywhere text-xs leading-relaxed text-ink/90">
                   {flights.originToAirportTransit || 'Direct access to departure airport'}
                 </p>
               </div>
 
-              <div className="space-y-2 rounded-xl border border-line bg-cream p-4">
+              <div className="min-w-0 space-y-2 rounded-xl border border-line bg-cream p-4">
                 <div className="flex items-center gap-2 text-xs font-semibold text-muted">
-                  <Plane className="h-4 w-4 text-terracotta" />
+                  <Plane className="h-4 w-4 shrink-0 text-terracotta" />
                   <span>Leg 2: flight route</span>
                 </div>
-                <div className="text-sm font-semibold text-ink">
+                <div className="break-anywhere text-sm font-semibold text-ink">
                   {flights.departureAirport || 'Departure airport'} <span className="text-muted">to</span> {flights.arrivalAirport || 'Arrival airport'}
                 </div>
-                <p className="text-xs leading-relaxed text-ink/90">
+                <p className="break-anywhere text-xs leading-relaxed text-ink/90">
                   {flights.duration ? `${flights.duration} flight` : 'Scheduled flight'}
                   {flights.airlines && flights.airlines.length > 0 ? ` via ${flights.airlines.slice(0, 2).join(', ')}` : ''}
                 </p>
               </div>
 
-              <div className="space-y-2 rounded-xl border border-line bg-cream p-4">
+              <div className="min-w-0 space-y-2 rounded-xl border border-line bg-cream p-4">
                 <div className="flex items-center gap-2 text-xs font-semibold text-muted">
-                  <Train className="h-4 w-4 text-forest" />
+                  <Train className="h-4 w-4 shrink-0 text-forest" />
                   <span>Leg 3: ground transfer</span>
                 </div>
-                <div className="text-sm font-semibold text-ink">
+                <div className="break-anywhere text-sm font-semibold text-ink">
                   {flights.arrivalAirport || 'Arrival airport'} <span className="text-muted">to</span> {destination}
                 </div>
-                <p className="text-xs leading-relaxed text-ink/90">
+                <p className="break-anywhere text-xs leading-relaxed text-ink/90">
                   {flights.airportToDestinationTransit || 'Direct access to destination'}
                 </p>
               </div>
@@ -314,14 +314,14 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
 
         {/* Route visual */}
         <div className="my-4 flex flex-col items-center justify-between gap-6 rounded-xl border border-line bg-paper p-6 py-6 md:flex-row">
-          <div className="text-center md:text-left">
+          <div className="min-w-0 max-w-full text-center md:text-left">
             <div className="text-xs font-semibold uppercase tracking-widest text-muted">
               Origin
             </div>
-            <div className="mt-0.5 font-display text-2xl font-semibold tracking-tight text-ink">
+            <div className="mt-0.5 break-anywhere font-display text-2xl font-semibold tracking-tight text-ink">
               {flights.origin || 'Departure hub'}
             </div>
-            <div className="mt-1 text-xs text-muted">
+            <div className="mt-1 break-anywhere text-xs text-muted">
               {isMultiModal && flights.departureAirport
                 ? `Via ${flights.departureAirport}`
                 : flights.primaryMode === 'Train' && flights.trainOption?.terminals?.[0]
@@ -334,7 +334,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
             </div>
           </div>
 
-          <div className="flex w-full flex-1 flex-col items-center px-4 md:w-auto">
+          <div className="flex w-full min-w-[130px] flex-1 flex-col items-center px-4 md:w-auto">
             {(flights.duration || flights.trainOption?.duration || flights.roadOption?.duration) && (
               <div className="mb-2 flex items-center justify-center gap-2 text-xs font-medium text-muted">
                 <Clock className="h-3.5 w-3.5 text-terracotta" />
@@ -349,7 +349,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
             )}
 
             <div className="flex w-full items-center gap-3">
-              <div className="h-2 w-2 rounded-full bg-terracotta" />
+              <div className="h-2 w-2 shrink-0 rounded-full bg-terracotta" />
               <div className="relative flex flex-1 items-center">
                 <div className="w-full border-t-2 border-dashed border-line" />
                 {flights.primaryMode === 'Train' ? (
@@ -360,18 +360,18 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                   <Plane className="absolute left-1/2 h-4 w-4 -translate-x-1/2 rotate-90 text-terracotta" />
                 )}
               </div>
-              <div className="h-2 w-2 rounded-full bg-forest" />
+              <div className="h-2 w-2 shrink-0 rounded-full bg-forest" />
             </div>
           </div>
 
-          <div className="text-center md:text-right">
+          <div className="min-w-0 max-w-full text-center md:text-right">
             <div className="text-xs font-semibold uppercase tracking-widest text-muted">
               Destination
             </div>
-            <div className="mt-0.5 font-display text-2xl font-semibold tracking-tight text-ink">
+            <div className="mt-0.5 break-anywhere font-display text-2xl font-semibold tracking-tight text-ink">
               {destination}
             </div>
-            <div className="mt-1 text-xs text-muted">
+            <div className="mt-1 break-anywhere text-xs text-muted">
               {isMultiModal && flights.arrivalAirport
                 ? `Via ${flights.arrivalAirport}`
                 : flights.primaryMode === 'Train' && flights.trainOption?.terminals?.[1]
@@ -388,15 +388,15 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
         {/* Booking shortcuts */}
         {bookingLinks.length > 0 && (
           <div className="mt-4 flex flex-col gap-3 rounded-xl border border-forest/20 bg-forest/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-2.5">
-              <div className="mt-0.5 rounded-full bg-forest/10 p-2 text-forest">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <div className="mt-0.5 shrink-0 rounded-full bg-forest/10 p-2 text-forest">
                 <Ticket className="h-4 w-4" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-forest">
                   Compare live fares
                 </div>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                <p className="mt-0.5 break-anywhere text-xs leading-relaxed text-muted">
                   Live fares for {flights.origin || 'your origin'} to {destination}
                   {travelDates ? ` · ${travelDates}` : ''}
                 </p>
@@ -412,14 +412,14 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                   rel="noopener noreferrer"
                   title={link.label}
                   aria-label={`${link.label} (opens in a new tab)`}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition ${
+                  className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition ${
                     index === 0
                       ? 'border border-terracotta bg-terracotta text-cream hover:bg-[#8F371A]'
                       : 'border border-forest/25 bg-paper text-forest hover:border-forest/40 hover:bg-forest/5'
                   }`}
                 >
-                  <span>{link.provider}</span>
-                  <ArrowUpRight aria-hidden="true" className="h-3 w-3 opacity-80" />
+                  <span className="break-anywhere">{link.provider}</span>
+                  <ArrowUpRight aria-hidden="true" className="h-3 w-3 shrink-0 opacity-80" />
                 </a>
               ))}
             </div>
@@ -437,7 +437,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                 {flights.airlines.map((airline, idx) => (
                   <span
                     key={idx}
-                    className="rounded-full border border-line bg-cream px-3 py-1 text-xs font-medium text-ink"
+                    className="max-w-full break-anywhere rounded-lg border border-line bg-cream px-3 py-1 text-xs font-medium leading-snug text-ink"
                   >
                     {airline}
                   </span>
@@ -455,7 +455,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                 {flights.airports.map((airport, idx) => (
                   <span
                     key={idx}
-                    className="rounded-full border border-line bg-cream px-3 py-1 text-xs font-medium text-ink"
+                    className="max-w-full break-anywhere rounded-lg border border-line bg-cream px-3 py-1 text-xs font-medium leading-snug text-ink"
                   >
                     {airport}
                   </span>
@@ -469,7 +469,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
         {flights.seasonTips && (
           <div className="mt-4 flex items-start gap-3 rounded-xl border border-marigold/30 bg-marigold/10 p-4">
             <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-[#8A5A00]" />
-            <div className="text-xs leading-relaxed text-ink/90">
+            <div className="break-anywhere text-xs leading-relaxed text-ink/90">
               <strong className="font-semibold text-[#8A5A00]">Booking advisory: </strong>
               <InlineMarkdown content={flights.seasonTips} />
             </div>

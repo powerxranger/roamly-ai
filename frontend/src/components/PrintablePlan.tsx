@@ -34,13 +34,13 @@ const quickCard = (
 ) => (
   <div className="print-avoid flex flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper">
     <div>
-      <div className="mb-2 flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-terracotta">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs font-bold uppercase tracking-wider text-terracotta">
         <span className="flex items-center gap-1.5">{label}</span>
         {aside && <span className="font-normal text-muted">{aside}</span>}
       </div>
-      <h3 className="font-display text-lg font-semibold leading-snug text-ink">{title}</h3>
+      <h3 className="break-words font-display text-lg font-semibold leading-snug text-ink">{title}</h3>
       {body && (
-        <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted print:line-clamp-none">
+        <p className="mt-1 line-clamp-3 break-anywhere text-xs leading-relaxed text-muted print:line-clamp-none">
           <InlineMarkdown content={body} />
         </p>
       )}
@@ -139,7 +139,16 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
         </div>
 
         <div className="mt-4 space-y-4">
-          {plan.itineraryDays.map((day) => (
+          {plan.itineraryDays.map((day) => {
+            const slotCount = [day.morning, day.afternoon, day.evening].filter(Boolean).length;
+            const slotGridClass =
+              slotCount >= 3
+                ? 'print:grid-cols-3'
+                : slotCount === 2
+                  ? 'print:grid-cols-2'
+                  : 'print:grid-cols-1';
+
+            return (
             <div
               key={day.dayNumber}
               className="print-avoid relative overflow-hidden rounded-2xl border border-line bg-cream p-6 shadow-paper"
@@ -148,7 +157,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
                 <div className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-terracotta">
                   <span>Day {day.dayNumber} schedule</span>
                 </div>
-                <h3 className="font-display text-xl font-semibold tracking-tight text-ink">
+                <h3 className="break-words font-display text-xl font-semibold tracking-tight text-ink">
                   {day.title}
                 </h3>
 
@@ -157,59 +166,62 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
                     {day.highlights.map((highlight, index) => (
                       <span
                         key={`${highlight}-${index}`}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-terracotta/20 bg-terracotta/5 px-3 py-1 text-xs font-medium text-terracotta"
+                        className="inline-flex max-w-full items-start gap-1.5 rounded-lg border border-terracotta/20 bg-terracotta/5 px-3 py-1.5 text-xs font-medium leading-snug text-terracotta"
                       >
-                        <Compass aria-hidden="true" className="h-3 w-3 text-terracotta" />
-                        <span>{highlight}</span>
+                        <Compass aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0 text-terracotta" />
+                        <span className="break-anywhere">{highlight}</span>
                       </span>
                     ))}
                   </div>
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-4 pt-4 print:grid-cols-3">
-                {day.morning && (
-                  <div className="flex flex-col justify-between rounded-xl border border-line bg-paper p-5">
+              {slotCount > 0 && (
+                <div className={`grid grid-cols-1 gap-4 pt-4 ${slotGridClass}`}>
+                  {day.morning && (
+                  <div className="flex min-w-0 flex-col rounded-xl border border-line bg-paper p-5">
                     <div>
                       <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#8A5A00]">
-                        <Sunrise aria-hidden="true" className="h-4 w-4" />
+                        <Sunrise aria-hidden="true" className="h-4 w-4 shrink-0" />
                         <span>Morning</span>
                       </div>
-                      <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">{day.morning}</p>
+                      <p className="break-anywhere text-xs leading-relaxed text-ink/90 sm:text-sm">{day.morning}</p>
                     </div>
                   </div>
                 )}
                 {day.afternoon && (
-                  <div className="flex flex-col justify-between rounded-xl border border-line bg-paper p-5">
+                  <div className="flex min-w-0 flex-col rounded-xl border border-line bg-paper p-5">
                     <div>
                       <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-terracotta">
-                        <Sun aria-hidden="true" className="h-4 w-4" />
+                        <Sun aria-hidden="true" className="h-4 w-4 shrink-0" />
                         <span>Afternoon</span>
                       </div>
-                      <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">{day.afternoon}</p>
+                      <p className="break-anywhere text-xs leading-relaxed text-ink/90 sm:text-sm">{day.afternoon}</p>
                     </div>
                   </div>
                 )}
                 {day.evening && (
-                  <div className="flex flex-col justify-between rounded-xl border border-line bg-paper p-5">
+                  <div className="flex min-w-0 flex-col rounded-xl border border-line bg-paper p-5">
                     <div>
                       <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-inkblue">
-                        <Moon aria-hidden="true" className="h-4 w-4" />
+                        <Moon aria-hidden="true" className="h-4 w-4 shrink-0" />
                         <span>Evening & dinner</span>
                       </div>
-                      <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">{day.evening}</p>
+                      <p className="break-anywhere text-xs leading-relaxed text-ink/90 sm:text-sm">{day.evening}</p>
                     </div>
                   </div>
                 )}
-              </div>
+                </div>
+              )}
 
               {!day.morning && !day.afternoon && !day.evening && day.rawText && (
-                <div className="mt-4 whitespace-pre-line rounded-xl border border-line bg-paper p-4 font-sans text-xs leading-relaxed text-ink/90">
+                <div className="mt-4 whitespace-pre-line break-anywhere rounded-xl border border-line bg-paper p-4 font-sans text-xs leading-relaxed text-ink/90">
                   {day.rawText}
                 </div>
               )}
             </div>
-          ))}
+            );
+          })}
 
           {plan.itineraryDays.length === 0 && (
             <p className="text-sm text-muted">Itinerary details were not available.</p>
@@ -259,7 +271,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
                   className="flex items-start gap-2.5 rounded-xl border border-line bg-paper p-3.5 text-xs leading-relaxed text-ink/90"
                 >
                   <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-marigold" />
-                  <span><InlineMarkdown content={recommendation} /></span>
+                  <span className="break-anywhere"><InlineMarkdown content={recommendation} /></span>
                 </div>
               ))}
             </div>
@@ -267,7 +279,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
         </section>
       )}
 
-      <footer className="mt-8 border-t border-line pt-3 font-mono text-[10px] text-muted">
+      <footer className="mt-8 break-words border-t border-line pt-3 font-mono text-[10px] text-muted">
         Roamly · {plan.destinationTitle}
         {plan.durationLabel ? ` · ${plan.durationLabel}` : ''} · Generated {generated}
       </footer>

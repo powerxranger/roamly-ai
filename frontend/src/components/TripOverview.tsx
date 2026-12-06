@@ -20,12 +20,12 @@ const Stat: React.FC<StatProps> = ({ icon, label, value, accent = 'text-terracot
   if (!value) return null;
 
   return (
-    <div>
+    <div className="min-w-0">
       <div className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] ${accent}`}>
         {icon}
         <span>{label}</span>
       </div>
-      <div className="mt-1 font-display text-lg font-semibold leading-snug text-ink">{value}</div>
+      <div className="mt-1 break-anywhere font-display text-lg font-semibold leading-snug text-ink">{value}</div>
     </div>
   );
 };
@@ -35,12 +35,12 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ plan, printMode = fa
     <section className="print-avoid overflow-hidden rounded-2xl border border-line bg-cream shadow-paper">
       <div className="grid lg:grid-cols-[1.7fr_1fr] print:grid-cols-[1.7fr_1fr]">
         {/* Editorial summary */}
-        <div className="relative p-6 sm:p-8">
+        <div className="relative min-w-0 p-6 sm:p-8">
           <div className="pointer-events-none absolute -left-16 -top-20 h-48 w-48 rounded-full bg-marigold/10 blur-3xl" />
 
           <div className="relative">
             <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-terracotta">
-              <Compass className="h-4 w-4" />
+              <Compass className="h-4 w-4 shrink-0" />
               <span>The trip at a glance</span>
             </div>
 
@@ -62,8 +62,8 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ plan, printMode = fa
         </div>
 
         {/* Key facts */}
-        <div className="border-t border-line bg-paper/70 p-6 sm:p-8 lg:border-l lg:border-t-0 print:border-l print:border-t-0">
-          <div className="grid grid-cols-2 gap-x-5 gap-y-6">
+        <div className="min-w-0 border-t border-line bg-paper/70 p-6 sm:p-8 lg:border-l lg:border-t-0 print:border-l print:border-t-0">
+          <div className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2">
             <Stat
               icon={<Clock className="h-3.5 w-3.5" />}
               label="Duration"
