@@ -14,79 +14,25 @@ import { TechSpecsDrawer } from './components/TechSpecsDrawer';
 import { TripsDrawer } from './components/TripsDrawer';
 import { UserMessageCard } from './components/UserMessageCard';
 import { AssistantMessageCard } from './components/AssistantMessageCard';
-import { PlannerTask, ChatMessage, StreamEvent, TravelSuccessResponse } from './types';
+import { ChatMessage, StreamEvent, TravelSuccessResponse } from './types';
 import { checkHealth, planTravelStream, ApiError, getTrip, ensureGuestToken } from './api';
+import {
+  applyStreamEvent,
+  completeProgress,
+  createInitialProgress,
+  getStatusLine,
+  interruptProgress,
+  showsPipeline,
+} from './utils/planningProgress';
 
 const THREAD_STORAGE_KEY = 'roamly_thread_id';
-
-const INITIAL_PLANNING_TASKS: PlannerTask[] = [
-  {
-    id: 'flight_scout',
-    label: 'Flights',
-    sublabel: 'Searching routes, airports, and airfares',
-    icon: 'flight',
-    status: 'pending',
-    technicalRole: 'Remote Tavily MCP',
-  },
-  {
-    id: 'stays_curator',
-    label: 'Hotels & Stays',
-    sublabel: 'Finding hotels, boutique stays, and nightly rates',
-    icon: 'hotel',
-    status: 'pending',
-    technicalRole: 'Remote Tavily MCP',
-  },
-  {
-    id: 'climate_intel',
-    label: 'Weather & Packing',
-    sublabel: 'Checking weather forecast and packing essentials',
-    icon: 'weather',
-    status: 'pending',
-    technicalRole: 'Local Stdio FastMCP',
-  },
-  {
-    id: 'journey_architect',
-    label: 'Itinerary & Trip Plan',
-    sublabel: 'Building day-by-day schedules, overview, and estimated budget',
-    icon: 'itinerary',
-    status: 'pending',
-    technicalRole: 'LangGraph Barrier Fan-In',
-  },
-];
-
-const FOLLOWUP_PLANNING_TASKS: PlannerTask[] = [
-  {
-    id: 'supervisor_router',
-    label: 'Supervisor Router',
-    sublabel: 'Analyzing intent and selecting execution path',
-    icon: 'itinerary',
-    status: 'in_progress',
-    technicalRole: 'LangGraph Conditional Router',
-  },
-  {
-    id: 'specialist_scout',
-    label: 'Advisor & Specialist',
-    sublabel: 'Searching live recommendations and active itinerary context',
-    icon: 'itinerary',
-    status: 'pending',
-    technicalRole: 'Context-Grounded Advisor',
-  },
-  {
-    id: 'synthesis_response',
-    label: 'Tailored Response',
-    sublabel: 'Formulating focused travel recommendations',
-    icon: 'weather',
-    status: 'pending',
-    technicalRole: 'State Reducer & Advisor',
-  },
-];
 
 export const App: React.FC = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [query, setQuery] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [isOnline, setIsOnline] = useState<boolean | null>(null);
-  const [tasks, setTasks] = useState<PlannerTask[]>(INITIAL_PLANNING_TASKS);
+  const [progress, setProgress] = useState(createInitialProgress);
   const [error, setError] = useState<string | null>(null);
   const [threadId, setThreadId] = useState<string | null>(() => {
     try {
@@ -104,6 +50,7 @@ export const App: React.FC = () => {
   // When user has submitted a query or messages exist, switch from centered landing to active chat mode
   const hasStarted = messages.length > 0 || isProcessing || !!error;
   const hasPlanningInput = Boolean(query.trim());
+  const pipelineVisible = isProcessing && showsPipeline(progress.phase);
 
   const latestAssistantMessage = [...messages].reverse().find(m => m.role === 'assistant');
   const latestResults = latestAssistantMessage?.data;
@@ -249,14 +196,14 @@ export const App: React.FC = () => {
     if (messages.length > 0 || isProcessing) {
       chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages.length, isProcessing]);
+  }, [messages.length, isProcessing, pipelineVisible]);
 
   const handleResetTrip = () => {
     setMessages([]);
     setError(null);
     setQuery('');
     setThreadId(null);
-    setTasks(INITIAL_PLANNING_TASKS);
+    setProgress(createInitialProgress());
     setIsTripsOpen(false);
   };
 
@@ -275,9 +222,6 @@ export const App: React.FC = () => {
     setIsProcessing(true);
     setQuery(''); // Clear input for next prompt
 
-    // A follow-up requires an existing assistant plan/response and thread context
-    const isFollowUp = messages.some(m => m.role === 'assistant') && Boolean(threadId);
-
     if (!isRetry) {
       const newUserMessage: ChatMessage = {
         id: `user_${Date.now()}`,
@@ -288,78 +232,12 @@ export const App: React.FC = () => {
       setMessages(prev => [...prev, newUserMessage]);
     }
 
-    if (isFollowUp) {
-      setTasks(FOLLOWUP_PLANNING_TASKS.map(t =>
-        t.id === 'supervisor_router' ? { ...t, status: 'in_progress' } : { ...t, status: 'pending' }
-      ));
-    } else {
-      setTasks([
-        { ...INITIAL_PLANNING_TASKS[0], status: 'in_progress' },
-        { ...INITIAL_PLANNING_TASKS[1], status: 'in_progress' },
-        { ...INITIAL_PLANNING_TASKS[2], status: 'in_progress' },
-        { ...INITIAL_PLANNING_TASKS[3], status: 'pending' },
-      ]);
-    }
+    // Nothing is claimed about the request until the router classifies it.
+    setProgress(createInitialProgress());
 
     try {
       const handleStreamEvent = (streamEvent: StreamEvent) => {
-        if (streamEvent.event === 'node_complete') {
-          const node = streamEvent.node;
-          if (node === 'router_agent') {
-            setTasks(prev => prev.map(t =>
-              t.id === 'supervisor_router'
-                ? { ...t, status: 'completed' }
-                : t.id === 'specialist_scout'
-                ? { ...t, status: 'in_progress' }
-                : t
-            ));
-          } else if (node === 'scout_fanout') {
-            setTasks(prev => prev.map(t =>
-              ['flight_scout', 'stays_curator', 'climate_intel'].includes(t.id)
-                ? { ...t, status: 'in_progress' }
-                : t
-            ));
-          } else if (node === 'flight_agent') {
-            setTasks(prev => {
-              const next = prev.map(t => t.id === 'flight_scout' ? { ...t, status: 'completed' as const } : t);
-              const remaining = next.filter(t => ['stays_curator', 'climate_intel'].includes(t.id) && t.status !== 'completed');
-              if (remaining.length === 0) {
-                return next.map(t => t.id === 'journey_architect' ? { ...t, status: 'in_progress' as const } : t);
-              }
-              return next;
-            });
-          } else if (node === 'hotel_agent') {
-            setTasks(prev => {
-              const next = prev.map(t => t.id === 'stays_curator' ? { ...t, status: 'completed' as const } : t);
-              const remaining = next.filter(t => ['flight_scout', 'climate_intel'].includes(t.id) && t.status !== 'completed');
-              if (remaining.length === 0) {
-                return next.map(t => t.id === 'journey_architect' ? { ...t, status: 'in_progress' as const } : t);
-              }
-              return next;
-            });
-          } else if (node === 'weather_agent') {
-            setTasks(prev => {
-              const next = prev.map(t => t.id === 'climate_intel' ? { ...t, status: 'completed' as const } : t);
-              const remaining = next.filter(t => ['flight_scout', 'stays_curator'].includes(t.id) && t.status !== 'completed');
-              if (remaining.length === 0) {
-                return next.map(t => t.id === 'journey_architect' ? { ...t, status: 'in_progress' as const } : t);
-              }
-              return next;
-            });
-          } else if (node === 'itinerary_agent') {
-            setTasks(prev => prev.map(t =>
-              t.id === 'journey_architect' ? { ...t, status: 'completed' } : t
-            ));
-          } else if (node === 'advisor_agent') {
-            setTasks(prev => prev.map(t =>
-              t.id === 'specialist_scout' || t.id === 'synthesis_response'
-                ? { ...t, status: 'completed' }
-                : t
-            ));
-          } else if (node === 'guardrail_agent') {
-            setTasks(prev => prev.map(t => ({ ...t, status: 'completed' })));
-          }
-        }
+        setProgress(prev => applyStreamEvent(prev, streamEvent));
       };
 
       const response = await planTravelStream(
@@ -370,8 +248,7 @@ export const App: React.FC = () => {
         handleStreamEvent
       );
 
-      // All planning tasks complete
-      setTasks(prev => prev.map(t => ({ ...t, status: 'completed' })));
+      setProgress(completeProgress);
       setThreadId(response.thread_id);
 
       const newAssistantMessage: ChatMessage = {
@@ -393,9 +270,7 @@ export const App: React.FC = () => {
       }
 
       setError(message);
-      setTasks(prev => prev.map(t =>
-        t.status === 'in_progress' ? { ...t, status: 'failed' } : t
-      ));
+      setProgress(interruptProgress);
     } finally {
       setIsProcessing(false);
     }
@@ -628,14 +503,26 @@ export const App: React.FC = () => {
                 );
               })}
 
-              {/* Live Planning Radar while generating */}
-              {isProcessing && (
+              {/* Live progress. A card of research steps only when the planning
+                  pipeline really runs; plain replies get a one-line status. */}
+              {pipelineVisible ? (
                 <div className="animate-in fade-in duration-300">
                   <PlanningRadar
-                    tasks={tasks}
+                    tasks={progress.tasks}
                     isProcessing={isProcessing}
                   />
                 </div>
+              ) : (
+                isProcessing && (
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    className="flex animate-in fade-in items-center gap-2.5 px-2 text-xs text-muted duration-200 sm:text-sm"
+                  >
+                    <Loader2 className="h-4 w-4 animate-spin text-terracotta" aria-hidden="true" />
+                    <span>{getStatusLine(progress.phase)}</span>
+                  </p>
+                )
               )}
 
               {/* Error Alert Card */}
@@ -688,7 +575,7 @@ export const App: React.FC = () => {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
               disabled={isProcessing}
-              placeholder={isProcessing ? "Searching live travel information..." : "Ask a follow-up question... e.g. 'Add a day trip to Nara on Day 4' or 'Switch to boutique stays under $200/night'"}
+              placeholder={isProcessing ? "Working on your request..." : "Ask a follow-up question... e.g. 'Add a day trip to Nara on Day 4' or 'Switch to boutique stays under $200/night'"}
               aria-label="Ask a follow-up question"
               className="flex-1 bg-transparent px-3 py-1.5 text-xs text-ink placeholder:text-muted focus:outline-none sm:text-sm"
             />

@@ -181,6 +181,7 @@ async def astream_travel_agent(
     async for chunk in graph.astream(input_data, config=config, stream_mode="updates"):
         for node_name, node_update in chunk.items():
             if node_name == "router_agent":
+                node_update = node_update or {}
                 intent = node_update.get("intent") or {}
                 yield {
                     "event": "node_complete",
@@ -188,6 +189,12 @@ async def astream_travel_agent(
                     "intent_type": intent.get("intent_type", "initial_planning"),
                     "destination": node_update.get("destination", ""),
                     "origin": node_update.get("origin", ""),
+                    # Same activation flags the scout agents read, so clients can
+                    # show the pipeline that will really run instead of guessing.
+                    "needs_flights": bool(intent.get("needs_flights", True)),
+                    "needs_hotels": bool(intent.get("needs_hotels", True)),
+                    "needs_weather": bool(intent.get("needs_weather", True)),
+                    "needs_itinerary": bool(intent.get("needs_itinerary", True)),
                 }
             elif node_name == "scout_fanout":
                 yield {
