@@ -41,7 +41,7 @@ A semantic router decides what kind of request it is, then either asks a clarify
 - **Provider fallback with hard timeouts.** DeepSeek Flash is primary; Gemini Flash is the emergency fallback. A slow provider cannot hang the request indefinitely.
 - **Durable, browser-scoped state.** LangGraph checkpoints and saved trips live in SQLite. No sign-in: a bearer guest token ties trips to the device, and cross-profile thread access is rejected.
 - **Streaming UX.** Server-Sent Events report each node as it completes, so the UI can show the pipeline moving instead of a blank spinner.
-- **Two-tier demo limits.** A generous message gate (20 / 10 min, 120 / day per guest; 60 / 10 min, 500 / day per IP) protects the API, while planning runs have their own quota (10 / 10 min, 60 / day per guest) charged *after* the router, so greetings, guardrails, and advisor Q&A never consume planning budget.
+- **Two-tier demo limits.** A generous message gate (60 / 10 min, 500 / day per guest; 200 / 10 min, 1,500 / day per IP) protects the API, while planning runs have their own quota (30 / 10 min, 200 / day per guest) charged *after* the router, so greetings, guardrails, and advisor Q&A never consume planning budget. A global 1,000-plan daily ceiling is the real cost backstop.
 
 ---
 
@@ -123,7 +123,7 @@ cd backend
 uv run pytest -q
 ```
 
-70 backend tests cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, and API behavior.
+71 backend tests cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, and API behavior.
 
 GitHub Actions runs the backend suite and the frontend production build on every push to `main` and every pull request.
 
@@ -183,7 +183,7 @@ roamly-ai/
 │   │   ├── clients/            # LLM chain, SQLite checkpointer, images
 │   │   ├── db/                 # trip history + transcript store
 │   │   └── mcp_servers/        # Tavily HTTP and weather stdio servers
-│   └── tests/                  # 70 unit/integration tests
+│   └── tests/                  # 71 unit/integration tests
 ├── frontend/
 │   ├── src/components/         # landing, chat, results, drawers
 │   ├── public/architecture.html

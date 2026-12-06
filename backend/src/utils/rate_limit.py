@@ -17,6 +17,8 @@ from starlette.requests import Request
 
 from src.config.settings import (
     RATE_LIMIT_ENABLED,
+    RATE_LIMIT_PLAN_GLOBAL_DAILY,
+    RATE_LIMIT_PLAN_GLOBAL_DAILY_WINDOW,
     RATE_LIMIT_PLAN_GUEST_BURST,
     RATE_LIMIT_PLAN_GUEST_BURST_WINDOW,
     RATE_LIMIT_PLAN_GUEST_DAILY,
@@ -120,6 +122,11 @@ def limit_message(retry_after: int, kind: str = "planning") -> str:
             "You're sending messages faster than the demo allows. "
             f"Please try again in about {minutes} {unit}."
         )
+    if kind == "global":
+        return (
+            "The demo has reached its daily planning budget. "
+            "Please try again later."
+        )
     return (
         "You've reached the demo's planning limit for now. "
         f"Please try again in about {minutes} {unit}."
@@ -138,6 +145,13 @@ async def enforce_planning_quota(user_id: str) -> None:
 
     windows = (
         (
+            "plan-global-daily",
+            RateLimit(
+                RATE_LIMIT_PLAN_GLOBAL_DAILY,
+                RATE_LIMIT_PLAN_GLOBAL_DAILY_WINDOW,
+            ),
+        ),
+        (
             f"plan-plan-burst:{user_id}",
             RateLimit(RATE_LIMIT_PLAN_GUEST_BURST, RATE_LIMIT_PLAN_GUEST_BURST_WINDOW),
         ),
@@ -150,4 +164,5 @@ async def enforce_planning_quota(user_id: str) -> None:
     for key, limit in windows:
         allowed, retry_after, _remaining = await planning_limiter.hit(key, limit)
         if not allowed:
-            raise RateLimitExceeded(limit_message(retry_after), retry_after)
+            kind = "global" if key == "plan-global-daily" else "planning"
+            raise RateLimitExceeded(limit_message(retry_after, kind), retry_after)

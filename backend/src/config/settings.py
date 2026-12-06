@@ -124,13 +124,13 @@ RATE_LIMIT_ENABLED = os.getenv("RATE_LIMIT_ENABLED", "true").lower() in {
 
 # Message gate per guest. Generous enough that chat turns do not feel limited.
 RATE_LIMIT_MESSAGE_GUEST_BURST = int(
-    os.getenv("RATE_LIMIT_MESSAGE_GUEST_BURST", "20")
+    os.getenv("RATE_LIMIT_MESSAGE_GUEST_BURST", "60")
 )
 RATE_LIMIT_MESSAGE_GUEST_BURST_WINDOW = int(
     os.getenv("RATE_LIMIT_MESSAGE_GUEST_BURST_WINDOW", "600")
 )
 RATE_LIMIT_MESSAGE_GUEST_DAILY = int(
-    os.getenv("RATE_LIMIT_MESSAGE_GUEST_DAILY", "120")
+    os.getenv("RATE_LIMIT_MESSAGE_GUEST_DAILY", "500")
 )
 RATE_LIMIT_MESSAGE_GUEST_DAILY_WINDOW = int(
     os.getenv("RATE_LIMIT_MESSAGE_GUEST_DAILY_WINDOW", "86400")
@@ -138,13 +138,13 @@ RATE_LIMIT_MESSAGE_GUEST_DAILY_WINDOW = int(
 
 # Message gate per IP. The backstop against token farming across guests.
 RATE_LIMIT_MESSAGE_IP_BURST = int(
-    os.getenv("RATE_LIMIT_MESSAGE_IP_BURST", "60")
+    os.getenv("RATE_LIMIT_MESSAGE_IP_BURST", "200")
 )
 RATE_LIMIT_MESSAGE_IP_BURST_WINDOW = int(
     os.getenv("RATE_LIMIT_MESSAGE_IP_BURST_WINDOW", "600")
 )
 RATE_LIMIT_MESSAGE_IP_DAILY = int(
-    os.getenv("RATE_LIMIT_MESSAGE_IP_DAILY", "500")
+    os.getenv("RATE_LIMIT_MESSAGE_IP_DAILY", "1500")
 )
 RATE_LIMIT_MESSAGE_IP_DAILY_WINDOW = int(
     os.getenv("RATE_LIMIT_MESSAGE_IP_DAILY_WINDOW", "86400")
@@ -153,20 +153,29 @@ RATE_LIMIT_MESSAGE_IP_DAILY_WINDOW = int(
 # Planning quota per guest. Counted after the router, so greetings, guardrails,
 # and advisor Q&A do not consume the expensive planning budget.
 RATE_LIMIT_PLAN_GUEST_BURST = int(
-    os.getenv("RATE_LIMIT_PLAN_GUEST_BURST", "10")
+    os.getenv("RATE_LIMIT_PLAN_GUEST_BURST", "30")
 )
 RATE_LIMIT_PLAN_GUEST_BURST_WINDOW = int(
     os.getenv("RATE_LIMIT_PLAN_GUEST_BURST_WINDOW", "600")
 )
 RATE_LIMIT_PLAN_GUEST_DAILY = int(
-    os.getenv("RATE_LIMIT_PLAN_GUEST_DAILY", "60")
+    os.getenv("RATE_LIMIT_PLAN_GUEST_DAILY", "200")
 )
 RATE_LIMIT_PLAN_GUEST_DAILY_WINDOW = int(
     os.getenv("RATE_LIMIT_PLAN_GUEST_DAILY_WINDOW", "86400")
 )
 
+# Global daily ceiling across every guest. This is the real cost backstop;
+# per-guest limits are intentionally generous.
+RATE_LIMIT_PLAN_GLOBAL_DAILY = int(
+    os.getenv("RATE_LIMIT_PLAN_GLOBAL_DAILY", "1000")
+)
+RATE_LIMIT_PLAN_GLOBAL_DAILY_WINDOW = int(
+    os.getenv("RATE_LIMIT_PLAN_GLOBAL_DAILY_WINDOW", "86400")
+)
+
 # New guest profiles per network, to stop one client minting endless tokens.
-RATE_LIMIT_GUEST_CREATE = int(os.getenv("RATE_LIMIT_GUEST_CREATE", "100"))
+RATE_LIMIT_GUEST_CREATE = int(os.getenv("RATE_LIMIT_GUEST_CREATE", "300"))
 RATE_LIMIT_GUEST_CREATE_WINDOW = int(
     os.getenv("RATE_LIMIT_GUEST_CREATE_WINDOW", "3600")
 )

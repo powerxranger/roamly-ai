@@ -131,6 +131,16 @@ class PlanningQuotaTests(unittest.IsolatedAsyncioTestCase):
 
         await enforce_planning_quota("user-2")
 
+    async def test_global_daily_budget_is_the_final_backstop(self):
+        with patch("src.utils.rate_limit.RATE_LIMIT_PLAN_GLOBAL_DAILY", 2):
+            await enforce_planning_quota("user-1")
+            await enforce_planning_quota("user-2")
+
+            with self.assertRaises(RateLimitExceeded) as caught:
+                await enforce_planning_quota("user-3")
+
+        self.assertIn("daily planning budget", caught.exception.message)
+
     async def test_chat_intents_do_not_charge_the_planning_quota(self):
         from src.graph.graph import planning_quota_guard
 
