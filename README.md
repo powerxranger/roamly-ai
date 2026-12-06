@@ -140,7 +140,7 @@ cd backend
 uv run pytest -q
 ```
 
-75 backend tests cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, and API behavior. Three of them run against a real Postgres service in CI.
+78 backend tests cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, health readiness, and API behavior. Three of them run against a real Postgres service in CI.
 
 GitHub Actions runs the backend suite and the frontend production build on every push to `main` and every pull request.
 
@@ -173,7 +173,7 @@ DATABASE_URL=postgresql://... # Render injects this from the managed database
 RATE_LIMIT_ENABLED=true       # guest + IP planning windows
 ```
 
-**Persistence:** local development uses SQLite with no setup. In production, set `DATABASE_URL`; the included Render blueprint provisions a Postgres database and injects the connection string. Both the LangGraph checkpoint store and trip history are isolated behind `src/clients/checkpointer.py` and `src/db/trips.py`, so the same graph and API run on either engine. `GET /health` and `GET /api/config` report the active `trips` and `checkpoints` backends, so a fallback is never invisible.
+**Persistence:** local development uses SQLite with no setup. In production, set `DATABASE_URL`; the included Render blueprint provisions a Postgres database and injects the connection string. Both the LangGraph checkpoint store and trip history are isolated behind `src/clients/checkpointer.py` and `src/db/trips.py`, so the same graph and API run on either engine. `GET /health` and `GET /api/config` report the active `trips` and `checkpoints` backends. Health returns **503 + `status: degraded`** when either store failed to initialize, so a broken deploy is never served as healthy.
 
 ---
 
@@ -202,7 +202,7 @@ roamly-ai/
 │   │   ├── clients/            # LLM chain, SQLite/Postgres checkpointer, images
 │   │   ├── db/                 # trip history + transcript store, DB adapter
 │   │   └── mcp_servers/        # Tavily HTTP and weather stdio servers
-│   └── tests/                  # 75 unit/integration tests
+│   └── tests/                  # 78 unit/integration tests
 ├── frontend/
 │   ├── src/components/         # landing, chat, results, drawers
 │   ├── public/architecture.html

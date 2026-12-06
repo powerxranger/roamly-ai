@@ -991,7 +991,9 @@
                   History writes are best effort: a failed save never fails the
                   travel response. <span class="mono">GET /health</span> and
                   <span class="mono">GET /api/config</span> report which backend
-                  is active, so a fallback is never invisible.
+                  is active; health returns 503 with
+                  <span class="mono">status: degraded</span> when a store failed
+                  to initialize.
                 </li>
               </ul>
             </div>

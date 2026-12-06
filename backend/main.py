@@ -203,6 +203,16 @@ async def message_guard(
     return user
 
 
+def _storage_health() -> tuple[dict[str, str], bool]:
+    """Return the active storage backends and whether both are usable."""
+    storage = {
+        "trips": get_trips_backend(),
+        "checkpoints": get_checkpointer_backend(),
+    }
+    healthy = storage["trips"] != "uninitialized" and storage["checkpoints"] != "memory"
+    return storage, healthy
+
+
 @app.get("/")
 async def root():
     return {
@@ -228,14 +238,14 @@ async def read_config():
     if GEMINI_API_KEY:
         configured_providers.append("Gemini")
 
+    storage, healthy = _storage_health()
+
     return JSONResponse(
         content={
             "ready": is_ready,
+            "healthy": healthy,
             "configured_providers": configured_providers,
-            "storage": {
-                "trips": get_trips_backend(),
-                "checkpoints": get_checkpointer_backend(),
-            },
+            "storage": storage,
             "missing": []
             if is_ready
             else ["DEEPSEEK_API_KEY or GEMINI_API_KEY"],
@@ -270,16 +280,21 @@ async def read_config():
 @app.api_route("/health", methods=["GET", "HEAD"])
 async def health_check():
     is_ready = has_llm_key()
-    return {
-        "status": "ok",
-        "message": "AI Travel Planner API is running",
-        "ready": is_ready,
-        "storage": {
-            "trips": get_trips_backend(),
-            "checkpoints": get_checkpointer_backend(),
+    storage, healthy = _storage_health()
+    return JSONResponse(
+        status_code=200 if healthy else 503,
+        content={
+            "status": "ok" if healthy else "degraded",
+            "message": (
+                "AI Travel Planner API is running"
+                if healthy
+                else "Storage is not initialized; trip history and threads are unavailable."
+            ),
+            "ready": is_ready,
+            "storage": storage,
+            "missing": [] if is_ready else ["DEEPSEEK_API_KEY or GEMINI_API_KEY"],
         },
-        "missing": [] if is_ready else ["DEEPSEEK_API_KEY or GEMINI_API_KEY"],
-    }
+    )
 
 
 # =========================
