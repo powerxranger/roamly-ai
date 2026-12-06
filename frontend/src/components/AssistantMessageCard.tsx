@@ -4,6 +4,14 @@ import { TravelSuccessResponse } from '../types';
 import { ResultsViewer } from './ResultsViewer';
 import { MarkdownRenderer } from './MarkdownRenderer';
 
+/** Traveler-facing label for the work that produced this reply. */
+function describeRun(data: TravelSuccessResponse): string {
+  if (data.response_type !== 'conversation') {
+    return `${data.llm_calls} AI ${data.llm_calls === 1 ? 'step' : 'steps'}`;
+  }
+  return data.llm_calls <= 1 ? 'Quick reply' : 'Travel advice';
+}
+
 interface AssistantMessageCardProps {
   content: string;
   data?: TravelSuccessResponse;
@@ -46,16 +54,10 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
             type="button"
             onClick={onOpenSpecs}
             className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-2.5 py-1 text-[11px] text-muted transition hover:border-terracotta/30 hover:text-ink"
-            title="Inspect the execution DAG and system specs"
+            title="See how this reply was made"
           >
             <GitFork className="h-3 w-3 text-terracotta" />
-            <span>
-              {data.response_type === 'conversation'
-                ? data.llm_calls <= 1
-                  ? 'Guardrail filter'
-                  : 'Fast advisor'
-                : `${data.llm_calls} nodes executed`}
-            </span>
+            <span>{describeRun(data)}</span>
           </button>
         )}
       </div>
