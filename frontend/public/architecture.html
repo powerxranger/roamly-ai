@@ -1101,13 +1101,14 @@
 
             <div class="deploy-card">
               <span class="where">Data</span>
-              <h3>Postgres</h3>
+              <h3>Managed Postgres</h3>
               <p>
-                Render provisions a managed Postgres database. Local development
-                falls back to SQLite with no setup; the same schema and repository
-                code run on either engine.
+                Any managed Postgres works; a free Neon project is enough. Local
+                development uses SQLite. <span class="mono">DATABASE_URL</span>
+                is set as a Render secret, and <span class="mono">render.yaml</span>
+                does not provision a database.
               </p>
-              <span class="mono">DATABASE_URL · render.yaml</span>
+              <span class="mono">DATABASE_URL · Neon</span>
             </div>
           </div>
         </section>

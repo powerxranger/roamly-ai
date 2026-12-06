@@ -159,7 +159,7 @@ The project is designed for a split deployment.
 | --- | --- | --- |
 | Frontend | **Vercel** | Root directory `frontend`; set `VITE_API_BASE_URL` to the Render API URL |
 | Backend | **Render** | Root directory `backend`; start `uvicorn main:app --host 0.0.0.0 --port $PORT`; health check `/health` |
-| State | **Postgres** | Provisioned by `render.yaml`; local dev falls back to SQLite |
+| State | **Managed Postgres** | Free Neon project (recommended); set `DATABASE_URL` on Render. Local dev uses SQLite. |
 
 `render.yaml` and `frontend/vercel.json` are included. Environment variables for the backend:
 
@@ -169,11 +169,22 @@ GEMINI_API_KEY=...            # optional fallback
 TAVILY_API_KEY=...
 OPENWEATHER_API_KEY=...
 CORS_ORIGINS=*                # or your Vercel origin
-DATABASE_URL=postgresql://... # Render injects this from the managed database
+DATABASE_URL=postgresql://... # Neon/other managed Postgres; not provisioned by Render
 RATE_LIMIT_ENABLED=true       # guest + IP planning windows
 ```
 
-**Persistence:** local development uses SQLite with no setup. In production, set `DATABASE_URL`; the included Render blueprint provisions a Postgres database and injects the connection string. Both the LangGraph checkpoint store and trip history are isolated behind `src/clients/checkpointer.py` and `src/db/trips.py`, so the same graph and API run on either engine. `GET /health` and `GET /api/config` report the active `trips` and `checkpoints` backends. Health returns **503 + `status: degraded`** when either store failed to initialize, so a broken deploy is never served as healthy.
+**Persistence:** local development uses SQLite with no setup. In production, set `DATABASE_URL` to any managed Postgres. `render.yaml` treats it as a secret and does not create a database. Both the LangGraph checkpoint store and trip history are isolated behind `src/clients/checkpointer.py` and `src/db/trips.py`, so the same graph and API run on either engine. `GET /health` and `GET /api/config` report the active `trips` and `checkpoints` backends. Health returns **503 + `status: degraded`** when either store failed to initialize, so a broken deploy is never served as healthy.
+
+### Free Postgres with Neon
+
+Neon has a permanent free plan with no credit card: 1 GB storage, 100 compute-hours per project per month, and compute that scales to zero after 5 minutes idle. That is plenty for a portfolio demo.
+
+1. Create a free project at [neon.com](https://neon.com) in the region closest to your Render service.
+2. Open **Connect** and copy the **Pooled connection** string. It looks like `postgresql://user:password@ep-...-pooler.region.aws.neon.tech/neondb?sslmode=require`.
+3. On Render, open `roamly-backend` → **Environment** → add `DATABASE_URL` with that value.
+4. Redeploy and check `https://roamly-backend-40vo.onrender.com/health`.
+
+The app uses `prepare_threshold=0` for Neon's PgBouncer pooler. Neon wakes automatically on the next query after idling, so no manual resume is needed. The free plan is enough for the demo; upgrade only if it ever gets real traffic.
 
 ---
 
@@ -215,7 +226,7 @@ roamly-ai/
 
 ## 🚧 Known limits / next steps
 
-- Production persistence requires `DATABASE_URL`. The included Render blueprint uses a free Postgres instance, which Render expires after 30 days; use a paid plan or another managed Postgres for a long-lived demo.
+- The free Neon Postgres plan includes 1 GB storage and 100 compute-hours per project per month, with scale-to-zero after 5 minutes idle. That is sufficient for a demo; upgrade for sustained traffic.
 - Guest profiles are device-scoped by design. Real accounts and shareable public trip links are not implemented yet.
 - The four sample postcards use CC-licensed Wikimedia photos, resized and bundled locally. See [`frontend/public/postcards/CREDITS.md`](frontend/public/postcards/CREDITS.md). A production build would use a licensed image provider.
 - The sample set is intentionally small: Paris, Thailand, Japan, and Rajasthan.

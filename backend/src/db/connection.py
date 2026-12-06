@@ -100,5 +100,8 @@ async def connect_postgres(dsn: str | None = None) -> StoreConnection:
         normalise_dsn(dsn or DATABASE_URL or ""),
         row_factory=dict_row,
         autocommit=False,
+        # PgBouncer transaction pooling (Neon's pooled URL) cannot use server-
+        # side prepared statements across transactions.
+        prepare_threshold=0,
     )
     return StoreConnection(connection, "postgres")

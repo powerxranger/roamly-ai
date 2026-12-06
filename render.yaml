@@ -1,9 +1,3 @@
-databases:
-  - name: roamly-postgres
-    databaseName: roamly
-    user: roamly
-    plan: free
-
 services:
   - type: web
     name: roamly-backend
@@ -17,9 +11,7 @@ services:
       - key: PYTHON_VERSION
         value: 3.11.9
       - key: DATABASE_URL
-        fromDatabase:
-          name: roamly-postgres
-          property: connectionString
+        sync: false
       - key: DEEPSEEK_API_KEY
         sync: false
       - key: GEMINI_API_KEY
