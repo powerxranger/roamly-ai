@@ -9,6 +9,7 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { ParsedWeatherInfo } from '../types';
+import { InlineMarkdown, MarkdownRenderer } from './MarkdownRenderer';
 
 interface WeatherWidgetProps {
   weather: ParsedWeatherInfo;
@@ -104,7 +105,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
                     Current atmospheric conditions
                   </div>
                   <p className="text-sm text-ink/90">
-                    {weather.currentConditions}
+                    <InlineMarkdown content={weather.currentConditions} />
                   </p>
                 </div>
               )}
@@ -115,7 +116,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
                     Travel window guidance
                   </div>
                   <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">
-                    {weather.forecastSummary}
+                    <InlineMarkdown content={weather.forecastSummary} />
                   </p>
                 </div>
               )}
@@ -202,8 +203,8 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
       </div>
 
       {!printMode && showRaw && weather.rawText && (
-        <div className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/90">
-          {weather.rawText}
+        <div className="rounded-2xl border border-line bg-paper p-6">
+          <MarkdownRenderer content={weather.rawText} />
         </div>
       )}
     </div>

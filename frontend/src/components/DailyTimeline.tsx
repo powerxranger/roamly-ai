@@ -9,6 +9,7 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { ParsedItineraryDay } from '../types';
+import { InlineMarkdown, MarkdownRenderer } from './MarkdownRenderer';
 
 interface DailyTimelineProps {
   days: ParsedItineraryDay[];
@@ -111,7 +112,7 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
                     <span>Morning</span>
                   </div>
                   <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">
-                    {activeDayData.morning}
+                    <InlineMarkdown content={activeDayData.morning} />
                   </p>
                 </div>
               </div>
@@ -125,7 +126,7 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
                     <span>Afternoon</span>
                   </div>
                   <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">
-                    {activeDayData.afternoon}
+                    <InlineMarkdown content={activeDayData.afternoon} />
                   </p>
                 </div>
               </div>
@@ -139,7 +140,7 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
                     <span>Evening & dinner</span>
                   </div>
                   <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">
-                    {activeDayData.evening}
+                    <InlineMarkdown content={activeDayData.evening} />
                   </p>
                 </div>
               </div>
@@ -147,8 +148,8 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
           </div>
 
           {(!activeDayData.morning && !activeDayData.afternoon) && (
-            <div className="mt-6 whitespace-pre-line rounded-xl border border-line bg-paper p-4 font-sans text-xs leading-relaxed text-ink/90">
-              {activeDayData.rawText}
+            <div className="mt-6 rounded-xl border border-line bg-paper p-4">
+              <MarkdownRenderer content={activeDayData.rawText} compact />
             </div>
           )}
         </div>
@@ -158,9 +159,9 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
         <div
           id="full-schedule"
           hidden={!showRaw}
-          className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/90"
+          className="rounded-2xl border border-line bg-paper p-6"
         >
-          {rawText}
+          <MarkdownRenderer content={rawText} />
         </div>
       )}
     </div>

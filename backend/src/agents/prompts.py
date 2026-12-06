@@ -144,7 +144,7 @@ Guidelines:
 Search Context:
 {hotel_data}
 
-Return a list of 3 hotels with accurate name, tier ('Luxury', 'Boutique', or 'Value'), estimated nightly price_range quoted in the relevant local or requested currency (e.g. '$180 - $260/night', '€140 - €210/night', '₹6,000 - ₹11,000/night'), neighborhood location, and up to 4 key amenities.
+Return a list of 3 hotels with accurate name, tier ('Luxury', 'Boutique', or 'Value'), estimated nightly price_range quoted in the relevant local or requested currency (e.g. '$180 - $260/night', '€140 - €210/night', '₹6,000 - ₹11,000/night'), neighborhood location, up to 4 key amenities, and a 1 to 2 sentence plain-prose description with no markdown headings or bullet lists.
 """
 
 ITINERARY_PROMPT = """Create or refine a structured day-by-day travel itinerary and complete trip synthesis for {destination}.
@@ -165,9 +165,9 @@ Instructions:
    - If User-Specified Duration is provided, use that exact count.
    - Otherwise, determine the ideal duration based on destination geographic scale, attractions, and comfortable traveler pacing.
 2. Set duration_rationale explaining why this timeframe works well for {destination}.
-3. Create summary: 2 clear, helpful paragraphs covering arrival transit from {origin} to {destination}, daily highlights, and key activities. If train or driving is recommended, highlight that option clearly over flying. If either city lacks a commercial airport, explain the door-to-door transit route clearly. If origin and destination are the same, focus on local exploration.
+3. Create summary: 2 clear, helpful paragraphs covering arrival transit from {origin} to {destination}, daily highlights, and key activities. Write it as plain prose in two short paragraphs separated by a blank line. Do not use markdown headings, bold markers, or bullet lists. If train or driving is recommended, highlight that option clearly over flying. If either city lacks a commercial airport, explain the door-to-door transit route clearly. If origin and destination are the same, focus on local exploration.
 4. Set estimated_budget: Realistic total estimated budget range per traveler quoted in the relevant local or requested currency (e.g. '$1,500 - $2,200', '€1,200 - €1,800', or '₹45,000 - ₹65,000'), dynamically matching the trip duration and combining primary transit, hotel nights, meals, and local transport.
-5. Provide recommendations: 3 to 4 practical travel tips for transport, reservations, and seasonal preparation.
+5. Provide recommendations: 3 to 4 practical travel tips for transport, reservations, and seasonal preparation. Each tip must be one plain sentence with no markdown formatting.
 6. Provide followup_suggestions: Exactly 3 concrete, destination-specific follow-up prompts written strictly in the traveler's voice (first-person commands or questions ready for the user to send directly to the assistant):
    - NEVER write questions addressed to the user (e.g. do NOT write 'Would you like to extend your trip?' or 'Do you prefer luxury hotels?').
    - Provide 3 distinct, high-value angles:

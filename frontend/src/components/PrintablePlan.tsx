@@ -11,6 +11,7 @@ import {
   Sunrise,
 } from 'lucide-react';
 import { ParsedTripPlan, TravelSuccessResponse } from '../types';
+import { InlineMarkdown } from './MarkdownRenderer';
 import { TripHeader } from './TripHeader';
 import { FlightBoard } from './FlightBoard';
 import { HotelDeck } from './HotelDeck';
@@ -35,7 +36,11 @@ const quickCard = (
         {aside && <span className="font-normal text-muted">{aside}</span>}
       </div>
       <h3 className="font-display text-lg font-semibold leading-snug text-ink">{title}</h3>
-      {body && <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">{body}</p>}
+      {body && (
+        <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted print:line-clamp-none">
+          <InlineMarkdown content={body} />
+        </p>
+      )}
     </div>
     {action && (
       <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs font-semibold text-terracotta">
@@ -157,7 +162,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
                 {day.morning && (
                   <div className="flex flex-col justify-between rounded-xl border border-line bg-paper p-5">
                     <div>
-                      <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-marigold">
+                      <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#8A5A00]">
                         <Sunrise aria-hidden="true" className="h-4 w-4" />
                         <span>Morning</span>
                       </div>
@@ -168,7 +173,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
                 {day.afternoon && (
                   <div className="flex flex-col justify-between rounded-xl border border-line bg-paper p-5">
                     <div>
-                      <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#8A5A00]">
+                      <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-terracotta">
                         <Sun aria-hidden="true" className="h-4 w-4" />
                         <span>Afternoon</span>
                       </div>
@@ -237,7 +242,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
                   className="flex items-start gap-2.5 rounded-xl border border-line bg-paper p-3.5 text-xs leading-relaxed text-ink/90"
                 >
                   <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-marigold" />
-                  <span>{recommendation}</span>
+                  <span><InlineMarkdown content={recommendation} /></span>
                 </div>
               ))}
             </div>

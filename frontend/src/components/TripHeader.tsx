@@ -8,6 +8,7 @@ import {
   Printer
 } from 'lucide-react';
 import { ParsedTripPlan, TravelSuccessResponse } from '../types';
+import { MarkdownRenderer } from './MarkdownRenderer';
 
 interface TripHeaderProps {
   plan: ParsedTripPlan;
@@ -19,6 +20,16 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
   rawResponse,
 }) => {
   const [copied, setCopied] = useState(false);
+
+  // Local trips can report the destination as the origin (e.g. "Tokyo (Local)").
+  // Avoid rendering "Tokyo to Tokyo" in the hero.
+  const originLabel = (plan.origin || '').replace(/\s*\(local\)\s*$/i, '').trim();
+  const destinationLabel = plan.destinationTitle.trim();
+  const showOrigin =
+    Boolean(originLabel) &&
+    originLabel.toLowerCase() !== destinationLabel.toLowerCase() &&
+    !destinationLabel.toLowerCase().startsWith(`${originLabel.toLowerCase()} to `);
+  const heroTitle = showOrigin ? `${originLabel} to ${destinationLabel}` : destinationLabel;
 
   const buildPlanText = () =>
     `# Travel Plan: ${plan.destinationTitle}\n\n` +
@@ -64,18 +75,24 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
         {/* Destination & summary */}
         <div className="max-w-2xl space-y-3">
           <h2 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-            {plan.origin ? `${plan.origin} to ${plan.destinationTitle}` : plan.destinationTitle}
+            {heroTitle}
           </h2>
 
-          <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">
-            {plan.overviewSummary}
-          </p>
+          {plan.overviewSummary && (
+            <MarkdownRenderer
+              content={plan.overviewSummary}
+              compact
+              className="max-w-2xl text-ink/90"
+            />
+          )}
 
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            <div className="flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-xs text-ink">
-              <Clock className="h-3.5 w-3.5 text-terracotta" />
-              <span>{plan.durationLabel}</span>
-            </div>
+            {plan.durationLabel && (
+              <div className="flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-xs text-ink">
+                <Clock className="h-3.5 w-3.5 text-terracotta" />
+                <span>{plan.durationLabel}</span>
+              </div>
+            )}
 
             {plan.estimatedBudget && (
               <div className="flex items-center gap-1.5 rounded-full border border-forest/25 bg-forest/10 px-3 py-1.5 text-xs text-forest">

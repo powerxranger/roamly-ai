@@ -143,6 +143,66 @@
   border-radius: 0.25rem;
 }
 
+.markdown-content hr {
+  border: 0;
+  border-top: 1px solid #E4D5C0;
+  margin: 1.25rem 0;
+}
+
+.markdown-content del {
+  color: #6B5A48;
+}
+
+/* Compact variant: used for the at-a-glance trip summary in the header. */
+.markdown-content--compact {
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.markdown-content--compact p {
+  font-size: inherit;
+  margin-bottom: 0.55rem;
+}
+
+.markdown-content--compact p:last-child {
+  margin-bottom: 0;
+}
+
+.markdown-content--compact h1,
+.markdown-content--compact h2,
+.markdown-content--compact h3,
+.markdown-content--compact h4 {
+  margin-top: 0.5rem;
+  margin-bottom: 0.3rem;
+}
+
+.markdown-content--compact h1 {
+  font-size: 1.15rem;
+}
+
+.markdown-content--compact h2 {
+  font-size: 1.05rem;
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.markdown-content--compact h3 {
+  font-size: 1rem;
+}
+
+.markdown-content--compact h4 {
+  font-size: 0.95rem;
+}
+
+.markdown-content--compact ul,
+.markdown-content--compact ol {
+  margin-bottom: 0.55rem;
+}
+
+.markdown-content--compact li {
+  margin-bottom: 0.2rem;
+}
+
 /* Shimmer animation for loading states */
 @keyframes shimmer {
   0% { transform: translateX(-100%); }

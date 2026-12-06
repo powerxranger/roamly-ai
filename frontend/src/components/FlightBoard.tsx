@@ -11,6 +11,7 @@ import {
   Compass
 } from 'lucide-react';
 import { ParsedFlightInfo } from '../types';
+import { InlineMarkdown, MarkdownRenderer } from './MarkdownRenderer';
 
 interface FlightBoardProps {
   flights: ParsedFlightInfo;
@@ -38,6 +39,18 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination, 
     Boolean(flights.originToAirportTransit || flights.airportToDestinationTransit);
 
   const hasAlternatives = Boolean(flights.trainOption || flights.roadOption);
+  const showFlightOption = Boolean(
+    flights.duration || flights.fareRange || (flights.airlines && flights.airlines.length > 0)
+  );
+  const alternativesCount = [showFlightOption, Boolean(flights.trainOption), Boolean(flights.roadOption)].filter(
+    Boolean
+  ).length;
+  const alternativesGridClass =
+    alternativesCount >= 3
+      ? 'md:grid-cols-3'
+      : alternativesCount === 2
+        ? 'md:grid-cols-2'
+        : 'md:grid-cols-1';
 
   return (
     <div className="space-y-6">
@@ -101,7 +114,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination, 
                 </div>
                 {flights.modeRecommendation && (
                   <p className="max-w-2xl text-xs leading-relaxed text-ink/90 sm:text-sm">
-                    {flights.modeRecommendation}
+                    <InlineMarkdown content={flights.modeRecommendation} />
                   </p>
                 )}
               </div>
@@ -117,7 +130,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination, 
               <span>Available transit mediums</span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className={`grid grid-cols-1 gap-3 ${alternativesGridClass}`}>
               {/* Flight */}
               {(flights.duration || flights.fareRange || (flights.airlines && flights.airlines.length > 0)) && (
                 <div className={`rounded-xl border p-4 transition-all ${
@@ -398,7 +411,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination, 
             <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-[#8A5A00]" />
             <div className="text-xs leading-relaxed text-ink/90">
               <strong className="font-semibold text-[#8A5A00]">Booking advisory: </strong>
-              {flights.seasonTips}
+              <InlineMarkdown content={flights.seasonTips} />
             </div>
           </div>
         )}
@@ -419,8 +432,8 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination, 
       </div>
 
       {!printMode && showRaw && (
-        <div className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/90">
-          {flights.rawText}
+        <div className="rounded-2xl border border-line bg-paper p-6">
+          <MarkdownRenderer content={flights.rawText} />
         </div>
       )}
     </div>

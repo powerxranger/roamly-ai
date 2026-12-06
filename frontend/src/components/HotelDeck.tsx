@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { Hotel, MapPin, Compass, Star, CheckCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { ParsedHotelItem } from '../types';
+import { InlineMarkdown, MarkdownRenderer } from './MarkdownRenderer';
+
+const cleanHotelDescription = (description: string): string =>
+  description
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/^\s*(?:\d+\.|[-*+])\s+/gm, '')
+    .trim();
 
 interface HotelDeckProps {
   hotels: ParsedHotelItem[];
@@ -95,8 +102,8 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({ hotels, rawText, printMode
                 </div>
               )}
 
-              <p className="mt-2 line-clamp-4 text-xs leading-relaxed text-ink/90">
-                {hotel.description.replace(/^(\d+\.|\*\*|\#\#|Hotel:).*/gm, '').trim() || hotel.description}
+              <p className="mt-2 line-clamp-4 text-xs leading-relaxed text-ink/90 print:line-clamp-none">
+                <InlineMarkdown content={cleanHotelDescription(hotel.description)} />
               </p>
             </div>
 
@@ -119,8 +126,8 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({ hotels, rawText, printMode
       </div>
 
       {!printMode && showRaw && rawText && (
-        <div className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/90">
-          {rawText}
+        <div className="rounded-2xl border border-line bg-paper p-6">
+          <MarkdownRenderer content={rawText} />
         </div>
       )}
     </div>
