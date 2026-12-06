@@ -107,6 +107,45 @@ CORS_ORIGINS = [
 ]
 
 
+# =========================
+# Demo rate limits
+# =========================
+
+# Public demo protection. Each window is enforced independently for the guest
+# profile and the client IP. Set RATE_LIMIT_ENABLED=false for local load tests.
+RATE_LIMIT_ENABLED = os.getenv("RATE_LIMIT_ENABLED", "true").lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+
+# Guest burst: allows a recruiter to try a few prompts without waiting.
+RATE_LIMIT_GUEST_BURST = int(os.getenv("RATE_LIMIT_GUEST_BURST", "4"))
+RATE_LIMIT_GUEST_BURST_WINDOW = int(
+    os.getenv("RATE_LIMIT_GUEST_BURST_WINDOW", "600")
+)
+# Guest daily ceiling. Generous for a demo, firm enough to stop scripted use.
+RATE_LIMIT_GUEST_DAILY = int(os.getenv("RATE_LIMIT_GUEST_DAILY", "20"))
+RATE_LIMIT_GUEST_DAILY_WINDOW = int(
+    os.getenv("RATE_LIMIT_GUEST_DAILY_WINDOW", "86400")
+)
+
+# IP burst and daily ceilings catch token farming across many guest profiles.
+RATE_LIMIT_IP_BURST = int(os.getenv("RATE_LIMIT_IP_BURST", "12"))
+RATE_LIMIT_IP_BURST_WINDOW = int(os.getenv("RATE_LIMIT_IP_BURST_WINDOW", "600"))
+RATE_LIMIT_IP_DAILY = int(os.getenv("RATE_LIMIT_IP_DAILY", "60"))
+RATE_LIMIT_IP_DAILY_WINDOW = int(
+    os.getenv("RATE_LIMIT_IP_DAILY_WINDOW", "86400")
+)
+
+# New guest profiles per network, to stop one client minting endless tokens.
+RATE_LIMIT_GUEST_CREATE = int(os.getenv("RATE_LIMIT_GUEST_CREATE", "30"))
+RATE_LIMIT_GUEST_CREATE_WINDOW = int(
+    os.getenv("RATE_LIMIT_GUEST_CREATE_WINDOW", "3600")
+)
+
+
 def has_llm_key() -> bool:
     """Return True if at least one LLM provider key is configured."""
     return bool(DEEPSEEK_API_KEY or GEMINI_API_KEY)

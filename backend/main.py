@@ -4,7 +4,7 @@ import traceback
 from contextlib import asynccontextmanager
 
 import uvicorn
-from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
@@ -26,9 +26,26 @@ from src.config.settings import (
     DEEPSEEK_MODEL,
     GEMINI_API_KEY,
     GEMINI_MODEL,
+    RATE_LIMIT_ENABLED,
+    RATE_LIMIT_GUEST_BURST,
+    RATE_LIMIT_GUEST_BURST_WINDOW,
+    RATE_LIMIT_GUEST_CREATE,
+    RATE_LIMIT_GUEST_CREATE_WINDOW,
+    RATE_LIMIT_GUEST_DAILY,
+    RATE_LIMIT_GUEST_DAILY_WINDOW,
+    RATE_LIMIT_IP_BURST,
+    RATE_LIMIT_IP_BURST_WINDOW,
+    RATE_LIMIT_IP_DAILY,
+    RATE_LIMIT_IP_DAILY_WINDOW,
     has_llm_key,
 )
 from src.graph.runner import arun_travel_agent, astream_travel_agent
+from src.utils.rate_limit import (
+    RateLimit,
+    RateLimitExceeded,
+    SlidingWindowLimiter,
+    client_ip,
+)
 
 
 @asynccontextmanager
@@ -85,6 +102,26 @@ app.add_middleware(
     expose_headers=["*"],
 )
 
+# Shared in-process counters for the public demo. Restarts reset the budget,
+# which is acceptable for a single-instance portfolio deployment.
+planning_limiter = SlidingWindowLimiter()
+
+
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_exception_handler(
+    request: Request, exc: RateLimitExceeded
+) -> JSONResponse:
+    """Return the error shape the frontend already knows how to display."""
+    return JSONResponse(
+        status_code=429,
+        content={
+            "success": False,
+            "error": exc.message,
+            "retry_after": exc.retry_after,
+        },
+        headers={"Retry-After": str(exc.retry_after)},
+    )
+
 
 class TravelRequest(BaseModel):
     message: str
@@ -102,6 +139,51 @@ async def require_user(authorization: str | None = Header(default=None)) -> dict
 
     if user is None:
         raise HTTPException(status_code=401, detail="Invalid guest token.")
+
+    return user
+
+
+def _planning_limit_message(retry_after: int) -> str:
+    minutes = max(1, round(retry_after / 60))
+    unit = "minute" if minutes == 1 else "minutes"
+    return (
+        "You've reached the demo's planning limit for now. "
+        f"Please try again in about {minutes} {unit}."
+    )
+
+
+async def planning_guard(
+    request: Request,
+    user: dict = Depends(require_user),
+) -> dict:
+    """Apply guest and IP budgets before an expensive planning run starts."""
+    if not RATE_LIMIT_ENABLED:
+        return user
+
+    ip = client_ip(request)
+    windows = (
+        (
+            f"guest-burst:{user['id']}",
+            RateLimit(RATE_LIMIT_GUEST_BURST, RATE_LIMIT_GUEST_BURST_WINDOW),
+        ),
+        (
+            f"guest-daily:{user['id']}",
+            RateLimit(RATE_LIMIT_GUEST_DAILY, RATE_LIMIT_GUEST_DAILY_WINDOW),
+        ),
+        (
+            f"ip-burst:{ip}",
+            RateLimit(RATE_LIMIT_IP_BURST, RATE_LIMIT_IP_BURST_WINDOW),
+        ),
+        (
+            f"ip-daily:{ip}",
+            RateLimit(RATE_LIMIT_IP_DAILY, RATE_LIMIT_IP_DAILY_WINDOW),
+        ),
+    )
+
+    for key, limit in windows:
+        allowed, retry_after, _remaining = await planning_limiter.hit(key, limit)
+        if not allowed:
+            raise RateLimitExceeded(_planning_limit_message(retry_after), retry_after)
 
     return user
 
@@ -182,8 +264,22 @@ async def health_check():
 # =========================
 
 @app.post("/api/guest")
-async def create_guest():
+async def create_guest(request: Request):
     """Create a browser-scoped guest profile and return its bearer token."""
+    if RATE_LIMIT_ENABLED:
+        allowed, retry_after, _remaining = await planning_limiter.hit(
+            f"guest-create:{client_ip(request)}",
+            RateLimit(RATE_LIMIT_GUEST_CREATE, RATE_LIMIT_GUEST_CREATE_WINDOW),
+        )
+        if not allowed:
+            minutes = max(1, round(retry_after / 60))
+            unit = "minute" if minutes == 1 else "minutes"
+            raise RateLimitExceeded(
+                "Too many new demo profiles from this network. "
+                f"Please try again in about {minutes} {unit}.",
+                retry_after,
+            )
+
     try:
         guest = await create_guest_user()
     except RuntimeError as exc:
@@ -206,7 +302,7 @@ async def create_guest():
 @app.post("/api/travel/stream")
 async def travel_planner_stream(
     request_data: TravelRequest,
-    user=Depends(require_user),
+    user=Depends(planning_guard),
 ):
     """Server-Sent Events (SSE) streaming endpoint for real-time multi-agent execution."""
     user_message = request_data.message.strip()
@@ -280,7 +376,7 @@ async def travel_planner_stream(
 @app.post("/api/travel")
 async def travel_planner(
     request_data: TravelRequest,
-    user=Depends(require_user),
+    user=Depends(planning_guard),
 ):
     if request_data.stream:
         return await travel_planner_stream(request_data, user)

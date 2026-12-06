@@ -41,6 +41,7 @@ A semantic router decides what kind of request it is, then either asks a clarify
 - **Provider fallback with hard timeouts.** DeepSeek Flash is primary; Gemini Flash is the emergency fallback. A slow provider cannot hang the request indefinitely.
 - **Durable, browser-scoped state.** LangGraph checkpoints and saved trips live in SQLite. No sign-in: a bearer guest token ties trips to the device, and cross-profile thread access is rejected.
 - **Streaming UX.** Server-Sent Events report each node as it completes, so the UI can show the pipeline moving instead of a blank spinner.
+- **A demo quota, not a blank check.** Sliding windows per guest and per IP return a friendly `429` with `Retry-After`, and new guest-profile creation is capped so tokens cannot be farmed.
 
 ---
 
@@ -122,7 +123,7 @@ cd backend
 uv run pytest -q
 ```
 
-58 backend tests cover persistence, trip history, transcripts, model fallback, the Pydantic architecture, destination imagery, and API behavior.
+67 backend tests cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, and API behavior.
 
 GitHub Actions runs the backend suite and the frontend production build on every push to `main` and every pull request.
 
@@ -151,6 +152,7 @@ GEMINI_API_KEY=...            # optional fallback
 TAVILY_API_KEY=...
 OPENWEATHER_API_KEY=...
 CORS_ORIGINS=*                # or your Vercel origin
+RATE_LIMIT_ENABLED=true       # guest + IP planning windows
 ```
 
 **Persistence caveat:** Render's default filesystem is ephemeral. For durable production history, attach a persistent disk or replace the SQLite stores with Postgres. Both are isolated behind `src/clients/checkpointer.py` and `src/db/trips.py`, so the graph and API do not change.
@@ -164,6 +166,7 @@ CORS_ORIGINS=*                # or your Vercel origin
 - **Fan-out, then a barrier.** Parallel scouts cut wall-clock time, while the itinerary agent still receives a complete picture.
 - **Explicit fallback, not a router.** DeepSeek is always first, Gemini is always second. One predictable order is easier to reason about than provider scoring.
 - **Guest tokens instead of accounts.** The demo stays frictionless while still scoping trips to a browser profile. The storage layer can be swapped for real auth later.
+- **Rate limits in-process, on purpose.** A single-instance demo keeps counters in memory; moving them to Redis is a one-module swap, and the limits are already isolated behind a small interface.
 - **Best-effort everything at the edges.** History, imagery, and individual research tools must never take down a planning request.
 
 ---
@@ -180,7 +183,7 @@ roamly-ai/
 │   │   ├── clients/            # LLM chain, SQLite checkpointer, images
 │   │   ├── db/                 # trip history + transcript store
 │   │   └── mcp_servers/        # Tavily HTTP and weather stdio servers
-│   └── tests/                  # 58 unit/integration tests
+│   └── tests/                  # 67 unit/integration tests
 ├── frontend/
 │   ├── src/components/         # landing, chat, results, drawers
 │   ├── public/architecture.html

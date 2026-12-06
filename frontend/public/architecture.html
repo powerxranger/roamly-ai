@@ -1040,6 +1040,11 @@
                   <td>Token does not match the stored profile</td>
                   <td>403, and the thread is not loaded.</td>
                 </tr>
+                <tr>
+                  <td><strong>Demo quota</strong></td>
+                  <td>Guest or IP exhausts a planning window</td>
+                  <td>429 with <span class="mono">Retry-After</span> before the graph starts; new guest profiles are capped per network.</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -1052,7 +1057,8 @@
               <h2>Deployment topology</h2>
               <p class="section-note">
                 Static frontend, long-running API, and a deliberate note about
-                ephemeral disks.
+                ephemeral disks. Rate limits are per process; a multi-instance
+                deployment moves the counters to Redis.
               </p>
             </div>
           </div>
