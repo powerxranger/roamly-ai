@@ -69,18 +69,35 @@ async def answer_question(state: TripState) -> dict:
         if isinstance(response, Advice):
             answer = response.answer
             followup_suggestions = response.followup_suggestions or []
+            image_query = response.image_query
+            image_kind = response.image_kind
         elif isinstance(response, dict):
             answer = response.get("answer", "")
             followup_suggestions = response.get("followup_suggestions", [])
+            image_query = response.get("image_query")
+            image_kind = response.get("image_kind", "none")
         else:
             answer = getattr(response, "answer", str(response))
             followup_suggestions = getattr(response, "followup_suggestions", [])
+            image_query = getattr(response, "image_query", None)
+            image_kind = getattr(response, "image_kind", "none")
     except Exception as e:
         raise RuntimeError(f"Advice failed to answer '{query}': {e}") from e
+
+    # Dict/attribute fallbacks bypass the Pydantic validators, so apply the
+    # same contract here before the UI ever sees these fields.
+    image_kind = str(image_kind or "none").strip().lower()
+    if image_kind not in {"destination", "landmark", "food", "market", "hotel"}:
+        image_kind = "none"
+    image_query = str(image_query).strip() if image_query else None
+    if image_kind == "none":
+        image_query = None
 
     return {
         "messages": [AIMessage(content=answer)],
         "response_type": "conversation",
         "followup_suggestions": followup_suggestions,
+        "image_query": image_query,
+        "image_kind": image_kind,
         "llm_calls": count_llm_calls(),
     }

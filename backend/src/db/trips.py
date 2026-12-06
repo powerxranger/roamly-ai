@@ -593,6 +593,12 @@ def _new_assistant_turn(result: dict[str, Any], now: str) -> dict[str, Any]:
     if plan:
         turn["plan"] = plan
 
+    image_query = result.get("image_query")
+    image_kind = result.get("image_kind") or "none"
+    if image_query and image_kind != "none":
+        turn["image_query"] = image_query
+        turn["image_kind"] = image_kind
+
     return turn
 
 

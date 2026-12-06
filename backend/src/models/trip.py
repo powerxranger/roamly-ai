@@ -3,7 +3,7 @@ Eliminates regex and string scraping across the entire agentic pipeline.
 """
 
 from typing import Literal, Optional
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class Intent(BaseModel):
@@ -289,6 +289,58 @@ class TripPlan(BaseModel):
         return [] if v is None else v
 
 
+ImageKind = Literal["destination", "landmark", "food", "market", "hotel", "none"]
+
+_IMAGE_KIND_ALIASES = {
+    "": "none",
+    "none": "none",
+    "city": "destination",
+    "country": "destination",
+    "location": "destination",
+    "place": "destination",
+    "destination": "destination",
+    "attraction": "landmark",
+    "landmark": "landmark",
+    "neighborhood": "landmark",
+    "neighbourhood": "landmark",
+    "sight": "landmark",
+    "sightseeing": "landmark",
+    "temple": "landmark",
+    "museum": "landmark",
+    "park": "landmark",
+    "street": "landmark",
+    "bazaar": "market",
+    "market": "market",
+    "cuisine": "food",
+    "dish": "food",
+    "drink": "food",
+    "food": "food",
+    "restaurant": "food",
+    "accommodation": "hotel",
+    "hotel": "hotel",
+    "property": "hotel",
+    "stay": "hotel",
+}
+
+_QUESTION_STARTS = {
+    "what",
+    "where",
+    "when",
+    "which",
+    "who",
+    "why",
+    "how",
+    "should",
+    "can",
+    "could",
+    "would",
+    "is",
+    "are",
+    "do",
+    "does",
+}
+
+
 class Advice(BaseModel):
     """Structured advice for a travel question."""
 
@@ -297,8 +349,49 @@ class Advice(BaseModel):
         default_factory=list,
         description="2 to 3 concise, proactive follow-up prompts written strictly in the traveler's voice as first-person requests (e.g. 'Where can I find authentic street food near Marine Drive?', 'Add an evening street food walk to Day 2')",
     )
+    image_query: Optional[str] = Field(
+        default=None,
+        description="A short, concrete visual subject for this answer, such as a place, landmark, dish, market, or property (e.g. 'Vada pav', 'Senso-ji', 'Tsukiji Outer Market'). None when the answer has no clear visual subject.",
+    )
+    image_kind: ImageKind = Field(
+        default="none",
+        description="Visual subject category: destination, landmark, food, market, hotel, or none.",
+    )
 
     @field_validator("followup_suggestions", mode="before")
     @classmethod
     def coerce_followup_suggestions(cls, v):
         return [] if v is None else v
+
+    @field_validator("image_kind", mode="before")
+    @classmethod
+    def coerce_image_kind(cls, v):
+        return _IMAGE_KIND_ALIASES.get(str(v or "").strip().lower(), "none")
+
+    @field_validator("image_query", mode="before")
+    @classmethod
+    def coerce_image_query(cls, v):
+        if v is None:
+            return None
+
+        text = " ".join(str(v).split())
+        if not text or len(text) > 60 or "?" in text:
+            return None
+
+        # Models sometimes return "Senso-ji: best time to visit". Keep the
+        # concrete subject and drop the instruction that follows it.
+        text = text.split(":", 1)[0].strip().rstrip(".")
+        if not text or text.lower().split(maxsplit=1)[0] in _QUESTION_STARTS:
+            return None
+        if text.lower().startswith(("http://", "https://")):
+            return None
+        if len(text.split()) > 8:
+            return None
+
+        return text
+
+    @model_validator(mode="after")
+    def clear_query_without_kind(self):
+        if self.image_kind == "none":
+            self.image_query = None
+        return self

@@ -24,7 +24,7 @@ import {
   isAbortError,
 } from './api';
 import { parseTripResponse } from './utils/parser';
-import { normalizeImageSubject } from './utils/destinationImage';
+import { assignMessageImages } from './utils/messageImages';
 import {
   applyStreamEvent,
   completeProgress,
@@ -88,31 +88,13 @@ export const App: React.FC = () => {
     };
   }, [messages]);
 
-  // A destination photo is shown once per thread: only the first plan that
-  // introduces a given destination gets a hero. Later refinements reuse the
-  // same place, and repeating the photo there would be noise.
-  const planImageSubjects = React.useMemo(() => {
-    const seen = new Set<string>();
-    const subjects = new Map<string, string>();
-
-    for (const message of messages) {
-      if (message.role !== 'assistant') continue;
-
-      const data = message.data;
-      if (!data || data.response_type === 'conversation' || !data.plan) continue;
-
-      const subject = (data.plan.destination_title || data.destination || '').trim();
-      if (!subject) continue;
-
-      const key = normalizeImageSubject(subject);
-      if (seen.has(key)) continue;
-
-      seen.add(key);
-      subjects.set(message.id, subject);
-    }
-
-    return subjects;
-  }, [messages]);
+  // Each visual subject is shown once per thread. Plans own their destination
+  // photo; conversational answers own a new food, landmark, market, or hotel
+  // subject. Repeating the same photo on a follow-up would be noise.
+  const messageImages = React.useMemo(
+    () => assignMessageImages(messages),
+    [messages]
+  );
 
   // Reopen a saved trip, restoring the full transcript rather than one turn.
   const loadTrip = React.useCallback(async (tripThreadId: string) => {
@@ -156,6 +138,12 @@ export const App: React.FC = () => {
         }
 
         const plan = turn.plan || null;
+        const hasConversationImage =
+          !plan &&
+          Boolean(turn.image_query) &&
+          Boolean(turn.image_kind) &&
+          turn.image_kind !== 'none';
+
         const data: TravelSuccessResponse | undefined = plan
           ? {
               success: true,
@@ -169,6 +157,22 @@ export const App: React.FC = () => {
               weather_results: '',
               itinerary: '',
               followup_suggestions: plan.followup_suggestions || [],
+              llm_calls: turn.llm_calls ?? trip.llm_calls ?? 0,
+            }
+          : hasConversationImage
+          ? {
+              success: true,
+              thread_id: trip.thread_id,
+              response_type: 'conversation',
+              answer: turn.content,
+              destination: trip.destination,
+              flight_results: '',
+              hotel_results: '',
+              weather_results: '',
+              itinerary: '',
+              followup_suggestions: [],
+              image_query: turn.image_query,
+              image_kind: turn.image_kind,
               llm_calls: turn.llm_calls ?? trip.llm_calls ?? 0,
             }
           : undefined;
@@ -576,7 +580,7 @@ export const App: React.FC = () => {
                     baseQuery={initialQuery}
                     timestamp={message.timestamp}
                     onSelectPrompt={(prompt) => handlePlanTrip(prompt)}
-                    imageSubject={planImageSubjects.get(message.id)}
+                    image={messageImages.get(message.id)}
                   />
                 );
               })}

@@ -68,6 +68,20 @@ export interface TravelPlanPayload {
   followup_suggestions?: string[];
 }
 
+export type ImageKind =
+  | 'destination'
+  | 'landmark'
+  | 'food'
+  | 'market'
+  | 'hotel'
+  | 'none';
+
+/** The single photo a message may render, chosen from its structured payload. */
+export interface MessageImageAssignment {
+  subject: string;
+  kind: Exclude<ImageKind, 'none'>;
+}
+
 export interface TravelSuccessResponse {
   success: true;
   thread_id: string;
@@ -80,6 +94,8 @@ export interface TravelSuccessResponse {
   weather_results: string;
   itinerary: string;
   followup_suggestions?: string[];
+  image_query?: string | null;
+  image_kind?: ImageKind | null;
   llm_calls: number;
 }
 
@@ -267,6 +283,8 @@ export interface StoredTurn {
   response_type?: 'plan' | 'conversation';
   llm_calls?: number;
   plan?: TravelPlanPayload | null;
+  image_query?: string | null;
+  image_kind?: ImageKind | null;
 }
 
 export interface TripRecord extends TripSummary {
