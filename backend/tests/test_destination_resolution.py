@@ -279,7 +279,8 @@ class PlannerDestinationTests(unittest.TestCase):
             "llm_calls": 0,
         }
 
-        with patch("src.agents.itinerary.get_structured_llm", return_value=chain):
+        with patch("src.agents.itinerary.tavily_mcp_search", new=AsyncMock(return_value="")), \
+             patch("src.agents.itinerary.get_structured_llm", return_value=chain):
             result = asyncio.run(plan_itinerary(state))
 
         self.assertEqual(result["destination"], "Mumbai")

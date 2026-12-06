@@ -31,6 +31,7 @@ class TripState(TypedDict, total=False):
     followup_suggestions: Optional[list[str]]
     image_query: Optional[str]
     image_kind: Optional[str]
+    essentials: Optional[dict[str, Any]]
     plan: Optional[dict[str, Any]]
     history: list[str]
     response_type: Optional[str]
@@ -61,6 +62,7 @@ def initial_state(query: str, user_id: str = "") -> TripState:
         "followup_suggestions": [],
         "image_query": None,
         "image_kind": "none",
+        "essentials": None,
         "plan": None,
         "history": [],
         "response_type": "plan",

@@ -68,10 +68,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             aria-live="polite"
             aria-label={
               isOnline === true
-                ? 'Roamly backend online'
+                ? 'Roamly is online'
                 : isOnline === false
-                ? 'Roamly backend offline'
-                : 'Connecting to Roamly backend'
+                ? 'Roamly is offline'
+                : 'Connecting to Roamly'
             }
             className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
               isOnline === true

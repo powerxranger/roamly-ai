@@ -115,6 +115,7 @@ def _build_input(
             # Imagery is per-answer, never carried over from a previous turn.
             "image_query": None,
             "image_kind": "none",
+            "essentials": existing_state.get("essentials"),
             "plan": existing_state.get("plan"),
             "history": history,
             "llm_calls": 0,

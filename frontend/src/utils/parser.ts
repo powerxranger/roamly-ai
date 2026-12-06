@@ -76,11 +76,38 @@ export function parseTripResponse(
         temperature: data.plan.weather.temperature,
         forecastSummary: data.plan.weather.forecast_summary,
         packingList: data.plan.weather.packing_list,
-        source: data.plan.weather.source,
         rawText: data.plan.weather.raw_text || data.weather_results || '',
       },
       recommendations: data.plan.recommendations || [],
       followupSuggestions: data.plan.followup_suggestions || data.followup_suggestions || [],
+      essentials: {
+        countryCode: data.plan.essentials?.country_code,
+        phrases: (data.plan.essentials?.phrases || []).map((phrase) => ({
+          local: phrase.local,
+          english: phrase.english,
+          pronunciation: phrase.pronunciation,
+          usage: phrase.usage,
+        })),
+        etiquette: data.plan.essentials?.etiquette || [],
+        souvenirs: (data.plan.essentials?.souvenirs || []).map((souvenir) => ({
+          item: souvenir.item,
+          whereToBuy: souvenir.where_to_buy,
+          note: souvenir.note,
+        })),
+        cash: {
+          currency: data.plan.essentials?.cash?.currency,
+          dailyRange: data.plan.essentials?.cash?.daily_range,
+          cardAcceptance: data.plan.essentials?.cash?.card_acceptance,
+          notes: data.plan.essentials?.cash?.notes || [],
+        },
+        emergency: (data.plan.essentials?.emergency || []).map((contact) => ({
+          label: contact.label,
+          number: contact.number,
+          note: contact.note,
+          source: contact.source,
+        })),
+        emergencyNote: data.plan.essentials?.emergency_note,
+      },
     };
   }
 
@@ -98,6 +125,13 @@ export function parseTripResponse(
     },
     recommendations: [],
     followupSuggestions: data.followup_suggestions || [],
+    essentials: {
+      phrases: [],
+      etiquette: [],
+      souvenirs: [],
+      cash: { notes: [] },
+      emergency: [],
+    },
   };
 }
 

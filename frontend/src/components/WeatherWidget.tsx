@@ -3,13 +3,10 @@ import {
   CloudSun,
   CheckSquare,
   Square,
-  Compass,
-  Briefcase,
-  ChevronDown,
-  ChevronUp
+  Briefcase
 } from 'lucide-react';
 import { ParsedWeatherInfo } from '../types';
-import { InlineMarkdown, MarkdownRenderer } from './MarkdownRenderer';
+import { InlineMarkdown } from './MarkdownRenderer';
 
 interface WeatherWidgetProps {
   weather: ParsedWeatherInfo;
@@ -19,7 +16,6 @@ interface WeatherWidgetProps {
 
 export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destination, printMode = false }) => {
   const [checkedItems, setCheckedItems] = useState<Record<number, boolean>>({});
-  const [showRaw, setShowRaw] = useState(false);
 
   const toggleItem = (idx: number) => {
     setCheckedItems(prev => ({
@@ -42,17 +38,6 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
             Weather forecast & packing checklist
           </h3>
         </div>
-
-        {!printMode && (
-          <button
-            type="button"
-            onClick={() => setShowRaw(!showRaw)}
-            className="flex items-center gap-1 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
-          >
-            <span>{showRaw ? 'Hide raw weather' : 'View full climate data'}</span>
-            {showRaw ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          </button>
-        )}
       </div>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
@@ -66,22 +51,11 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
                   <CloudSun className="h-6 w-6" />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h4 className="break-words font-display text-lg font-semibold tracking-tight text-ink">
-                      Seasonal climate outlook
-                    </h4>
-                    {weather.source && (
-                      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                        weather.source === 'openweather'
-                          ? 'border-forest/25 bg-forest/10 text-forest'
-                          : 'border-terracotta/20 bg-terracotta/10 text-terracotta'
-                      }`}>
-                        {weather.source === 'openweather' ? 'OpenWeather' : 'Live search'}
-                      </span>
-                    )}
-                  </div>
+                  <h4 className="break-words font-display text-lg font-semibold tracking-tight text-ink">
+                    Seasonal climate outlook
+                  </h4>
                   <p className="break-words text-xs text-muted">
-                    Live meteorological analysis for {destination}
+                    What to expect in {destination}
                   </p>
                 </div>
               </div>
@@ -102,7 +76,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
               {weather.currentConditions && (
                 <div className="rounded-xl border border-line bg-paper p-4">
                   <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
-                    Current atmospheric conditions
+                    Current conditions
                   </div>
                   <p className="break-anywhere text-sm text-ink/90">
                     <InlineMarkdown content={weather.currentConditions} />
@@ -123,10 +97,6 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
             </div>
           </div>
 
-          <div className="flex items-start gap-2 border-t border-line pt-4 text-xs text-muted">
-            <Compass className="mt-0.5 h-4 w-4 shrink-0 text-terracotta" />
-            <span className="break-anywhere">FastMCP weather stream connected via OpenWeather & Tavily</span>
-          </div>
         </div>
 
         {/* Packing checklist */}
@@ -194,19 +164,9 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
               })}
             </div>
           </div>
-
-          <div className="break-words border-t border-line pt-4 text-xs text-muted">
-            Tailored dynamically to regional climate forecasts.
-          </div>
         </div>
 
       </div>
-
-      {!printMode && showRaw && weather.rawText && (
-        <div className="rounded-2xl border border-line bg-paper p-6">
-          <MarkdownRenderer content={weather.rawText} />
-        </div>
-      )}
     </div>
   );
 };
