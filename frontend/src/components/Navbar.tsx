@@ -103,11 +103,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             href="/architecture.html"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Topology (opens in a new tab)"
-            title="Inspect the interactive architecture diagram"
+            aria-label="How Roamly works (opens in a new tab)"
+            title="See how Roamly works"
             className="hidden items-center gap-1 rounded-full border border-transparent px-2.5 py-1.5 text-xs text-muted transition hover:border-line hover:text-ink lg:flex"
           >
-            <span>Topology</span>
+            <span>How it works</span>
             <ExternalLink className="h-3 w-3" />
           </a>
         </div>
