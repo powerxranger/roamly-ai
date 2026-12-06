@@ -26,7 +26,7 @@ export const UserMessageCard: React.FC<UserMessageCardProps> = ({
         </div>
         <span className="font-mono text-[11px] text-muted">{formattedTime}</span>
       </div>
-      <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink sm:text-base">
+      <p className="break-anywhere whitespace-pre-wrap text-sm leading-relaxed text-ink sm:text-base">
         {content}
       </p>
     </div>

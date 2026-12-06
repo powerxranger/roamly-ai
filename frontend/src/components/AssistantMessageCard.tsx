@@ -66,10 +66,10 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
                     key={idx}
                     type="button"
                     onClick={() => onSelectPrompt?.(suggestion)}
-                    className="group flex cursor-pointer items-center gap-2 rounded-full border border-terracotta/20 bg-terracotta/5 px-3.5 py-2 text-left text-xs font-medium text-ink transition-all hover:border-terracotta/40 hover:text-terracotta"
+                    className="group flex cursor-pointer items-start gap-2 rounded-xl border border-terracotta/20 bg-terracotta/5 px-3.5 py-2 text-left text-xs font-medium text-ink transition-all hover:border-terracotta/40 hover:text-terracotta"
                   >
-                    <span>{suggestion}</span>
-                    <ArrowRight className="h-3 w-3 text-terracotta opacity-60 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
+                    <span className="break-anywhere">{suggestion}</span>
+                    <ArrowRight className="mt-0.5 h-3 w-3 shrink-0 text-terracotta opacity-60 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
                   </button>
                 ))}
               </div>
