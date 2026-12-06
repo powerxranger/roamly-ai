@@ -4,22 +4,17 @@ import {
   CheckCircle2,
   AlertTriangle,
   ExternalLink,
-  GitFork,
   History,
   Laptop,
 } from 'lucide-react';
 
 interface NavbarProps {
   isOnline: boolean | null;
-  llmCalls?: number | null;
-  onOpenSpecs?: () => void;
   onOpenTrips?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   isOnline,
-  llmCalls,
-  onOpenSpecs,
   onOpenTrips,
 }) => {
   return (
@@ -64,24 +59,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <History className="h-3.5 w-3.5 text-terracotta" />
               <span className="hidden sm:inline">My Trips</span>
-            </button>
-          )}
-
-          {onOpenSpecs && (
-            <button
-              type="button"
-              onClick={onOpenSpecs}
-              aria-label="System Specs"
-              className="hidden items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1.5 text-xs font-medium text-muted transition hover:text-ink md:inline-flex"
-              title="Open the system architecture drawer"
-            >
-              <GitFork className="h-3.5 w-3.5 text-inkblue" />
-              <span>System Specs</span>
-              {typeof llmCalls === 'number' && llmCalls > 0 && (
-                <span className="rounded-full bg-marigold/20 px-1.5 py-0.2 text-[10px] font-semibold text-terracotta">
-                  {llmCalls}
-                </span>
-              )}
             </button>
           )}
 

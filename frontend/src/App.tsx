@@ -10,7 +10,6 @@ import {
 import { Navbar } from './components/Navbar';
 import { PlanningRadar } from './components/PlanningRadar';
 import { SamplePrompts } from './components/SamplePrompts';
-import { TechSpecsDrawer } from './components/TechSpecsDrawer';
 import { TripsDrawer } from './components/TripsDrawer';
 import { UserMessageCard } from './components/UserMessageCard';
 import { AssistantMessageCard } from './components/AssistantMessageCard';
@@ -43,7 +42,6 @@ export const App: React.FC = () => {
       return null;
     }
   });
-  const [isTechSpecsOpen, setIsTechSpecsOpen] = useState(false);
   const [isTripsOpen, setIsTripsOpen] = useState(false);
 
   const chatBottomRef = useRef<HTMLDivElement>(null);
@@ -53,9 +51,6 @@ export const App: React.FC = () => {
   const hasStarted = messages.length > 0 || isProcessing || !!error;
   const hasPlanningInput = Boolean(query.trim());
   const pipelineVisible = isProcessing && showsPipeline(progress.phase);
-
-  const latestAssistantMessage = [...messages].reverse().find(m => m.role === 'assistant');
-  const latestResults = latestAssistantMessage?.data;
 
   const printPreview = React.useMemo(() => {
     const assistant = [...messages].reverse().find(
@@ -328,17 +323,7 @@ export const App: React.FC = () => {
       {/* Navigation */}
       <Navbar
         isOnline={isOnline}
-        llmCalls={latestResults?.llm_calls}
-        onOpenSpecs={() => setIsTechSpecsOpen(true)}
         onOpenTrips={() => setIsTripsOpen(true)}
-      />
-
-      {/* Technical Architecture Drawer */}
-      <TechSpecsDrawer
-        isOpen={isTechSpecsOpen}
-        onClose={() => setIsTechSpecsOpen(false)}
-        llmCalls={latestResults?.llm_calls ?? 0}
-        threadId={threadId || undefined}
       />
 
       {/* Saved Trips Drawer */}
@@ -516,7 +501,6 @@ export const App: React.FC = () => {
                     query={precedingUserQuery}
                     baseQuery={initialQuery}
                     timestamp={message.timestamp}
-                    onOpenSpecs={() => setIsTechSpecsOpen(true)}
                     onSelectPrompt={(prompt) => handlePlanTrip(prompt)}
                   />
                 );
@@ -620,35 +604,9 @@ export const App: React.FC = () => {
       {/* Footer */}
       {!hasStarted && (
         <footer className="border-t border-line bg-paper/80 py-6 text-center text-xs text-muted print:hidden">
-          <div className="mx-auto max-w-7xl space-y-1.5 px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col items-center gap-1 text-xs font-medium text-muted sm:flex-row sm:gap-4">
-              <span className="font-display text-sm font-semibold text-ink">Roamly</span>
-              <span aria-hidden="true" className="hidden sm:inline">·</span>
-              <button
-                type="button"
-                onClick={() => setIsTechSpecsOpen(true)}
-                className="rounded py-1 text-terracotta transition hover:text-[#8F371A]"
-              >
-                System Specs & Architecture
-              </button>
-              <span aria-hidden="true" className="hidden sm:inline">·</span>
-              <a
-                href="/architecture.html"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded py-1 text-muted transition hover:text-ink"
-              >
-                DAG Topology
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            </div>
-            <p className="text-[11px] text-muted">
-              Travel, thoughtfully planned. Trains, road trips, and long weekends.
-            </p>
-            <p className="font-mono text-[10px] tracking-wide text-muted">
-              LangGraph · FastMCP · DeepSeek → Gemini
-            </p>
-          </div>
+          <p>
+            © {new Date().getFullYear()} Roamly. All rights reserved.
+          </p>
         </footer>
       )}
 

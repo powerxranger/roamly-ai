@@ -1,16 +1,8 @@
 import React from 'react';
-import { ArrowRight, Compass, GitFork } from 'lucide-react';
+import { ArrowRight, Compass } from 'lucide-react';
 import { TravelSuccessResponse } from '../types';
 import { ResultsViewer } from './ResultsViewer';
 import { MarkdownRenderer } from './MarkdownRenderer';
-
-/** Traveler-facing label for the work that produced this reply. */
-function describeRun(data: TravelSuccessResponse): string {
-  if (data.response_type !== 'conversation') {
-    return `${data.llm_calls} AI ${data.llm_calls === 1 ? 'step' : 'steps'}`;
-  }
-  return data.llm_calls <= 1 ? 'Quick reply' : 'Travel advice';
-}
 
 interface AssistantMessageCardProps {
   content: string;
@@ -18,7 +10,6 @@ interface AssistantMessageCardProps {
   query: string;
   baseQuery: string;
   timestamp: Date;
-  onOpenSpecs: () => void;
   onSelectPrompt?: (prompt: string) => void;
 }
 
@@ -28,7 +19,6 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
   query,
   baseQuery,
   timestamp,
-  onOpenSpecs,
   onSelectPrompt,
 }) => {
   const formattedTime = timestamp.toLocaleTimeString([], {
@@ -48,18 +38,6 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
           <span className="text-xs text-muted/50">•</span>
           <span className="font-mono text-[11px] text-muted">{formattedTime}</span>
         </div>
-
-        {data && (
-          <button
-            type="button"
-            onClick={onOpenSpecs}
-            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-2.5 py-1 text-[11px] text-muted transition hover:border-terracotta/30 hover:text-ink"
-            title="See how this reply was made"
-          >
-            <GitFork className="h-3 w-3 text-terracotta" />
-            <span>{describeRun(data)}</span>
-          </button>
-        )}
       </div>
 
       {/* Structured plan or conversational markdown */}
