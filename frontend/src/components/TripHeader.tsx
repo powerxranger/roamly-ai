@@ -1,14 +1,10 @@
 import React, { useState } from 'react';
 import {
-  Clock,
-  Wallet,
-  CloudSun,
   Copy,
   Check,
   Printer
 } from 'lucide-react';
 import { ParsedTripPlan, TravelSuccessResponse } from '../types';
-import { MarkdownRenderer } from './MarkdownRenderer';
 
 interface TripHeaderProps {
   plan: ParsedTripPlan;
@@ -29,7 +25,8 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
     Boolean(originLabel) &&
     originLabel.toLowerCase() !== destinationLabel.toLowerCase() &&
     !destinationLabel.toLowerCase().startsWith(`${originLabel.toLowerCase()} to `);
-  const heroTitle = showOrigin ? `${originLabel} to ${destinationLabel}` : destinationLabel;
+  const titleText = destinationLabel || (showOrigin ? originLabel : 'Your trip');
+  const fromLine = showOrigin ? `From ${originLabel}` : '';
 
   const buildPlanText = () =>
     `# Travel Plan: ${plan.destinationTitle}\n\n` +
@@ -71,43 +68,19 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
     <div className="relative w-full overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-cream to-paper p-6 shadow-paper sm:p-8">
       <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-marigold/10 blur-3xl" />
 
-      <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-        {/* Destination & summary */}
-        <div className="max-w-2xl space-y-3">
-          <h2 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-            {heroTitle}
+      <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        {/* Destination */}
+        <div className="max-w-3xl space-y-2">
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-terracotta">
+            <span className="h-1.5 w-1.5 rounded-full bg-marigold" />
+            <span>Your itinerary</span>
+          </div>
+
+          <h2 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+            {titleText}
           </h2>
 
-          {plan.overviewSummary && (
-            <MarkdownRenderer
-              content={plan.overviewSummary}
-              compact
-              className="max-w-2xl text-ink/90"
-            />
-          )}
-
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            {plan.durationLabel && (
-              <div className="flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-xs text-ink">
-                <Clock className="h-3.5 w-3.5 text-terracotta" />
-                <span>{plan.durationLabel}</span>
-              </div>
-            )}
-
-            {plan.estimatedBudget && (
-              <div className="flex items-center gap-1.5 rounded-full border border-forest/25 bg-forest/10 px-3 py-1.5 text-xs text-forest">
-                <Wallet className="h-3.5 w-3.5" />
-                <span>{plan.estimatedBudget}</span>
-              </div>
-            )}
-
-            {plan.weather.temperature && (
-              <div className="flex items-center gap-1.5 rounded-full border border-marigold/30 bg-marigold/10 px-3 py-1.5 text-xs text-[#8A5A00]">
-                <CloudSun className="h-3.5 w-3.5" />
-                <span>{plan.weather.temperature}</span>
-              </div>
-            )}
-          </div>
+          {fromLine && <p className="text-sm text-muted">{fromLine}</p>}
         </div>
 
         {/* Actions */}

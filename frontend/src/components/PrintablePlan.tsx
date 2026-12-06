@@ -13,6 +13,7 @@ import {
 import { ParsedTripPlan, TravelSuccessResponse } from '../types';
 import { InlineMarkdown } from './MarkdownRenderer';
 import { TripHeader } from './TripHeader';
+import { TripOverview } from './TripOverview';
 import { FlightBoard } from './FlightBoard';
 import { HotelDeck } from './HotelDeck';
 import { WeatherWidget } from './WeatherWidget';
@@ -63,6 +64,10 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
   return (
     <article className="print-only text-ink">
       <TripHeader plan={plan} rawResponse={data} />
+
+      <div className="mt-5">
+        <TripOverview plan={plan} printMode />
+      </div>
 
       <section className="mt-5">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 print:grid-cols-2">

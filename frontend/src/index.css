@@ -203,6 +203,49 @@
   margin-bottom: 0.2rem;
 }
 
+/* Editorial lead used by the trip overview card. */
+.trip-lead {
+  color: #3F3327;
+}
+
+.trip-lead p {
+  font-size: 1rem;
+  line-height: 1.7;
+  margin-bottom: 0.85rem;
+}
+
+.trip-lead p:last-child {
+  margin-bottom: 0;
+}
+
+.trip-lead strong {
+  color: #2A211A;
+}
+
+@media (min-width: 640px) {
+  .trip-lead p {
+    font-size: 1.0625rem;
+    line-height: 1.72;
+  }
+
+  .trip-lead p:first-child {
+    font-size: 1.1875rem;
+    line-height: 1.62;
+  }
+}
+
+@media (min-width: 1024px) {
+  .trip-lead p:first-child::first-letter {
+    float: left;
+    margin: 0.15rem 0.45rem 0 0;
+    font-family: 'Fraunces', Georgia, serif;
+    font-size: 3.4rem;
+    font-weight: 600;
+    line-height: 0.78;
+    color: #AD4420;
+  }
+}
+
 /* Shimmer animation for loading states */
 @keyframes shimmer {
   0% { transform: translateX(-100%); }
