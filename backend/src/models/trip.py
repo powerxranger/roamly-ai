@@ -6,19 +6,19 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field, field_validator
 
 
-class TravelIntent(BaseModel):
+class Intent(BaseModel):
     """Semantic intent classification produced by the Router Agent."""
 
     intent_type: Literal[
-        "initial_planning",
-        "refine_itinerary",
-        "update_accommodations",
-        "update_transit",
-        "general_question",
-        "out_of_scope",
-        "clarification_needed",
+        "new_trip",
+        "edit_itinerary",
+        "change_hotels",
+        "change_transit",
+        "question",
+        "off_topic",
+        "needs_details",
     ] = Field(
-        default="initial_planning",
+        default="new_trip",
         description="Categorization of user request.",
     )
     destination: Optional[str] = Field(
@@ -43,11 +43,11 @@ class TravelIntent(BaseModel):
     )
     needs_flights: bool = Field(
         default=False,
-        description="True if flight scouting is needed.",
+        description="True if flight research is needed.",
     )
     needs_hotels: bool = Field(
         default=False,
-        description="True if accommodation scouting/updating is needed.",
+        description="True if hotel research or updating is needed.",
     )
     needs_weather: bool = Field(
         default=False,
@@ -69,9 +69,9 @@ class TravelIntent(BaseModel):
         default=None,
         description="Targeted 3 to 8 word search query for accommodations matching traveler budget and style if needs_hotels is true. None otherwise.",
     )
-    guardrail_message: Optional[str] = Field(
+    reply_message: Optional[str] = Field(
         default=None,
-        description="Direct boundary response or clarifying travel guidance when intent is out_of_scope or clarification_needed.",
+        description="Direct boundary response or clarifying travel guidance when intent is off_topic or needs_details.",
     )
 
     @field_validator("destination", mode="before")
@@ -159,10 +159,10 @@ class TransitInfo(BaseModel):
 
 
 # Backward compatibility alias
-FlightInfo = TransitInfo
+# (removed with the vocabulary cleanup)
 
 
-class HotelOption(BaseModel):
+class Hotel(BaseModel):
     """Structured accommodation recommendation emitted by Hotel Agent."""
 
     name: str = Field(..., description="Hotel name")
@@ -190,7 +190,7 @@ class HotelOption(BaseModel):
 class HotelList(BaseModel):
     """Wrapper for Hotel Agent structured output."""
 
-    hotels: Optional[list[HotelOption]] = Field(default_factory=list, description="Recommended hotel options")
+    hotels: Optional[list[Hotel]] = Field(default_factory=list, description="Recommended hotel options")
 
     @field_validator("hotels", mode="before")
     @classmethod
@@ -198,7 +198,7 @@ class HotelList(BaseModel):
         return [] if v is None else v
 
 
-class ItineraryDayPlan(BaseModel):
+class ItineraryDay(BaseModel):
     """Structured day schedule emitted directly by Itinerary Agent."""
 
     day_number: int = Field(..., description="Day index (1, 2, 3...)")
@@ -214,19 +214,19 @@ class ItineraryDayPlan(BaseModel):
         return [] if v is None else v
 
 
-class ItineraryPlan(BaseModel):
+class Itinerary(BaseModel):
     """Wrapper for Itinerary Agent structured output combining daily schedule and executive synthesis."""
 
     duration_days: Optional[int] = Field(default=None, description="Total days in the itinerary")
     duration_rationale: Optional[str] = Field(default=None, description="Reasoning for recommended trip duration")
-    trip_summary: Optional[str] = Field(default="", description="2 clear paragraphs covering transit, daily highlights, and key activities")
+    summary: Optional[str] = Field(default="", description="2 clear paragraphs covering transit, daily highlights, and key activities")
     estimated_budget: Optional[str] = Field(default=None, description="Total estimated budget range per traveler in relevant currency")
     recommendations: Optional[list[str]] = Field(default_factory=list, description="3 to 4 practical travel tips")
     followup_suggestions: Optional[list[str]] = Field(
         default_factory=list,
         description="3 concrete, destination-specific follow-up prompts written strictly in the traveler's voice as first-person requests (e.g. 'What are the best street food spots in Old Delhi?', 'Add a day trip to Nara for temples and deer park', 'Switch to boutique stays under $150/night')",
     )
-    days: Optional[list[ItineraryDayPlan]] = Field(default_factory=list, description="Ordered daily schedule")
+    days: Optional[list[ItineraryDay]] = Field(default_factory=list, description="Ordered daily schedule")
 
     @field_validator("days", mode="before")
     @classmethod
@@ -239,7 +239,7 @@ class ItineraryPlan(BaseModel):
         return [] if v is None else v
 
 
-class WeatherPlan(BaseModel):
+class Weather(BaseModel):
     """Structured climate and packing recommendations."""
 
     timeline: Optional[str] = Field(default=None, description="The travel timeline or season evaluated")
@@ -264,9 +264,9 @@ class TripPlan(BaseModel):
     estimated_budget: Optional[str] = Field(default=None, description="Total budget estimate")
     overview_summary: str = Field(..., description="Trip overview summary")
     flights: TransitInfo = Field(default_factory=TransitInfo, description="Multi-modal transit plan across air, rail, and road")
-    hotels: Optional[list[HotelOption]] = Field(default_factory=list)
-    itinerary_days: Optional[list[ItineraryDayPlan]] = Field(default_factory=list)
-    weather: WeatherPlan = Field(default_factory=WeatherPlan)
+    hotels: Optional[list[Hotel]] = Field(default_factory=list)
+    itinerary_days: Optional[list[ItineraryDay]] = Field(default_factory=list)
+    weather: Weather = Field(default_factory=Weather)
     recommendations: Optional[list[str]] = Field(default_factory=list)
     followup_suggestions: Optional[list[str]] = Field(default_factory=list, description="3 concrete, destination-specific follow-up prompts")
 
@@ -276,8 +276,8 @@ class TripPlan(BaseModel):
         return [] if v is None else v
 
 
-class AdvisorResponse(BaseModel):
-    """Structured response from the Local Advisor Agent."""
+class Advice(BaseModel):
+    """Structured advice for a travel question."""
 
     answer: str = Field(..., description="Authentic, structured response with specific recommendations and tips in markdown format")
     followup_suggestions: Optional[list[str]] = Field(

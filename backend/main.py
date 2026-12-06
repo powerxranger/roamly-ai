@@ -44,7 +44,7 @@ from src.config.settings import (
     RATE_LIMIT_MESSAGE_IP_DAILY_WINDOW,
     has_llm_key,
 )
-from src.graph.runner import arun_travel_agent, astream_travel_agent
+from src.graph.runner import run_travel_agent, stream_travel_agent
 from src.utils.rate_limit import (
     RateLimit,
     RateLimitExceeded,
@@ -71,7 +71,7 @@ async def lifespan(app: FastAPI):
         print(f"[Trips] History store unavailable ({exc}); saving is disabled.")
 
     # Rebuild the cached graph so it binds to whichever saver is active.
-    from src.graph.graph import get_travel_graph
+    from src.graph.workflow import get_travel_graph
 
     get_travel_graph.cache_clear()
 
@@ -352,7 +352,7 @@ async def travel_planner_stream(
 
     async def sse_event_generator():
         try:
-            async for event_payload in astream_travel_agent(
+            async for event_payload in stream_travel_agent(
                 user_input=user_message,
                 thread_id=request_data.thread_id,
                 user_id=user["id"],
@@ -435,7 +435,7 @@ async def travel_planner(
                 }
             )
 
-        result = await arun_travel_agent(
+        result = await run_travel_agent(
             user_input=user_message,
             thread_id=request_data.thread_id,
             user_id=user["id"],

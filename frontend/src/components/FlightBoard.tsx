@@ -411,7 +411,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination, 
               onClick={() => setShowRaw(!showRaw)}
               className="flex items-center gap-1.5 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
             >
-              <span>{showRaw ? 'Hide raw transit notes' : 'View full scout notes'}</span>
+              <span>{showRaw ? 'Hide raw transit notes' : 'View full transit notes'}</span>
               {showRaw ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
             </button>
           </div>

@@ -24,7 +24,7 @@ Planning a trip usually means juggling browser tabs: flights in one, hotels in a
 
 > *"Plan a 7-day trip to Tokyo and Kyoto in late spring for two people, mid-range budget, interested in food, temples, and cherry blossoms."*
 
-A semantic router decides what kind of request it is, then either asks a clarifying question, answers from local context, or sends three research scouts out in parallel. The result streams back as a structured plan with transit, hotels, weather, a day-by-day itinerary, and follow-up suggestions.
+A semantic router decides what kind of request it is, then either asks a clarifying question, answers from local context, or sends three research steps out in parallel. The result streams back as a structured plan with transit, hotels, weather, a day-by-day itinerary, and follow-up suggestions.
 
 **Architecture page:** run the app and open **`/architecture.html`** for the full system map (also embedded below).
 
@@ -50,14 +50,14 @@ A semantic router decides what kind of request it is, then either asks a clarify
 ## ✨ What makes it interesting
 
 - **Semantic routing, not keyword matching.** A structured LLM call classifies intent and picks one of three execution paths.
-- **Parallel research with a barrier fan-in.** Flight, hotel, and weather scouts run concurrently; the itinerary agent waits for all three before synthesizing.
+- **Parallel research with a barrier.** The flights, hotels, and weather steps run concurrently; the itinerary step waits for all three before synthesizing.
 - **Typed state end to end.** Pydantic models replace regex scraping, so every agent reads and writes the same validated shape.
 - **MCP at the edges.** Tavily is called over streamable HTTP; weather runs against a local FastMCP stdio server.
 - **Provider fallback with hard timeouts.** DeepSeek Flash is primary; Gemini Flash is the emergency fallback. A slow provider cannot hang the request indefinitely.
 - **Durable, browser-scoped state.** LangGraph checkpoints and saved trips use SQLite locally and Postgres in production. No sign-in: a bearer guest token ties trips to the device, and cross-profile thread access is rejected.
 - **Streaming UX.** Server-Sent Events report each node as it completes, so the UI can show the pipeline moving instead of a blank spinner.
 - **Share-ready output.** Copy the full plan, or print a clean multi-page PDF containing every section, not just the active tab.
-- **Two-tier demo limits.** A generous message gate (60 / 10 min, 500 / day per guest; 200 / 10 min, 1,500 / day per IP) protects the API, while planning runs have their own quota (30 / 10 min, 200 / day per guest) charged *after* the router, so greetings, guardrails, and advisor Q&A never consume planning budget. A global 1,000-plan daily ceiling is the real cost backstop.
+- **Two-tier demo limits.** A generous message gate (60 / 10 min, 500 / day per guest; 200 / 10 min, 1,500 / day per IP) protects the API, while planning runs have their own quota (30 / 10 min, 200 / day per guest) charged *after* the router, so greetings, quick replies, and advice never consume planning budget. A global 1,000-plan daily ceiling is the real cost backstop.
 
 ---
 
@@ -65,23 +65,23 @@ A semantic router decides what kind of request it is, then either asks a clarify
 
 | Path | Trigger | Flow | Cost |
 | --- | --- | --- | --- |
-| **Guardrail** | Off-topic, prompt injection, vague region, missing origin | `router → guardrail → END` | 2 LLM calls |
-| **Advisor** | Food, neighborhoods, follow-up Q&A | `router → advisor → END` | 2 LLM calls |
-| **Planning** | New trip or surgical modification | `router → fan-out → [flight, hotel, weather] → itinerary → END` | 5 LLM calls |
+| **Quick reply** | Off-topic, prompt injection, vague region, missing origin | `router → quick_reply → END` | 2 LLM calls |
+| **Advice** | Food, neighborhoods, follow-up Q&A | `router → advice → END` | 2 LLM calls |
+| **Planning** | New trip or a focused edit | `router → research → [flights, hotels, weather] → itinerary → END` | 5 LLM calls |
 
-The three research scouts only depend on the initial intent, which is why they can fan out. The itinerary agent is the fan-in barrier: it combines all three streams into the final `TripPlan`, budget, and next-step suggestions.
+The three research steps only depend on the initial intent, which is why they can fan out. The itinerary step is the barrier: it combines all three streams into the final `TripPlan`, budget, and next-step suggestions.
 
-### Agents
+### Steps
 
-| Agent | Responsibility |
+| Step | Responsibility |
 | --- | --- |
 | **Router** | Classifies intent, extracts destination/origin, chooses the path |
-| **Guardrail** | Declines out-of-scope work, narrows broad regions, asks for missing origin |
-| **Advisor** | Grounded local recommendations using the active itinerary + Tavily |
-| **Flight & transit** | Compares air, rail, and road options with fares and terminals |
-| **Hotel scout** | Three stays across luxury, boutique, and value tiers |
+| **Quick reply** | Declines off-topic work, narrows broad regions, asks for missing origin |
+| **Advice** | Grounded local recommendations using the active itinerary + Tavily |
+| **Flights & transit** | Compares air, rail, and road options with fares and terminals |
+| **Hotels** | Three stays across luxury, boutique, and value tiers |
 | **Weather** | Primary-city extraction, OpenWeather forecast, packing notes |
-| **Itinerary** | Fan-in synthesis of the full structured plan |
+| **Itinerary** | Combines the research steps into the full structured plan |
 
 ---
 
@@ -191,9 +191,9 @@ The app uses `prepare_threshold=0` for Neon's PgBouncer pooler. Neon wakes autom
 
 ## 🧭 Design decisions
 
-- **Three paths instead of one pipeline.** Most travel messages do not need full research. Short-circuiting guardrails and local Q&A keeps latency and cost down.
+- **Three paths instead of one pipeline.** Most travel messages do not need full research. Short-circuiting quick replies and local Q&A keeps latency and cost down.
 - **Pydantic over parsing.** Every agent boundary is a validated model, which makes the graph debuggable and removes fragile string handling.
-- **Fan-out, then a barrier.** Parallel scouts cut wall-clock time, while the itinerary agent still receives a complete picture.
+- **Fan-out, then a barrier.** Parallel research steps cut wall-clock time, while the itinerary step still receives a complete picture.
 - **Explicit fallback, not a router.** DeepSeek is always first, Gemini is always second. One predictable order is easier to reason about than provider scoring.
 - **Guest tokens instead of accounts.** The demo stays frictionless while still scoping trips to a browser profile. The storage layer can be swapped for real auth later.
 - **Same repository, two databases.** SQLite keeps local development zero-config; Postgres is selected by `DATABASE_URL` in production. The schema and queries stay identical behind a tiny connection adapter.
@@ -209,7 +209,7 @@ roamly-ai/
 ├── backend/
 │   ├── main.py                 # FastAPI app, SSE endpoint, guest auth
 │   ├── src/
-│   │   ├── agents/             # router, guardrail, advisor, scouts, itinerary
+│   │   ├── agents/             # router, quick reply, advice, research, itinerary
 │   │   ├── graph/              # graph wiring, shared state, runner
 │   │   ├── clients/            # LLM chain, SQLite/Postgres checkpointer, images
 │   │   ├── db/                 # trip history + transcript store, DB adapter

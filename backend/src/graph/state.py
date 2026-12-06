@@ -1,4 +1,4 @@
-"""Shared state passed between every node of the travel graph."""
+"""Shared state passed between every node of the trip graph."""
 
 import operator
 from typing import Annotated, Any, Optional, TypedDict
@@ -6,58 +6,58 @@ from typing import Annotated, Any, Optional, TypedDict
 from langchain_core.messages import AnyMessage, HumanMessage
 
 
-class TravelState(TypedDict, total=False):
+class TripState(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], operator.add]
-    user_query: str
+    query: str
     user_id: str
-    flight_results: str
-    hotel_results: str
-    weather_results: str
-    itinerary: str
+    flights: str
+    hotels: str
+    weather: str
+    itinerary_text: str
     llm_calls: Annotated[int, operator.add]
 
-    # Structured Pydantic state (Zero regex / string scraping)
+    # Structured outputs from each step.
     destination: str
     origin: str
     travel_dates: Optional[str]
     intent: Optional[dict[str, Any]]
-    flight_model: Optional[dict[str, Any]]
-    hotel_model: Optional[list[dict[str, Any]]]
-    itinerary_model: Optional[list[dict[str, Any]]]
-    weather_model: Optional[dict[str, Any]]
-    trip_summary: Optional[str]
+    flight_data: Optional[dict[str, Any]]
+    hotel_data: Optional[list[dict[str, Any]]]
+    itinerary_days: Optional[list[dict[str, Any]]]
+    weather_data: Optional[dict[str, Any]]
+    summary: Optional[str]
     estimated_budget: Optional[str]
     recommendations: Optional[list[str]]
     followup_suggestions: Optional[list[str]]
     plan: Optional[dict[str, Any]]
-    followup_history: list[str]
+    history: list[str]
     response_type: Optional[str]
 
 
-def initial_state(user_query: str, user_id: str = "") -> TravelState:
+def initial_state(query: str, user_id: str = "") -> TripState:
     """Build the empty state the graph starts from."""
     return {
-        "messages": [HumanMessage(content=user_query)],
-        "user_query": user_query,
+        "messages": [HumanMessage(content=query)],
+        "query": query,
         "user_id": user_id,
-        "flight_results": "",
-        "hotel_results": "",
-        "weather_results": "",
-        "itinerary": "",
+        "flights": "",
+        "hotels": "",
+        "weather": "",
+        "itinerary_text": "",
         "llm_calls": 0,
         "destination": "",
         "origin": "",
         "travel_dates": None,
         "intent": None,
-        "flight_model": None,
-        "hotel_model": None,
-        "itinerary_model": None,
-        "weather_model": None,
-        "trip_summary": "",
+        "flight_data": None,
+        "hotel_data": None,
+        "itinerary_days": None,
+        "weather_data": None,
+        "summary": "",
         "estimated_budget": "",
         "recommendations": [],
         "followup_suggestions": [],
         "plan": None,
-        "followup_history": [],
+        "history": [],
         "response_type": "plan",
     }

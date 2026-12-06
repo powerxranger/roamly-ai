@@ -1,6 +1,5 @@
-from src.utils.async_utils import bump_llm_calls, run_async
+from src.utils.llm_calls import count_llm_calls
 
 __all__ = [
-    "bump_llm_calls",
-    "run_async",
+    "count_llm_calls",
 ]

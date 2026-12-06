@@ -1,6 +1,6 @@
 """Multi-provider LLM client with one fallback: DeepSeek -> Gemini.
 
-Every call - planning, routing, guardrail and advisory - uses the same order:
+Every call - planning, routing, quick replies, and advice - uses the same order:
 
 1. DeepSeek (``deepseek-flash``) is the primary for all calls. It is used
    first whenever ``DEEPSEEK_API_KEY`` is set (paid key).

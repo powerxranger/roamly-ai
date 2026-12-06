@@ -2,27 +2,27 @@
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from src.agents.prompts import FLIGHT_STRUCTURED_PROMPT
+from src.agents.prompts import FLIGHTS_PROMPT
 from src.clients.llm import get_structured_llm
 from src.config.settings import LLM_MAX_TOKENS_RESEARCH
-from src.graph.state import TravelState
-from src.mcp_servers.remote import tavily_mcp_search
-from src.models.travel_models import TransitInfo
-from src.utils.async_utils import bump_llm_calls
+from src.graph.state import TripState
+from src.mcp_servers.web_search import tavily_mcp_search
+from src.models.trip import TransitInfo
+from src.utils.llm_calls import count_llm_calls
 
 
-async def flight_agent(state: TravelState):
+async def find_flights(state: TripState):
     intent = state.get("intent") or {}
-    existing_model = state.get("flight_model")
+    existing_model = state.get("flight_data")
 
-    # Skip scouting if semantic supervisor determined transit is not needed
+    # Skip when the router decided transit is not needed
     if not intent.get("needs_flights", True):
         return {}
 
-    destination = state.get("destination") or state.get("user_query", "")
+    destination = state.get("destination") or state.get("query", "")
     origin = state.get("origin") or intent.get("origin") or ""
-    user_query = state.get("user_query", "")
-    transit_preferences = intent.get("refinement_summary") or user_query or "Balanced transit options"
+    query = state.get("query", "")
+    transit_preferences = intent.get("refinement_summary") or query or "Balanced transit options"
 
     search_context = ""
     search_query = intent.get("flight_search_query")
@@ -36,14 +36,14 @@ async def flight_agent(state: TravelState):
         flight_search_results = await tavily_mcp_search(search_query)
         search_context = str(flight_search_results) if flight_search_results else ""
     except Exception as search_err:
-        print(f"[FlightAgent] Live web search unavailable ({search_err}). Falling back to model transit intelligence...")
+        print(f"[Flights] Live web search unavailable ({search_err}). Falling back to model transit intelligence...")
         search_context = f"Transit and local navigation options for {destination}."
 
     try:
         structured_llm = get_structured_llm(
             TransitInfo, max_tokens=LLM_MAX_TOKENS_RESEARCH
         )
-        prompt = FLIGHT_STRUCTURED_PROMPT.format(
+        prompt = FLIGHTS_PROMPT.format(
             origin=origin or "Departure city",
             destination=destination,
             transit_preferences=transit_preferences,
@@ -80,7 +80,7 @@ async def flight_agent(state: TravelState):
         if existing_model:
             flight_info = TransitInfo(**existing_model)
         else:
-            raise RuntimeError(f"FlightAgent failed to scout flight routes for '{destination}': {e}") from e
+            raise RuntimeError(f"Flights failed to research flight routes for '{destination}': {e}") from e
 
     model_dict = flight_info.model_dump()
     flight_lines = []
@@ -119,10 +119,10 @@ async def flight_agent(state: TravelState):
     formatted_text = "\n".join(flight_lines)
 
     return {
-        "flight_model": model_dict,
-        "flight_results": formatted_text,
+        "flight_data": model_dict,
+        "flights": formatted_text,
         "messages": [
             AIMessage(content="Flight recommendations generated")
         ],
-        "llm_calls": bump_llm_calls(state),
+        "llm_calls": count_llm_calls(),
     }

@@ -1,40 +1,40 @@
-"""Combines flight, hotel, weather, and live web consensus into a structured Pydantic itinerary plan and completed trip synthesis."""
+"""Combines flights, hotels, weather, and live web consensus into a structured itinerary and trip summary."""
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from src.agents.prompts import ITINERARY_STRUCTURED_PROMPT
+from src.agents.prompts import ITINERARY_PROMPT
 from src.clients.llm import get_structured_llm
 from src.config.settings import (
     LLM_MAX_TOKENS_PLAN,
     LLM_REQUEST_TIMEOUT_PLAN,
     LLM_THINKING_PLAN,
 )
-from src.graph.state import TravelState
-from src.models.travel_models import ItineraryDayPlan, ItineraryPlan
-from src.utils.async_utils import bump_llm_calls
-from src.utils.plan_builder import assemble_trip_plan
+from src.graph.state import TripState
+from src.models.trip import Itinerary, ItineraryDay
+from src.utils.llm_calls import count_llm_calls
+from src.utils.plan_builder import build_trip_plan
 
 
-async def itinerary_agent(state: TravelState):
+async def plan_itinerary(state: TripState):
     intent = state.get("intent") or {}
-    destination = state.get("destination") or state.get("user_query", "")
+    destination = state.get("destination") or state.get("query", "")
     origin = state.get("origin") or intent.get("origin") or ""
-    existing_model = state.get("itinerary_model")
+    existing_model = state.get("itinerary_days")
     existing_plan = state.get("plan")
     needs_itinerary = intent.get("needs_itinerary", True)
 
-    # If supervisor determined itinerary is not needed:
+    # If the router decided the itinerary is not needed:
     if not needs_itinerary:
         # If no established plan or component updates exist, skip execution cleanly
-        if not (existing_model or existing_plan or state.get("flight_model") or state.get("hotel_model") or state.get("weather_model")):
+        if not (existing_model or existing_plan or state.get("flight_data") or state.get("hotel_data") or state.get("weather_data")):
             return {}
 
         # Preserve established itinerary schedule when modifying specific trip components
-        days = [ItineraryDayPlan(**d) for d in existing_model] if existing_model else []
+        days = [ItineraryDay(**d) for d in existing_model] if existing_model else []
         rationale = "Retained established itinerary schedule."
-        trip_summary = state.get("trip_summary", "")
-        if not trip_summary and existing_plan:
-            trip_summary = existing_plan.get("overview_summary", "")
+        summary = state.get("summary", "")
+        if not summary and existing_plan:
+            summary = existing_plan.get("overview_summary", "")
         estimated_budget = state.get("estimated_budget") or (existing_plan.get("estimated_budget") if existing_plan else None)
         recommendations = state.get("recommendations") or (existing_plan.get("recommendations", []) if existing_plan else [])
         followup_suggestions = state.get("followup_suggestions") or (existing_plan.get("followup_suggestions", []) if existing_plan else [])
@@ -42,7 +42,7 @@ async def itinerary_agent(state: TravelState):
     else:
         requested_duration = intent.get("duration_days")
 
-        # If user did not specify duration, scout live internet consensus
+        # If the user did not specify a duration, research live consensus
         duration_context = ""
         if requested_duration:
             duration_label = f"{requested_duration} Days (User Requested)"
@@ -62,30 +62,30 @@ async def itinerary_agent(state: TravelState):
 
         try:
             structured_llm = get_structured_llm(
-                ItineraryPlan,
+                Itinerary,
                 max_tokens=LLM_MAX_TOKENS_PLAN,
                 timeout=LLM_REQUEST_TIMEOUT_PLAN,
                 thinking=LLM_THINKING_PLAN,
             )
-            prompt = ITINERARY_STRUCTURED_PROMPT.format(
+            prompt = ITINERARY_PROMPT.format(
                 destination=destination,
                 origin=state.get("origin", "") or "Local or unspecified origin",
                 requested_duration=duration_label,
                 duration_context=duration_context,
-                flight_results=state.get("flight_results", "") or "Direct regional transit.",
-                hotel_results=state.get("hotel_results", "") or "Standard accommodations.",
-                weather_results=state.get("weather_results", "") or "Seasonal climate.",
+                flights=state.get("flights", "") or "Direct regional transit.",
+                hotels=state.get("hotels", "") or "Standard accommodations.",
+                weather=state.get("weather", "") or "Seasonal climate.",
                 refinement_context=refinement_context or "Initial planning.",
             )
 
-            result: ItineraryPlan = await structured_llm.ainvoke([
+            result: Itinerary = await structured_llm.ainvoke([
                 SystemMessage(content="You are an expert travel planner. Determine recommended trip length, architect structured day plans, and synthesize a clear trip overview and budget."),
                 HumanMessage(content=prompt),
             ])
 
             days = result.days
             rationale = result.duration_rationale
-            trip_summary = result.trip_summary
+            summary = result.summary
             estimated_budget = result.estimated_budget
             recommendations = result.recommendations
             followup_suggestions = result.followup_suggestions
@@ -93,15 +93,15 @@ async def itinerary_agent(state: TravelState):
 
         except Exception as e:
             if existing_model:
-                days = [ItineraryDayPlan(**d) for d in existing_model]
+                days = [ItineraryDay(**d) for d in existing_model]
                 rationale = "Retained established itinerary schedule."
-                trip_summary = state.get("trip_summary", "")
+                summary = state.get("summary", "")
                 estimated_budget = state.get("estimated_budget")
                 recommendations = state.get("recommendations", [])
                 followup_suggestions = state.get("followup_suggestions", [])
                 llm_increment = 0
             else:
-                raise RuntimeError(f"ItineraryAgent failed to generate itinerary for '{destination}': {e}") from e
+                raise RuntimeError(f"Itinerary failed to generate itinerary for '{destination}': {e}") from e
 
     model_dicts = [d.model_dump() for d in days]
 
@@ -127,16 +127,16 @@ async def itinerary_agent(state: TravelState):
     formatted_itinerary = header_text + "\n\n".join(day_blocks)
 
     # Assemble the clean typed TripPlan model directly (Zero regex)
-    structured_plan = assemble_trip_plan(
+    structured_plan = build_trip_plan(
         destination=destination,
         origin=origin or None,
-        overview_summary=trip_summary,
+        overview_summary=summary,
         estimated_budget=estimated_budget,
         recommendations=recommendations,
-        flight_data=state.get("flight_model"),
-        hotel_data=state.get("hotel_model"),
+        flight_data=state.get("flight_data"),
+        hotel_data=state.get("hotel_data"),
         itinerary_data=model_dicts,
-        weather_data=state.get("weather_model"),
+        weather_data=state.get("weather_data"),
         duration_days=intent.get("duration_days") or (len(days) if days else None),
         followup_suggestions=followup_suggestions,
     )
@@ -155,21 +155,21 @@ async def itinerary_agent(state: TravelState):
 
     formatted_answer = (
         f"## Trip Summary\n"
-        f"{trip_summary}\n\n"
+        f"{summary}\n\n"
         f"{budget_line}"
         f"{recs_section}"
         f"{refinements_section}"
     ).strip()
 
     return {
-        "itinerary_model": model_dicts,
-        "itinerary": formatted_itinerary,
-        "trip_summary": trip_summary,
+        "itinerary_days": model_dicts,
+        "itinerary_text": formatted_itinerary,
+        "summary": summary,
         "estimated_budget": estimated_budget,
         "recommendations": recommendations,
         "followup_suggestions": followup_suggestions,
         "plan": structured_plan,
         "response_type": "plan",
         "messages": [AIMessage(content=formatted_answer)],
-        "llm_calls": bump_llm_calls(state, llm_increment),
+        "llm_calls": count_llm_calls(llm_increment),
     }

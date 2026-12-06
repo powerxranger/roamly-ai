@@ -68,9 +68,9 @@ LLM_THINKING_PLAN = os.getenv("LLM_THINKING_PLAN", "true").lower() in {
 # unnecessarily large completions. The LLM client maps these limits to each
 # provider's supported parameter.
 LLM_MAX_TOKENS_ROUTER = int(os.getenv("LLM_MAX_TOKENS_ROUTER", "300"))
-LLM_MAX_TOKENS_GUARDRAIL = int(os.getenv("LLM_MAX_TOKENS_GUARDRAIL", "800"))
+LLM_MAX_TOKENS_QUICK_REPLY = int(os.getenv("LLM_MAX_TOKENS_QUICK_REPLY", "800"))
 LLM_MAX_TOKENS_RESEARCH = int(os.getenv("LLM_MAX_TOKENS_RESEARCH", "2000"))
-LLM_MAX_TOKENS_ADVISOR = int(os.getenv("LLM_MAX_TOKENS_ADVISOR", "2000"))
+LLM_MAX_TOKENS_ADVICE = int(os.getenv("LLM_MAX_TOKENS_ADVICE", "2000"))
 LLM_MAX_TOKENS_PLAN = int(os.getenv("LLM_MAX_TOKENS_PLAN", "8000"))
 
 
@@ -153,8 +153,8 @@ RATE_LIMIT_MESSAGE_IP_DAILY_WINDOW = int(
     os.getenv("RATE_LIMIT_MESSAGE_IP_DAILY_WINDOW", "86400")
 )
 
-# Planning quota per guest. Counted after the router, so greetings, guardrails,
-# and advisor Q&A do not consume the expensive planning budget.
+# Planning quota per guest. Counted after the router, so greetings, quick replies,
+# and advice do not consume the expensive planning budget.
 RATE_LIMIT_PLAN_GUEST_BURST = int(
     os.getenv("RATE_LIMIT_PLAN_GUEST_BURST", "30")
 )

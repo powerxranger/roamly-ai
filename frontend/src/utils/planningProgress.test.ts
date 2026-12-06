@@ -12,7 +12,7 @@ import {
 
 const routerEvent = (fields: Partial<StreamEvent> = {}): StreamEvent => ({
   event: 'node_complete',
-  node: 'router_agent',
+  node: 'router',
   ...fields,
 });
 
@@ -30,7 +30,7 @@ const run = (...events: StreamEvent[]) =>
 
 const initialPlanning = () =>
   routerEvent({
-    intent_type: 'initial_planning',
+    intent_type: 'new_trip',
     needs_flights: true,
     needs_hotels: true,
     needs_weather: true,
@@ -50,43 +50,43 @@ describe('neutral state', () => {
     expect(showsPipeline('planning')).toBe(true);
     expect(showsPipeline('routing')).toBe(false);
     expect(showsPipeline('advising')).toBe(false);
-    expect(showsPipeline('guardrail')).toBe(false);
+    expect(showsPipeline('quick_reply')).toBe(false);
   });
 });
 
-describe('guardrail replies', () => {
-  it.each(['out_of_scope', 'clarification_needed'])(
+describe('quick replies', () => {
+  it.each(['off_topic', 'needs_details'])(
     'never renders the research pipeline for %s',
     (intentType) => {
       const progress = run(
         routerEvent({ intent_type: intentType }),
-        nodeEvent('guardrail_agent'),
+        nodeEvent('quick_reply'),
         { event: 'complete' }
       );
 
-      expect(progress).toEqual({ phase: 'guardrail', tasks: [] });
+      expect(progress).toEqual({ phase: 'quick_reply', tasks: [] });
       expect(getStatusLine(progress.phase)).toBe('Writing a quick reply...');
     }
   );
 
-  it('ignores a scout that reports completion although it never ran', () => {
-    const progress = run(routerEvent({ intent_type: 'out_of_scope' }), nodeEvent('flight_agent'));
+  it('ignores a research step that reports completion although it never ran', () => {
+    const progress = run(routerEvent({ intent_type: 'off_topic' }), nodeEvent('flights'));
 
     expect(progress.tasks).toEqual([]);
   });
 });
 
-describe('advisor answers', () => {
+describe('general questions', () => {
   it('uses a status line instead of a pipeline for a general question', () => {
     const progress = run(
       routerEvent({
-        intent_type: 'general_question',
+        intent_type: 'question',
         needs_flights: false,
         needs_hotels: false,
         needs_weather: false,
         needs_itinerary: false,
       }),
-      nodeEvent('advisor_agent')
+      nodeEvent('advice')
     );
 
     expect(progress).toEqual({ phase: 'advising', tasks: [] });
@@ -95,27 +95,27 @@ describe('advisor answers', () => {
 });
 
 describe('planning pipeline', () => {
-  it('lists the activated scouts and holds the itinerary behind the fan-in', () => {
+  it('lists the activated research steps and holds the itinerary behind the fan-in', () => {
     const progress = run(initialPlanning());
 
     expect(statuses(progress)).toEqual([
-      'flight_scout:in_progress',
-      'stays_curator:in_progress',
-      'climate_intel:in_progress',
-      'journey_architect:pending',
+      'flights:in_progress',
+      'hotels:in_progress',
+      'weather:in_progress',
+      'itinerary:pending',
     ]);
     expect(progress.tasks[3].label).toBe('Itinerary & Trip Plan');
   });
 
-  it('releases the itinerary only when every scout has finished', () => {
-    const progress = run(initialPlanning(), nodeEvent('flight_agent'), nodeEvent('weather_agent'));
+  it('releases the itinerary only when every research step has finished', () => {
+    const progress = run(initialPlanning(), nodeEvent('flights'), nodeEvent('weather'));
 
     expect(progress.tasks[3].status).toBe('pending');
 
-    const scoutsDone = applyStreamEvent(progress, nodeEvent('hotel_agent'));
-    expect(scoutsDone.tasks[3].status).toBe('in_progress');
+    const researchDone = applyStreamEvent(progress, nodeEvent('hotels'));
+    expect(researchDone.tasks[3].status).toBe('in_progress');
 
-    const planned = applyStreamEvent(scoutsDone, nodeEvent('itinerary_agent'));
+    const planned = applyStreamEvent(researchDone, nodeEvent('itinerary'));
     expect(planned.tasks.map((task) => task.status)).toEqual([
       'completed',
       'completed',
@@ -124,71 +124,68 @@ describe('planning pipeline', () => {
     ]);
   });
 
-  it('frees the itinerary regardless of the order the scouts finish in', () => {
+  it('frees the itinerary regardless of the order the research steps finish in', () => {
     const progress = run(
       initialPlanning(),
-      nodeEvent('weather_agent'),
-      nodeEvent('hotel_agent'),
-      nodeEvent('flight_agent')
+      nodeEvent('weather'),
+      nodeEvent('hotels'),
+      nodeEvent('flights')
     );
 
     expect(statuses(progress)).toEqual([
-      'flight_scout:completed',
-      'stays_curator:completed',
-      'climate_intel:completed',
-      'journey_architect:in_progress',
+      'flights:completed',
+      'hotels:completed',
+      'weather:completed',
+      'itinerary:in_progress',
     ]);
   });
 
   it('shows a single itinerary step for a refinement', () => {
     const progress = run(
       routerEvent({
-        intent_type: 'refine_itinerary',
+        intent_type: 'edit_itinerary',
         needs_flights: false,
         needs_hotels: false,
         needs_weather: false,
         needs_itinerary: true,
       }),
-      nodeEvent('scout_fanout'),
-      nodeEvent('flight_agent'),
-      nodeEvent('hotel_agent'),
-      nodeEvent('weather_agent')
+      nodeEvent('research'),
+      nodeEvent('flights'),
+      nodeEvent('hotels'),
+      nodeEvent('weather')
     );
 
-    expect(statuses(progress)).toEqual(['journey_architect:in_progress']);
+    expect(statuses(progress)).toEqual(['itinerary:in_progress']);
     expect(progress.tasks[0].label).toBe('Itinerary & Trip Plan');
   });
 
-  it('shows only the hotel scout and a plan refresh after a stay change', () => {
+  it('shows only the hotel step and a plan refresh after a stay change', () => {
     const progress = run(
       routerEvent({
-        intent_type: 'update_accommodations',
+        intent_type: 'change_hotels',
         needs_flights: false,
         needs_hotels: true,
         needs_weather: false,
         needs_itinerary: false,
       }),
-      nodeEvent('flight_agent'),
-      nodeEvent('weather_agent')
+      nodeEvent('flights'),
+      nodeEvent('weather')
     );
 
-    expect(statuses(progress)).toEqual(['stays_curator:in_progress', 'journey_architect:pending']);
+    expect(statuses(progress)).toEqual(['hotels:in_progress', 'itinerary:pending']);
     expect(progress.tasks[1].label).toBe('Trip Plan');
 
-    const hotelsDone = applyStreamEvent(progress, nodeEvent('hotel_agent'));
-    expect(statuses(hotelsDone)).toEqual([
-      'stays_curator:completed',
-      'journey_architect:in_progress',
-    ]);
+    const hotelsDone = applyStreamEvent(progress, nodeEvent('hotels'));
+    expect(statuses(hotelsDone)).toEqual(['hotels:completed', 'itinerary:in_progress']);
 
-    const planned = applyStreamEvent(hotelsDone, nodeEvent('itinerary_agent'));
+    const planned = applyStreamEvent(hotelsDone, nodeEvent('itinerary'));
     expect(planned.tasks[1].status).toBe('completed');
   });
 
-  it('shows only the flight scout after a transit change', () => {
+  it('shows only the flight step after a transit change', () => {
     const progress = run(
       routerEvent({
-        intent_type: 'update_transit',
+        intent_type: 'change_transit',
         needs_flights: true,
         needs_hotels: false,
         needs_weather: false,
@@ -196,13 +193,13 @@ describe('planning pipeline', () => {
       })
     );
 
-    expect(statuses(progress)).toEqual(['flight_scout:in_progress', 'journey_architect:pending']);
+    expect(statuses(progress)).toEqual(['flights:in_progress', 'itinerary:pending']);
   });
 
-  it('keeps a single plan refresh when no scout is activated', () => {
+  it('keeps a single plan refresh when no research step is activated', () => {
     const progress = run(
       routerEvent({
-        intent_type: 'update_transit',
+        intent_type: 'change_transit',
         needs_flights: false,
         needs_hotels: false,
         needs_weather: false,
@@ -210,12 +207,12 @@ describe('planning pipeline', () => {
       })
     );
 
-    expect(statuses(progress)).toEqual(['journey_architect:in_progress']);
+    expect(statuses(progress)).toEqual(['itinerary:in_progress']);
     expect(progress.tasks[0].label).toBe('Trip Plan');
   });
 
-  it('assumes the scouts run when an older backend sends no flags', () => {
-    const progress = run(routerEvent({ intent_type: 'initial_planning' }));
+  it('assumes the research steps run when an older backend sends no flags', () => {
+    const progress = run(routerEvent({ intent_type: 'new_trip' }));
 
     expect(progress.tasks).toHaveLength(4);
     expect(progress.tasks[0].status).toBe('in_progress');
@@ -234,7 +231,7 @@ describe('run settlement', () => {
   it('marks the running step as failed when the stream errors', () => {
     const progress = run(
       routerEvent({
-        intent_type: 'initial_planning',
+        intent_type: 'new_trip',
         needs_flights: true,
         needs_hotels: false,
         needs_weather: false,
@@ -243,7 +240,7 @@ describe('run settlement', () => {
       { event: 'error', error: 'quota exceeded' }
     );
 
-    expect(statuses(progress)).toEqual(['flight_scout:failed', 'journey_architect:pending']);
+    expect(statuses(progress)).toEqual(['flights:failed', 'itinerary:pending']);
     expect(statuses(interruptProgress(progress))).toEqual(statuses(progress));
   });
 
@@ -265,8 +262,8 @@ describe('reducer purity', () => {
     const progress = run(initialPlanning());
     const snapshot = JSON.stringify(progress);
 
-    applyStreamEvent(progress, nodeEvent('flight_agent'));
-    applyStreamEvent(progress, nodeEvent('itinerary_agent'));
+    applyStreamEvent(progress, nodeEvent('flights'));
+    applyStreamEvent(progress, nodeEvent('itinerary'));
 
     expect(JSON.stringify(progress)).toBe(snapshot);
   });
@@ -274,7 +271,7 @@ describe('reducer purity', () => {
   it('does not mutate the neutral state when routing', () => {
     const neutral = createInitialProgress();
 
-    applyStreamEvent(neutral, routerEvent({ intent_type: 'out_of_scope' }));
+    applyStreamEvent(neutral, routerEvent({ intent_type: 'off_topic' }));
 
     expect(neutral).toEqual({ phase: 'routing', tasks: [] });
   });

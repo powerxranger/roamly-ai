@@ -1,17 +1,17 @@
 """Entry point the API layer calls to run one travel planning request."""
 
-import asyncio
 import uuid
 from collections.abc import AsyncGenerator
+
 from langchain_core.messages import HumanMessage
 
 from src.config.settings import has_llm_key
 from src.db.trips import save_trip_from_result
-from src.graph.graph import get_travel_graph
 from src.graph.state import initial_state
+from src.graph.workflow import get_travel_graph
 
 
-def _verify_llm_configured():
+def _require_api_key():
     if not has_llm_key():
         raise ValueError(
             "No LLM API keys found. Please set DEEPSEEK_API_KEY or "
@@ -19,7 +19,63 @@ def _verify_llm_configured():
         )
 
 
-def _prepare_graph_input(
+# Channel names from before the vocabulary cleanup. Threads checkpointed back
+# then still store these; the current schema hides them, so read the raw blob
+# once when resuming.
+LEGACY_CHANNELS = {
+    "query": "user_query",
+    "flights": "flight_results",
+    "hotels": "hotel_results",
+    "weather": "weather_results",
+    "flight_data": "flight_model",
+    "hotel_data": "hotel_model",
+    "weather_data": "weather_model",
+    "itinerary_days": "itinerary_model",
+    "itinerary_text": "itinerary",
+    "summary": "trip_summary",
+    "history": "followup_history",
+}
+
+
+def _merge_legacy_channels(values: dict, raw: dict) -> dict:
+    """Copy pre-rename channel values onto their current names."""
+    merged = dict(values)
+    for key, legacy in LEGACY_CHANNELS.items():
+        if key not in merged and legacy in raw:
+            merged[key] = raw[legacy]
+    return merged
+
+
+async def _read_raw_channels(graph, config: dict) -> dict:
+    """Read the checkpoint blob, where pre-rename channels are still stored."""
+    checkpointer = getattr(graph, "checkpointer", None)
+    if checkpointer is None:
+        return {}
+    try:
+        saved = await checkpointer.aget_tuple(config)
+    except Exception:
+        return {}
+    if saved is None:
+        return {}
+    return dict((saved.checkpoint or {}).get("channel_values") or {})
+
+
+async def _load_existing_state(graph, config: dict) -> dict:
+    """Return the thread state, including keys written before the rename."""
+    try:
+        snapshot = await graph.aget_state(config)
+    except Exception:
+        return {}
+
+    values = dict(snapshot.values) if snapshot and snapshot.values else {}
+    if values.get("query"):
+        return values
+
+    merged = _merge_legacy_channels(values, await _read_raw_channels(graph, config))
+    return merged if merged.get("query") else {}
+
+
+def _build_input(
     user_input: str,
     existing_state: dict | None,
     user_id: str,
@@ -34,30 +90,30 @@ def _prepare_graph_input(
                 "This conversation belongs to a different profile."
             )
 
-        followup_history = list(existing_state.get("followup_history", []))
-        followup_history.append(user_input)
+        history = list(existing_state.get("history", []))
+        history.append(user_input)
 
         return {
             "messages": [HumanMessage(content=user_input)],
-            "user_query": user_input,
+            "query": user_input,
             "user_id": user_id,
             "destination": existing_state.get("destination", ""),
             "origin": existing_state.get("origin", ""),
             "travel_dates": existing_state.get("travel_dates"),
-            "flight_results": existing_state.get("flight_results", ""),
-            "hotel_results": existing_state.get("hotel_results", ""),
-            "weather_results": existing_state.get("weather_results", ""),
-            "itinerary": existing_state.get("itinerary", ""),
-            "flight_model": existing_state.get("flight_model"),
-            "hotel_model": existing_state.get("hotel_model"),
-            "itinerary_model": existing_state.get("itinerary_model"),
-            "weather_model": existing_state.get("weather_model"),
-            "trip_summary": existing_state.get("trip_summary", ""),
+            "flights": existing_state.get("flights", ""),
+            "hotels": existing_state.get("hotels", ""),
+            "weather": existing_state.get("weather", ""),
+            "itinerary_text": existing_state.get("itinerary_text", ""),
+            "flight_data": existing_state.get("flight_data"),
+            "hotel_data": existing_state.get("hotel_data"),
+            "itinerary_days": existing_state.get("itinerary_days"),
+            "weather_data": existing_state.get("weather_data"),
+            "summary": existing_state.get("summary", ""),
             "estimated_budget": existing_state.get("estimated_budget", ""),
             "recommendations": existing_state.get("recommendations", []),
             "followup_suggestions": existing_state.get("followup_suggestions", []),
             "plan": existing_state.get("plan"),
-            "followup_history": followup_history,
+            "history": history,
             "llm_calls": 0,
             "response_type": "plan",
         }
@@ -65,7 +121,7 @@ def _prepare_graph_input(
     return initial_state(user_input, user_id)
 
 
-def _format_run_result(thread_id: str, result: dict, run_llm_calls: int | None = None) -> dict:
+def _build_response(thread_id: str, result: dict, run_llm_calls: int | None = None) -> dict:
     """Format the graph execution state into the API response dictionary."""
     final_answer = result["messages"][-1].content
     calls = run_llm_calls if run_llm_calls is not None else result.get("llm_calls", 0)
@@ -79,26 +135,26 @@ def _format_run_result(thread_id: str, result: dict, run_llm_calls: int | None =
         "success": True,
         "thread_id": thread_id,
         "response_type": result.get("response_type", "plan"),
-        "query": result.get("user_query", ""),
+        "query": result.get("query", ""),
         "answer": final_answer,
         "plan": result.get("plan"),
         "destination": result.get("destination", ""),
-        "flight_results": result.get("flight_results", ""),
-        "hotel_results": result.get("hotel_results", ""),
-        "weather_results": result.get("weather_results", ""),
-        "itinerary": result.get("itinerary", ""),
+        "flight_results": result.get("flights", ""),
+        "hotel_results": result.get("hotels", ""),
+        "weather_results": result.get("weather", ""),
+        "itinerary": result.get("itinerary_text", ""),
         "followup_suggestions": suggestions,
         "llm_calls": calls,
     }
 
 
-async def arun_travel_agent(
+async def run_travel_agent(
     user_input: str,
     thread_id: str | None = None,
     user_id: str | None = None,
 ) -> dict:
     """Async entry point running graph nodes in parallel."""
-    _verify_llm_configured()
+    _require_api_key()
 
     if not user_id:
         raise PermissionError("A guest profile is required.")
@@ -114,18 +170,10 @@ async def arun_travel_agent(
 
     graph = get_travel_graph()
 
-    existing_state = None
-    initial_llm_calls = 0
-    try:
-        existing_snapshot = await graph.aget_state(config)
-        if existing_snapshot and existing_snapshot.values and existing_snapshot.values.get("user_query"):
-            existing_state = existing_snapshot.values
-            initial_llm_calls = existing_state.get("llm_calls", 0)
-    except Exception:
-        existing_state = None
-        initial_llm_calls = 0
+    existing_state = await _load_existing_state(graph, config)
+    initial_llm_calls = existing_state.get("llm_calls", 0) if existing_state else 0
 
-    input_data = _prepare_graph_input(user_input, existing_state, user_id)
+    input_data = _build_input(user_input, existing_state, user_id)
 
     result = await graph.ainvoke(
         input_data,
@@ -133,18 +181,18 @@ async def arun_travel_agent(
     )
 
     run_llm_calls = max(result.get("llm_calls", 0) - initial_llm_calls, 0)
-    formatted = _format_run_result(thread_id, result, run_llm_calls=run_llm_calls)
+    formatted = _build_response(thread_id, result, run_llm_calls=run_llm_calls)
     await save_trip_from_result(formatted, user_id)
     return formatted
 
 
-async def astream_travel_agent(
+async def stream_travel_agent(
     user_input: str,
     thread_id: str | None = None,
     user_id: str | None = None,
 ) -> AsyncGenerator[dict, None]:
     """Async generator yielding real-time execution events as nodes complete in LangGraph."""
-    _verify_llm_configured()
+    _require_api_key()
 
     if not user_id:
         raise PermissionError("A guest profile is required.")
@@ -160,18 +208,10 @@ async def astream_travel_agent(
 
     graph = get_travel_graph()
 
-    existing_state = None
-    initial_llm_calls = 0
-    try:
-        existing_snapshot = await graph.aget_state(config)
-        if existing_snapshot and existing_snapshot.values and existing_snapshot.values.get("user_query"):
-            existing_state = existing_snapshot.values
-            initial_llm_calls = existing_state.get("llm_calls", 0)
-    except Exception:
-        existing_state = None
-        initial_llm_calls = 0
+    existing_state = await _load_existing_state(graph, config)
+    initial_llm_calls = existing_state.get("llm_calls", 0) if existing_state else 0
 
-    input_data = _prepare_graph_input(user_input, existing_state, user_id)
+    input_data = _build_input(user_input, existing_state, user_id)
 
     yield {
         "event": "start",
@@ -180,33 +220,33 @@ async def astream_travel_agent(
 
     async for chunk in graph.astream(input_data, config=config, stream_mode="updates"):
         for node_name, node_update in chunk.items():
-            if node_name == "router_agent":
+            if node_name == "router":
                 node_update = node_update or {}
                 intent = node_update.get("intent") or {}
                 yield {
                     "event": "node_complete",
-                    "node": "router_agent",
-                    "intent_type": intent.get("intent_type", "initial_planning"),
+                    "node": "router",
+                    "intent_type": intent.get("intent_type", "new_trip"),
                     "destination": node_update.get("destination", ""),
                     "origin": node_update.get("origin", ""),
-                    # Same activation flags the scout agents read, so clients can
-                    # show the pipeline that will really run instead of guessing.
+                    # Same activation flags the research steps read, so clients
+                    # can show the pipeline that will really run.
                     "needs_flights": bool(intent.get("needs_flights", True)),
                     "needs_hotels": bool(intent.get("needs_hotels", True)),
                     "needs_weather": bool(intent.get("needs_weather", True)),
                     "needs_itinerary": bool(intent.get("needs_itinerary", True)),
                 }
-            elif node_name == "scout_fanout":
+            elif node_name == "research":
                 yield {
                     "event": "node_complete",
-                    "node": "scout_fanout",
+                    "node": "research",
                 }
-            elif node_name in ("flight_agent", "hotel_agent", "weather_agent"):
+            elif node_name in ("flights", "hotels", "weather"):
                 yield {
                     "event": "node_complete",
                     "node": node_name,
                 }
-            elif node_name in ("itinerary_agent", "guardrail_agent", "advisor_agent"):
+            elif node_name in ("itinerary", "quick_reply", "advice"):
                 yield {
                     "event": "node_complete",
                     "node": node_name,
@@ -215,19 +255,10 @@ async def astream_travel_agent(
     final_snapshot = await graph.aget_state(config)
     final_values = final_snapshot.values if final_snapshot else {}
     run_llm_calls = max(final_values.get("llm_calls", 0) - initial_llm_calls, 0)
-    formatted_result = _format_run_result(thread_id, final_values, run_llm_calls=run_llm_calls)
+    formatted_result = _build_response(thread_id, final_values, run_llm_calls=run_llm_calls)
     await save_trip_from_result(formatted_result, user_id)
 
     yield {
         "event": "complete",
         "result": formatted_result,
     }
-
-
-def run_travel_agent(
-    user_input: str,
-    thread_id: str | None = None,
-    user_id: str | None = None,
-) -> dict:
-    """Synchronous convenience wrapper around arun_travel_agent."""
-    return asyncio.run(arun_travel_agent(user_input, thread_id, user_id))

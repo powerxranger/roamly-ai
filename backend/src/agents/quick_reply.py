@@ -1,14 +1,14 @@
-"""Guardrail Agent: handles out-of-scope and ambiguous requests with dynamic LLM-generated guidance."""
+"""Quick reply step: answers off-topic and ambiguous messages with a short reply."""
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from src.clients.llm import get_llm
-from src.config.settings import LLM_MAX_TOKENS_GUARDRAIL
-from src.graph.state import TravelState
-from src.utils.async_utils import bump_llm_calls
+from src.config.settings import LLM_MAX_TOKENS_QUICK_REPLY
+from src.graph.state import TripState
+from src.utils.llm_calls import count_llm_calls
 
 
-GUARDRAIL_SYSTEM_PROMPT = """You are Roamly AI's travel planning guide and boundary assistant.
+QUICK_REPLY_PROMPT = """You are Roamly's travel planning assistant.
 Respond conversationally, helpfully, and concisely to the user's message.
 
 Guidelines:
@@ -32,32 +32,32 @@ Guidelines:
 Tone: Friendly, concise, practical. Do not use em dashes."""
 
 
-async def guardrail_agent(state: TravelState) -> dict:
-    """Returns a dynamically generated conversational boundary or clarification response with zero hardcoding."""
+async def quick_reply(state: TripState) -> dict:
+    """Return a short conversational reply or a clarifying question."""
     intent = state.get("intent") or {}
-    custom_msg = intent.get("guardrail_message")
+    custom_msg = intent.get("reply_message")
 
-    # If the semantic router already generated a tailored message, use it directly
+    # The router may already have written the reply.
     if custom_msg and custom_msg.strip():
         return {
             "messages": [AIMessage(content=custom_msg.strip())],
             "response_type": "conversation",
         }
 
-    # Otherwise, dynamically generate via LLM with zero hardcoded templates
-    user_query = state.get("user_query", "")
+    # Otherwise write it with the LLM.
+    query = state.get("query", "")
     try:
-        llm = get_llm(max_tokens=LLM_MAX_TOKENS_GUARDRAIL)
+        llm = get_llm(max_tokens=LLM_MAX_TOKENS_QUICK_REPLY)
         response = await llm.ainvoke([
-            SystemMessage(content=GUARDRAIL_SYSTEM_PROMPT),
-            HumanMessage(content=user_query),
+            SystemMessage(content=QUICK_REPLY_PROMPT),
+            HumanMessage(content=query),
         ])
         content = response.content if hasattr(response, "content") else str(response)
     except Exception as e:
-        raise RuntimeError(f"GuardrailAgent failed to process query '{user_query}': {e}") from e
+        raise RuntimeError(f"QuickReply failed to process query '{query}': {e}") from e
 
     return {
         "messages": [AIMessage(content=content)],
         "response_type": "conversation",
-        "llm_calls": bump_llm_calls(state),
+        "llm_calls": count_llm_calls(),
     }

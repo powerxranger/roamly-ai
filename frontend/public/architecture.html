@@ -6,7 +6,7 @@
     <title>Roamly — System Architecture</title>
     <meta
       name="description"
-      content="How Roamly's multi-agent travel planner works: LangGraph routing, parallel research scouts, MCP integrations, model fallback, and durable state."
+      content="How Roamly's multi-agent travel planner works: LangGraph routing, parallel research steps, MCP integrations, model fallback, and durable state."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -668,9 +668,9 @@
         <h1>One request,<br /><em>three paths.</em></h1>
         <p class="lede">
           Roamly is a multi-agent travel planner built on LangGraph. A semantic
-          router decides whether a message needs a guardrail, a fast local
-          answer, or a full research plan. Planning fans out to three scouts in
-          parallel, then a barrier fan-in synthesizes the itinerary.
+          router decides whether a message needs a quick reply, a fast local
+          answer, or a full research plan. Planning fans out to three research
+          steps in parallel, then a barrier synthesizes the itinerary.
         </p>
         <div class="meta">
           <span class="chip">LangGraph</span>
@@ -722,7 +722,7 @@
             </div>
             <div class="pipe-link"><span>ainvoke</span></div>
             <div class="pipe-node accent">
-              <span class="kicker">Supervisor</span>
+              <span class="kicker">Router</span>
               <strong>Semantic Router</strong>
               <small>Classifies intent, extracts destination and origin, then picks a path.</small>
             </div>
@@ -731,13 +731,13 @@
           <p class="section-note" style="margin-top: 16px;">
             A planning quota gate sits between the router and these three paths:
             it charges only planning and refinement runs, not greetings or
-            advisor Q&amp;A.
+            advice Q&amp;A.
           </p>
 
           <div class="paths">
             <article class="path">
               <span class="path-kicker">Path 01 · out of scope</span>
-              <h3>Guardrail</h3>
+              <h3>Quick reply</h3>
               <p>
                 Off-topic messages, prompt injection, vague regions, or a missing
                 departure city get a short, helpful clarification instead of a
@@ -746,7 +746,7 @@
               <div class="path-flow">
                 <span class="flow-pill">Router</span>
                 <span class="flow-arrow">→</span>
-                <span class="flow-pill strong">Guardrail</span>
+                <span class="flow-pill strong">Quick reply</span>
                 <span class="flow-arrow">→</span>
                 <span class="flow-pill">END</span>
               </div>
@@ -754,7 +754,7 @@
 
             <article class="path">
               <span class="path-kicker">Path 02 · local Q&amp;A</span>
-              <h3>Advisor</h3>
+              <h3>Advice</h3>
               <p>
                 Food, neighborhoods, and follow-up questions are answered from the
                 active itinerary plus a fresh Tavily search, without re-running the
@@ -763,7 +763,7 @@
               <div class="path-flow">
                 <span class="flow-pill">Router</span>
                 <span class="flow-arrow">→</span>
-                <span class="flow-pill strong">Advisor</span>
+                <span class="flow-pill strong">Advice</span>
                 <span class="flow-arrow">→</span>
                 <span class="flow-pill">END</span>
               </div>
@@ -773,7 +773,7 @@
               <span class="path-kicker">Path 03 · plan or modify</span>
               <h3>Research &amp; synthesize</h3>
               <p>
-                Flight, hotel, and weather scouts run in parallel. The itinerary
+                The flights, hotels, and weather steps run in parallel. The itinerary
                 agent waits at a fan-in barrier, then emits the full structured
                 plan, budget, and follow-up suggestions.
               </p>
@@ -797,7 +797,7 @@
               <h2>The agents</h2>
               <p class="section-note">
                 Seven nodes, one shared typed state. Each agent returns a partial
-                update; LangGraph merges it into <span class="mono">TravelState</span>.
+                update; LangGraph merges it into <span class="mono">TripState</span>.
               </p>
             </div>
           </div>
@@ -806,29 +806,29 @@
             <article class="agent">
               <div class="agent-top"><h3>Router</h3><span class="agent-num">01</span></div>
               <p>
-                Converts free text into a structured <span class="mono">TravelIntent</span>:
+                Converts free text into a structured <span class="mono">Intent</span>:
                 destination, origin, dates, budget signals, and intent type. No
                 keyword matching.
               </p>
-              <code>src/agents/router_agent.py</code>
+              <code>src/agents/router.py</code>
             </article>
 
             <article class="agent">
-              <div class="agent-top"><h3>Guardrail</h3><span class="agent-num">02</span></div>
+              <div class="agent-top"><h3>Quick reply</h3><span class="agent-num">02</span></div>
               <p>
                 Declines non-travel work, narrows continents into concrete routes,
                 and asks for the missing departure city before any research begins.
               </p>
-              <code>src/agents/guardrail_agent.py</code>
+              <code>src/agents/quick_reply.py</code>
             </article>
 
             <article class="agent">
-              <div class="agent-top"><h3>Advisor</h3><span class="agent-num">03</span></div>
+              <div class="agent-top"><h3>Advice</h3><span class="agent-num">03</span></div>
               <p>
                 Grounded local recommendations and travel Q&amp;A. Reads the current
                 plan, adds a targeted search, and answers in one fast hop.
               </p>
-              <code>src/agents/advisor_agent.py</code>
+              <code>src/agents/advice.py</code>
             </article>
 
             <article class="agent">
@@ -837,16 +837,16 @@
                 Compares air, rail, and road options with fares, durations,
                 terminals, and a recommended mode for the route.
               </p>
-              <code>src/agents/flight_agent.py</code>
+              <code>src/agents/flights.py</code>
             </article>
 
             <article class="agent">
-              <div class="agent-top"><h3>Hotel scout</h3><span class="agent-num">05</span></div>
+              <div class="agent-top"><h3>Hotels</h3><span class="agent-num">05</span></div>
               <p>
                 Finds three stays across luxury, boutique, and value tiers, with
                 nightly prices, neighborhoods, and amenities.
               </p>
-              <code>src/agents/hotel_agent.py</code>
+              <code>src/agents/hotels.py</code>
             </article>
 
             <article class="agent">
@@ -855,16 +855,16 @@
                 Extracts the primary city, calls the local OpenWeather FastMCP
                 server, and returns current conditions plus a multi-day forecast.
               </p>
-              <code>src/agents/weather_agent.py</code>
+              <code>src/agents/weather.py</code>
             </article>
 
             <article class="agent">
               <div class="agent-top"><h3>Itinerary</h3><span class="agent-num">07</span></div>
               <p>
-                The fan-in barrier. Waits for all three scouts, then synthesizes the
+                The fan-in barrier. Waits for all three research steps, then synthesizes the
                 day-by-day plan, total budget, packing notes, and suggestions.
               </p>
-              <code>src/agents/itinerary_agent.py</code>
+              <code>src/agents/itinerary.py</code>
             </article>
           </div>
         </section>
@@ -901,7 +901,7 @@
                   destinations and still falls back to an emoji tile.
                 </li>
                 <li>
-                  Tool failures degrade to an empty result for that scout, so the
+                  Tool failures degrade to an empty result for that research step, so the
                   itinerary can still be produced.
                 </li>
               </ul>
@@ -948,7 +948,7 @@
 
           <div class="split">
             <div class="panel">
-              <h3>TravelState</h3>
+              <h3>TripState</h3>
               <p>A single TypedDict flows through every node.</p>
               <ul class="list">
                 <li>
@@ -957,10 +957,10 @@
                 </li>
                 <li>
                   Structured fields (<span class="mono">intent</span>,
-                  <span class="mono">flight_model</span>,
-                  <span class="mono">hotel_model</span>,
-                  <span class="mono">weather_model</span>,
-                  <span class="mono">itinerary_model</span>) replace text scraping.
+                  <span class="mono">flight_data</span>,
+                  <span class="mono">hotel_data</span>,
+                  <span class="mono">weather_data</span>,
+                  <span class="mono">itinerary_days</span>) replace text scraping.
                 </li>
                 <li>
                   Follow-ups reuse the stored itinerary, so a request like "swap to
@@ -1031,7 +1031,7 @@
                 <tr>
                   <td><strong>Tavily or weather</strong></td>
                   <td>Tool error or empty payload</td>
-                  <td>Return an empty research field for that scout; the itinerary still synthesizes.</td>
+                  <td>Return an empty research field for that step; the itinerary still synthesizes.</td>
                 </tr>
                 <tr>
                   <td><strong>Database store</strong></td>
@@ -1056,7 +1056,7 @@
                 <tr>
                   <td><strong>Demo quota</strong></td>
                   <td>Guest or IP exhausts a window</td>
-                  <td>429 with <span class="mono">Retry-After</span>. A generous message gate runs first; the planning quota is charged after the router, so greetings and advisor Q&amp;A do not consume it. A global daily ceiling is the cost backstop.</td>
+                  <td>429 with <span class="mono">Retry-After</span>. A generous message gate runs first; the planning quota is charged after the router, so greetings and advice do not consume it. A global daily ceiling is the cost backstop.</td>
                 </tr>
               </tbody>
             </table>
