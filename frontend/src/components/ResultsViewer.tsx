@@ -491,7 +491,6 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
             destination={parsedPlan.destinationTitle}
             travelDates={parsedPlan.travelDates}
             nights={stayNights}
-            rawText={data.hotel_results}
           />
         )}
 

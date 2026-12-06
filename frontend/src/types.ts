@@ -259,7 +259,6 @@ export interface ParsedWeatherInfo {
   temperature?: string;
   forecastSummary?: string;
   packingList: string[];
-  source?: string;
   rawText: string;
 }
 
