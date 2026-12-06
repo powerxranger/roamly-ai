@@ -5,7 +5,7 @@ import {
   CloudSun,
   Copy,
   Check,
-  Download
+  Printer
 } from 'lucide-react';
 import { ParsedTripPlan, TravelSuccessResponse } from '../types';
 
@@ -41,16 +41,19 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
     }
   };
 
-  const handleDownload = () => {
-    const blob = new Blob([buildPlanText()], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `roamly-${plan.destinationTitle.toLowerCase().replace(/[^a-z0-9]/g, '-')}-plan.md`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+  const handlePrint = () => {
+    const previousTitle = document.title;
+    document.title = `${plan.destinationTitle} — Roamly itinerary`;
+
+    const restoreTitle = () => {
+      document.title = previousTitle;
+      window.removeEventListener('afterprint', restoreTitle);
+    };
+
+    window.addEventListener('afterprint', restoreTitle);
+    window.print();
+    // Safari sometimes skips afterprint; restore the title regardless.
+    window.setTimeout(restoreTitle, 1500);
   };
 
   return (
@@ -91,7 +94,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
         </div>
 
         {/* Actions */}
-        <div className="flex w-full flex-row items-center gap-2.5 self-start lg:w-auto lg:flex-col lg:items-end">
+        <div className="flex w-full flex-row items-center gap-2.5 self-start print:hidden lg:w-auto lg:flex-col lg:items-end">
           <button
             type="button"
             onClick={handleCopy}
@@ -115,11 +118,12 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
 
           <button
             type="button"
-            onClick={handleDownload}
+            onClick={handlePrint}
+            title="Opens the print dialog; choose Save as PDF"
             className="flex flex-1 items-center justify-center gap-2 rounded-full border border-terracotta bg-terracotta px-4 py-2.5 text-xs font-semibold text-cream transition hover:bg-[#8F371A] lg:flex-none"
           >
-            <Download className="h-3.5 w-3.5" />
-            <span className="whitespace-nowrap">Export .md</span>
+            <Printer aria-hidden="true" className="h-3.5 w-3.5" />
+            <span className="whitespace-nowrap">Save as PDF</span>
           </button>
         </div>
       </div>

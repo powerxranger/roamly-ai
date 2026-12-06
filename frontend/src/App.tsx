@@ -14,8 +14,10 @@ import { TechSpecsDrawer } from './components/TechSpecsDrawer';
 import { TripsDrawer } from './components/TripsDrawer';
 import { UserMessageCard } from './components/UserMessageCard';
 import { AssistantMessageCard } from './components/AssistantMessageCard';
+import { PrintablePlan } from './components/PrintablePlan';
 import { ChatMessage, StreamEvent, TravelSuccessResponse } from './types';
 import { checkHealth, planTravelStream, ApiError, getTrip, ensureGuestToken } from './api';
+import { parseTripResponse } from './utils/parser';
 import {
   applyStreamEvent,
   completeProgress,
@@ -54,6 +56,20 @@ export const App: React.FC = () => {
 
   const latestAssistantMessage = [...messages].reverse().find(m => m.role === 'assistant');
   const latestResults = latestAssistantMessage?.data;
+
+  const printPlan = React.useMemo(() => {
+    const assistant = [...messages].reverse().find(
+      (message) => message.role === 'assistant' && message.data?.plan
+    );
+    if (!assistant?.data) return null;
+
+    const index = messages.indexOf(assistant);
+    const queryForPlan =
+      [...messages.slice(0, index)].reverse().find((message) => message.role === 'user')?.content || '';
+    const baseQuery = messages.find((message) => message.role === 'user')?.content || queryForPlan;
+
+    return parseTripResponse(queryForPlan, assistant.data, baseQuery);
+  }, [messages]);
 
   // Reopen a saved trip, restoring the full transcript rather than one turn.
   const loadTrip = React.useCallback(async (tripThreadId: string) => {
@@ -284,7 +300,7 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-paper font-sans text-ink relative isolate">
+    <div className="flex min-h-screen flex-col bg-paper font-sans text-ink relative isolate print:bg-white">
 
       <a
         href="#main-content"
@@ -342,7 +358,7 @@ export const App: React.FC = () => {
         tabIndex={-1}
         aria-label="Trip planner"
         aria-busy={isProcessing}
-        className={`flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 transition-all duration-500 scroll-mt-24 outline-none ${
+        className={`flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 transition-all duration-500 scroll-mt-24 outline-none print:hidden ${
           hasStarted ? 'py-6 sm:py-8 pb-36' : 'flex flex-col items-center justify-center min-h-[calc(100vh-5rem)] py-12'
         }`}
       >
@@ -560,11 +576,13 @@ export const App: React.FC = () => {
 
       </main>
 
+      {printPlan && <PrintablePlan plan={printPlan} />}
+
       {/* ==================================================================== */}
       {/* FLOATING BOTTOM CHAT DOCK (Always available when conversation is active) */}
       {/* ==================================================================== */}
       {hasStarted && (
-        <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 w-full max-w-3xl px-4 z-40 animate-in slide-in-from-bottom-6 duration-300">
+        <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 w-full max-w-3xl px-4 z-40 animate-in slide-in-from-bottom-6 duration-300 print:hidden">
           <form
             onSubmit={(e) => { e.preventDefault(); handlePlanTrip(); }}
             className="flex items-center gap-2 rounded-full border border-line bg-cream p-2 shadow-paper transition focus-within:ring-2 focus-within:ring-terracotta/20 sm:p-2.5"
@@ -601,7 +619,7 @@ export const App: React.FC = () => {
 
       {/* Footer */}
       {!hasStarted && (
-        <footer className="border-t border-line bg-paper/80 py-6 text-center text-xs text-muted">
+        <footer className="border-t border-line bg-paper/80 py-6 text-center text-xs text-muted print:hidden">
           <div className="mx-auto max-w-7xl space-y-1.5 px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col items-center gap-1 text-xs font-medium text-muted sm:flex-row sm:gap-4">
               <span className="font-display text-sm font-semibold text-ink">Roamly</span>

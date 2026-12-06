@@ -57,11 +57,13 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
   ];
 
   return (
-    <div className="w-full space-y-5">
-      <TripHeader plan={parsedPlan} rawResponse={data} />
+    <div className="w-full space-y-5 print:hidden">
+      <div className="print:hidden">
+        <TripHeader plan={parsedPlan} rawResponse={data} />
+      </div>
 
       {/* Tabs */}
-      <div className="overflow-x-auto scrollbar-none rounded-full border border-line bg-cream p-1.5 shadow-paper">
+      <div className="overflow-x-auto scrollbar-none rounded-full border border-line bg-cream p-1.5 shadow-paper print:hidden">
         <nav
           role="tablist"
           aria-label="Trip plan sections"
@@ -117,7 +119,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
         id={`panel-${activeTab}`}
         aria-labelledby={`tab-${activeTab}`}
         tabIndex={0}
-        className="transition-all duration-300"
+        className="transition-all duration-300 print:hidden"
       >
         {activeTab === 'overview' && (
           <div className="space-y-5">
