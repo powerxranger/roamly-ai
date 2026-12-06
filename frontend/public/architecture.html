@@ -1047,6 +1047,74 @@
         color: var(--ink);
       }
 
+      /* Collapsible details */
+      .details {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      details.detail {
+        background: var(--cream);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      details.detail summary {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        align-items: center;
+        gap: 14px;
+        padding: 18px 20px;
+        cursor: pointer;
+        list-style: none;
+      }
+
+      details.detail summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .detail-title {
+        font-family: var(--font-display);
+        font-size: 19px;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+
+      .detail-meta {
+        font-family: var(--font-mono);
+        font-size: 9px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .detail-chev {
+        font-family: var(--font-mono);
+        font-size: 18px;
+        line-height: 1;
+        color: var(--terracotta);
+        transition: transform 0.15s ease;
+      }
+
+      details.detail[open] .detail-chev {
+        transform: rotate(45deg);
+      }
+
+      details.detail[open] summary {
+        border-bottom: 1px solid var(--line);
+      }
+
+      .detail-body {
+        padding: 22px;
+      }
+
+      .detail-body > .subhead:first-of-type {
+        margin-top: 0;
+      }
+
       /* Decisions */
       .decisions {
         display: grid;
@@ -1346,6 +1414,18 @@
           grid-column: 1 / -1;
           margin-top: 4px;
         }
+
+        .detail-meta {
+          display: none;
+        }
+
+        details.detail summary {
+          padding: 15px 16px;
+        }
+
+        .detail-body {
+          padding: 16px;
+        }
       }
 
       @media (max-width: 560px) {
@@ -1557,8 +1637,146 @@
               </article>
             </div>
           </div>
-          <h3 class="subhead">Run the plan</h3>
+        </section>
 
+        <section id="hard-problems">
+          <div class="section-head">
+            <span class="section-index">02</span>
+            <div>
+              <h2>Two hard problems</h2>
+              <p class="section-note">
+                The parts that were not obvious: keeping parallel writes correct,
+                and making two providers agree on one output contract.
+              </p>
+            </div>
+          </div>
+
+          <div class="hard-grid">
+            <article class="hard">
+              <div class="hard-top">
+                <span class="hard-index">Hard problem 01</span>
+                <span class="hard-tag">Concurrency</span>
+              </div>
+              <h3>Three agents, one shared state</h3>
+              <div class="mini-flow" aria-hidden="true">
+                <span class="mini-node">flights</span>
+                <span class="mini-node">hotels</span>
+                <span class="mini-node">weather</span>
+                <span class="mini-arrow">→</span>
+                <span class="mini-node accent">operator.add</span>
+                <span class="mini-arrow">→</span>
+                <span class="mini-node">TripState</span>
+              </div>
+              <div class="hard-blocks">
+                <div class="hard-block">
+                  <span class="hard-label">Problem</span>
+                  <p>
+                    Flights, hotels, and weather finish in any order. Each writes
+                    <span class="mono">messages</span> and
+                    <span class="mono">llm_calls</span> into the same
+                    <span class="mono">TripState</span>. With a plain field update,
+                    the last branch wins: transcripts lose entries and the call
+                    count becomes nondeterministic.
+                  </p>
+                </div>
+                <div class="hard-block">
+                  <span class="hard-label">Fix</span>
+                  <p>
+                    Mark both fields with
+                    <span class="mono">Annotated[..., operator.add]</span> so
+                    LangGraph merges every branch instead of overwriting. A fan-in
+                    barrier then holds the itinerary node until all three research
+                    nodes finish.
+                  </p>
+                </div>
+                <div class="hard-block">
+                  <span class="hard-label">Result</span>
+                  <p>
+                    Every branch contributes once, and the itinerary always starts
+                    from a complete, typed state. The graph structure and routing
+                    are covered by tests, so a missing node or a wrong path fails
+                    before deployment.
+                  </p>
+                </div>
+              </div>
+              <div class="hard-evidence">
+                <a class="evidence-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/graph/state.py" target="_blank" rel="noopener noreferrer">state.py ↗</a>
+                <a class="evidence-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/graph/workflow.py" target="_blank" rel="noopener noreferrer">workflow.py ↗</a>
+                <a class="evidence-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/tests/test_pydantic_architecture.py" target="_blank" rel="noopener noreferrer">graph tests ↗</a>
+              </div>
+            </article>
+
+            <article class="hard">
+              <div class="hard-top">
+                <span class="hard-index">Hard problem 02</span>
+                <span class="hard-tag">Reliability</span>
+              </div>
+              <h3>Two providers, one output contract</h3>
+              <div class="mini-flow" aria-hidden="true">
+                <span class="mini-node">DeepSeek</span>
+                <span class="mini-arrow">→ 429 / timeout →</span>
+                <span class="mini-node accent">Gemini</span>
+                <span class="mini-arrow">→</span>
+                <span class="mini-node">Pydantic schema</span>
+              </div>
+              <div class="hard-blocks">
+                <div class="hard-block">
+                  <span class="hard-label">Problem</span>
+                  <p>
+                    DeepSeek is primary and Gemini is the fallback, but their
+                    structured-output modes differ. DeepSeek’s OpenAI-compatible
+                    endpoint exposes JSON mode, not strict JSON schema, and rejects
+                    <span class="mono">json_object</span> unless the prompt mentions
+                    JSON.
+                  </p>
+                </div>
+                <div class="hard-block">
+                  <span class="hard-label">Fix</span>
+                  <p>
+                    One <span class="mono">get_structured_llm</span> builds
+                    provider-specific runnables: DeepSeek gets Pydantic format
+                    instructions injected into the prompt plus JSON mode; Gemini
+                    gets native JSON schema. Both share the same Pydantic model,
+                    token caps, hard timeouts, and a single fallback chain.
+                  </p>
+                </div>
+                <div class="hard-block">
+                  <span class="hard-label">Result</span>
+                  <p>
+                    A DeepSeek outage costs one retry, not a failed plan. The
+                    fallback still returns the same Pydantic shape, so downstream
+                    nodes never branch on which provider answered.
+                  </p>
+                </div>
+              </div>
+              <div class="hard-evidence">
+                <a class="evidence-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/clients/llm.py" target="_blank" rel="noopener noreferrer">llm.py ↗</a>
+                <a class="evidence-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/tests/test_multi_llm.py" target="_blank" rel="noopener noreferrer">fallback tests ↗</a>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="details">
+          <div class="section-head">
+            <span class="section-index">03</span>
+            <div>
+              <h2>Explore the details</h2>
+              <p class="section-note">
+                Open what you need: the full planning pipeline, the agent
+                inventory, failure modes, deployment, and what comes next.
+              </p>
+            </div>
+          </div>
+
+          <div class="details">
+            <details class="detail">
+              <summary>
+                <span class="detail-title">Inside a planning run</span>
+                <span class="detail-meta">fan-out · barrier · charts</span>
+                <span class="detail-chev" aria-hidden="true">+</span>
+              </summary>
+              <div class="detail-body">
           <div class="run-map">
             <div class="run-node">
               <span class="kicker">1 · classify</span>
@@ -1683,138 +1901,16 @@
               </ul>
             </div>
           </div>
-        </section>
+              </div>
+            </details>
 
-        <section id="hard-problems">
-          <div class="section-head">
-            <span class="section-index">02</span>
-            <div>
-              <h2>Two hard problems</h2>
-              <p class="section-note">
-                The parts that were not obvious: keeping parallel writes correct,
-                and making two providers agree on one output contract.
-              </p>
-            </div>
-          </div>
-
-          <div class="hard-grid">
-            <article class="hard">
-              <div class="hard-top">
-                <span class="hard-index">Hard problem 01</span>
-                <span class="hard-tag">Concurrency</span>
-              </div>
-              <h3>Three agents, one shared state</h3>
-              <div class="mini-flow" aria-hidden="true">
-                <span class="mini-node">flights</span>
-                <span class="mini-node">hotels</span>
-                <span class="mini-node">weather</span>
-                <span class="mini-arrow">→</span>
-                <span class="mini-node accent">operator.add</span>
-                <span class="mini-arrow">→</span>
-                <span class="mini-node">TripState</span>
-              </div>
-              <div class="hard-blocks">
-                <div class="hard-block">
-                  <span class="hard-label">Problem</span>
-                  <p>
-                    Flights, hotels, and weather finish in any order. Each writes
-                    <span class="mono">messages</span> and
-                    <span class="mono">llm_calls</span> into the same
-                    <span class="mono">TripState</span>. With a plain field update,
-                    the last branch wins: transcripts lose entries and the call
-                    count becomes nondeterministic.
-                  </p>
-                </div>
-                <div class="hard-block">
-                  <span class="hard-label">Fix</span>
-                  <p>
-                    Mark both fields with
-                    <span class="mono">Annotated[..., operator.add]</span> so
-                    LangGraph merges every branch instead of overwriting. A fan-in
-                    barrier then holds the itinerary node until all three research
-                    nodes finish.
-                  </p>
-                </div>
-                <div class="hard-block">
-                  <span class="hard-label">Result</span>
-                  <p>
-                    Every branch contributes once, and the itinerary always starts
-                    from a complete, typed state. The graph structure and routing
-                    are covered by tests, so a missing node or a wrong path fails
-                    before deployment.
-                  </p>
-                </div>
-              </div>
-              <div class="hard-evidence">
-                <a class="evidence-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/graph/state.py" target="_blank" rel="noopener noreferrer">state.py ↗</a>
-                <a class="evidence-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/graph/workflow.py" target="_blank" rel="noopener noreferrer">workflow.py ↗</a>
-                <a class="evidence-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/tests/test_pydantic_architecture.py" target="_blank" rel="noopener noreferrer">graph tests ↗</a>
-              </div>
-            </article>
-
-            <article class="hard">
-              <div class="hard-top">
-                <span class="hard-index">Hard problem 02</span>
-                <span class="hard-tag">Reliability</span>
-              </div>
-              <h3>Two providers, one output contract</h3>
-              <div class="mini-flow" aria-hidden="true">
-                <span class="mini-node">DeepSeek</span>
-                <span class="mini-arrow">→ 429 / timeout →</span>
-                <span class="mini-node accent">Gemini</span>
-                <span class="mini-arrow">→</span>
-                <span class="mini-node">Pydantic schema</span>
-              </div>
-              <div class="hard-blocks">
-                <div class="hard-block">
-                  <span class="hard-label">Problem</span>
-                  <p>
-                    DeepSeek is primary and Gemini is the fallback, but their
-                    structured-output modes differ. DeepSeek’s OpenAI-compatible
-                    endpoint exposes JSON mode, not strict JSON schema, and rejects
-                    <span class="mono">json_object</span> unless the prompt mentions
-                    JSON.
-                  </p>
-                </div>
-                <div class="hard-block">
-                  <span class="hard-label">Fix</span>
-                  <p>
-                    One <span class="mono">get_structured_llm</span> builds
-                    provider-specific runnables: DeepSeek gets Pydantic format
-                    instructions injected into the prompt plus JSON mode; Gemini
-                    gets native JSON schema. Both share the same Pydantic model,
-                    token caps, hard timeouts, and a single fallback chain.
-                  </p>
-                </div>
-                <div class="hard-block">
-                  <span class="hard-label">Result</span>
-                  <p>
-                    A DeepSeek outage costs one retry, not a failed plan. The
-                    fallback still returns the same Pydantic shape, so downstream
-                    nodes never branch on which provider answered.
-                  </p>
-                </div>
-              </div>
-              <div class="hard-evidence">
-                <a class="evidence-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/clients/llm.py" target="_blank" rel="noopener noreferrer">llm.py ↗</a>
-                <a class="evidence-link" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/tests/test_multi_llm.py" target="_blank" rel="noopener noreferrer">fallback tests ↗</a>
-              </div>
-            </article>
-          </div>
-        </section>
-
-        <section id="agents-decisions">
-          <div class="section-head">
-            <span class="section-index">03</span>
-            <div>
-              <h2>Agents &amp; decisions</h2>
-              <p class="section-note">
-                Seven nodes share one typed state. The rows are the inventory;
-                the principles are the choices that shape the graph.
-              </p>
-            </div>
-          </div>
-
+            <details class="detail">
+              <summary>
+                <span class="detail-title">Agents, reliability &amp; deployment</span>
+                <span class="detail-meta">7 nodes · failure modes · hosting</span>
+                <span class="detail-chev" aria-hidden="true">+</span>
+              </summary>
+              <div class="detail-body">
           <h3 class="subhead">The seven nodes</h3>
 
           <div class="agent-table">
@@ -1877,19 +1973,8 @@
             <li><strong>One primary, one fallback.</strong> DeepSeek first; Gemini handles 429s and timeouts.</li>
             <li><strong>Postgres in production, SQLite locally.</strong> One repository and connection seam for both engines.</li>
           </ul>
-        </section>
 
-        <section id="reliability">
-          <div class="section-head">
-            <span class="section-index">04</span>
-            <div>
-              <h2>Reliability &amp; deployment</h2>
-              <p class="section-note">
-                What happens when a tool, store, or token fails — and where the
-                app runs.
-              </p>
-            </div>
-          </div>
+                <h3 class="subhead">When a dependency fails</h3>
 
           <div class="resilience">
             <article class="res">
@@ -1979,19 +2064,16 @@
             <span class="chip">Pydantic</span>
             <span class="chip">Postgres</span>
           </div>
-        </section>
+              </div>
+            </details>
 
-        <section id="next">
-          <div class="section-head">
-            <span class="section-index">05</span>
-            <div>
-              <h2>What&rsquo;s next</h2>
-              <p class="section-note">
-                The gaps a production team would close first.
-              </p>
-            </div>
-          </div>
-
+            <details class="detail">
+              <summary>
+                <span class="detail-title">What&rsquo;s next</span>
+                <span class="detail-meta">quotas · tracing · evals</span>
+                <span class="detail-chev" aria-hidden="true">+</span>
+              </summary>
+              <div class="detail-body">
           <div class="roadmap">
             <article class="roadmap-card">
               <span class="tag">Next</span>
@@ -2018,7 +2100,11 @@
               </p>
             </article>
           </div>
+              </div>
+            </details>
+          </div>
         </section>
+
       </main>
 
       <footer>
