@@ -44,6 +44,16 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(trips_db.get_trips_backend(), "uninitialized")
 
+    async def test_ping_reports_the_sqlite_store_is_reachable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                await trips_db.init_trips_db(str(Path(tmp) / "trips.sqlite"))
+                self.assertTrue(await trips_db.ping_trips_db())
+            finally:
+                await trips_db.close_trips_db()
+
+        self.assertFalse(await trips_db.ping_trips_db())
+
     async def test_plan_turns_accumulate_and_update(self):
         with tempfile.TemporaryDirectory() as tmp:
             try:

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import traceback
@@ -13,6 +14,7 @@ from src.clients.checkpointer import (
     close_checkpointer,
     get_checkpointer_backend,
     init_checkpointer,
+    ping_checkpointer,
 )
 from src.clients.destination_images import fetch_destination_image
 from src.db.trips import (
@@ -26,6 +28,7 @@ from src.db.trips import (
     get_user_by_token,
     init_trips_db,
     list_trips,
+    ping_trips_db,
     revoke_share_link,
 )
 from src.config.settings import (
@@ -206,14 +209,30 @@ async def message_guard(
     return user
 
 
-def _storage_health() -> tuple[dict[str, str], bool]:
-    """Return the active storage backends and whether both are usable."""
+async def _ping_ok(ping) -> bool:
+    """Treat a slow or failing ping as unhealthy instead of blocking /health."""
+    try:
+        return await asyncio.wait_for(ping(), timeout=5)
+    except Exception:
+        return False
+
+
+async def _storage_health() -> tuple[dict[str, str], dict[str, bool], bool]:
+    """Return the active storage backends, their live ping, and usability."""
     storage = {
         "trips": get_trips_backend(),
         "checkpoints": get_checkpointer_backend(),
     }
-    healthy = storage["trips"] != "uninitialized" and storage["checkpoints"] != "memory"
-    return storage, healthy
+    database = {
+        "trips": await _ping_ok(ping_trips_db),
+        "checkpoints": await _ping_ok(ping_checkpointer),
+    }
+    healthy = (
+        storage["trips"] != "uninitialized"
+        and storage["checkpoints"] != "memory"
+        and all(database.values())
+    )
+    return storage, database, healthy
 
 
 @app.get("/")
@@ -241,7 +260,7 @@ async def read_config():
     if GEMINI_API_KEY:
         configured_providers.append("Gemini")
 
-    storage, healthy = _storage_health()
+    storage, database, healthy = await _storage_health()
 
     return JSONResponse(
         content={
@@ -249,6 +268,7 @@ async def read_config():
             "healthy": healthy,
             "configured_providers": configured_providers,
             "storage": storage,
+            "database": database,
             "missing": []
             if is_ready
             else ["DEEPSEEK_API_KEY or GEMINI_API_KEY"],
@@ -283,7 +303,7 @@ async def read_config():
 @app.api_route("/health", methods=["GET", "HEAD"])
 async def health_check():
     is_ready = has_llm_key()
-    storage, healthy = _storage_health()
+    storage, database, healthy = await _storage_health()
     return JSONResponse(
         status_code=200 if healthy else 503,
         content={
@@ -291,10 +311,11 @@ async def health_check():
             "message": (
                 "AI Travel Planner API is running"
                 if healthy
-                else "Storage is not initialized; trip history and threads are unavailable."
+                else "Storage ping failed; trip history or threads are unavailable."
             ),
             "ready": is_ready,
             "storage": storage,
+            "database": database,
             "missing": [] if is_ready else ["DEEPSEEK_API_KEY or GEMINI_API_KEY"],
         },
     )

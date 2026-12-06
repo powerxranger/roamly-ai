@@ -142,3 +142,30 @@ def get_checkpointer_backend() -> str:
     if _connection is not None:
         return "sqlite"
     return "memory"
+
+
+async def ping_checkpointer() -> bool:
+    """Round-trip a trivial query against the active checkpoint store."""
+    if _pg_pool is not None:
+        try:
+            async with _pg_pool.connection() as conn:
+                cursor = await conn.execute("SELECT 1")
+                await cursor.fetchone()
+                await cursor.close()
+            return True
+        except Exception as exc:
+            print(f"[Checkpointer] Health ping failed: {exc}")
+            return False
+
+    if _connection is not None:
+        try:
+            cursor = await _connection.execute("SELECT 1")
+            await cursor.fetchone()
+            await cursor.close()
+            await _connection.rollback()
+            return True
+        except Exception as exc:
+            print(f"[Checkpointer] Health ping failed: {exc}")
+            return False
+
+    return False
