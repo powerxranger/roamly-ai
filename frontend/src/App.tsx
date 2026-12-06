@@ -16,7 +16,14 @@ import { UserMessageCard } from './components/UserMessageCard';
 import { AssistantMessageCard } from './components/AssistantMessageCard';
 import { PrintablePlan } from './components/PrintablePlan';
 import { ChatMessage, StreamEvent, TravelSuccessResponse } from './types';
-import { checkHealth, planTravelStream, ApiError, getTrip, ensureGuestToken } from './api';
+import {
+  checkHealth,
+  planTravelStream,
+  ApiError,
+  getTrip,
+  ensureGuestToken,
+  isAbortError,
+} from './api';
 import { parseTripResponse } from './utils/parser';
 import {
   applyStreamEvent,
@@ -48,6 +55,17 @@ export const App: React.FC = () => {
 
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const hydratedRef = useRef(false);
+  const activeRequestRef = useRef<AbortController | null>(null);
+
+  // Stop a stream that is still filling the previous conversation. Without
+  // this, a request that finishes after "New Trip" appends its answer to the
+  // freshly cleared chat and leaves the loading state running.
+  const cancelActiveRequest = React.useCallback(() => {
+    activeRequestRef.current?.abort();
+    activeRequestRef.current = null;
+  }, []);
+
+  useEffect(() => () => cancelActiveRequest(), [cancelActiveRequest]);
 
   // When user has submitted a query or messages exist, switch from centered landing to active chat mode
   const hasStarted = messages.length > 0 || isProcessing || !!error;
@@ -76,6 +94,11 @@ export const App: React.FC = () => {
 
   // Reopen a saved trip, restoring the full transcript rather than one turn.
   const loadTrip = React.useCallback(async (tripThreadId: string) => {
+    // Opening another trip replaces the current conversation, so drop any
+    // request still streaming into it.
+    cancelActiveRequest();
+    setIsProcessing(false);
+
     try {
       const trip = await getTrip(tripThreadId);
 
@@ -149,7 +172,7 @@ export const App: React.FC = () => {
       }
       throw err;
     }
-  }, []);
+  }, [cancelActiveRequest]);
 
   // Keep the active thread id across refreshes so a reload can resume it.
   useEffect(() => {
@@ -218,11 +241,15 @@ export const App: React.FC = () => {
   }, [messages.length, isProcessing, pipelineVisible]);
 
   const handleResetTrip = () => {
+    // Cancel the in-flight request first so its late answer cannot land in the
+    // new, empty trip (and so the loading state clears immediately).
+    cancelActiveRequest();
     setMessages([]);
     setError(null);
     setQuery('');
     setThreadId(null);
     setProgress(createInitialProgress());
+    setIsProcessing(false);
     setIsTripsOpen(false);
   };
 
@@ -240,6 +267,9 @@ export const App: React.FC = () => {
     setError(null);
     setIsProcessing(true);
     setQuery(''); // Clear input for next prompt
+
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
 
     if (!isRetry) {
       const newUserMessage: ChatMessage = {
@@ -264,8 +294,15 @@ export const App: React.FC = () => {
           message: textToSubmit,
           thread_id: threadId,
         },
-        handleStreamEvent
+        handleStreamEvent,
+        controller.signal
       );
+
+      // The request may have finished just after being cancelled or replaced;
+      // ignore the stale result rather than writing it into the new trip.
+      if (controller.signal.aborted || activeRequestRef.current !== controller) {
+        return;
+      }
 
       setProgress(completeProgress);
       setThreadId(response.thread_id);
@@ -281,6 +318,12 @@ export const App: React.FC = () => {
       setMessages(prev => [...prev, newAssistantMessage]);
 
     } catch (err: unknown) {
+      // Cancelled requests are expected when starting a new trip or opening
+      // another one; they must not surface as planning errors.
+      if (isAbortError(err) || controller.signal.aborted) {
+        return;
+      }
+
       let message = 'An unexpected error occurred while creating your travel plan.';
       if (err instanceof ApiError) {
         message = err.message;
@@ -291,7 +334,11 @@ export const App: React.FC = () => {
       setError(message);
       setProgress(interruptProgress);
     } finally {
-      setIsProcessing(false);
+      // Only the request that is still current may clear the loading state.
+      if (activeRequestRef.current === controller) {
+        activeRequestRef.current = null;
+        setIsProcessing(false);
+      }
     }
   };
 
