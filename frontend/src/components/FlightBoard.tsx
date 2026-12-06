@@ -15,9 +15,10 @@ import { ParsedFlightInfo } from '../types';
 interface FlightBoardProps {
   flights: ParsedFlightInfo;
   destination: string;
+  printMode?: boolean;
 }
 
-export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination }) => {
+export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination, printMode = false }) => {
   const [showRaw, setShowRaw] = useState(false);
 
   // Ground-only route (road/drive or train without flight duration)
@@ -403,19 +404,21 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination }
         )}
 
         {/* Raw toggle */}
-        <div className="mt-6 flex items-center justify-end border-t border-line pt-5">
-          <button
-            type="button"
-            onClick={() => setShowRaw(!showRaw)}
-            className="flex items-center gap-1.5 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
-          >
-            <span>{showRaw ? 'Hide raw transit notes' : 'View full scout notes'}</span>
-            {showRaw ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          </button>
-        </div>
+        {!printMode && (
+          <div className="mt-6 flex items-center justify-end border-t border-line pt-5">
+            <button
+              type="button"
+              onClick={() => setShowRaw(!showRaw)}
+              className="flex items-center gap-1.5 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
+            >
+              <span>{showRaw ? 'Hide raw transit notes' : 'View full scout notes'}</span>
+              {showRaw ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+        )}
       </div>
 
-      {showRaw && (
+      {!printMode && showRaw && (
         <div className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/90">
           {flights.rawText}
         </div>

@@ -57,7 +57,7 @@ export const App: React.FC = () => {
   const latestAssistantMessage = [...messages].reverse().find(m => m.role === 'assistant');
   const latestResults = latestAssistantMessage?.data;
 
-  const printPlan = React.useMemo(() => {
+  const printPreview = React.useMemo(() => {
     const assistant = [...messages].reverse().find(
       (message) => message.role === 'assistant' && message.data?.plan
     );
@@ -68,7 +68,10 @@ export const App: React.FC = () => {
       [...messages.slice(0, index)].reverse().find((message) => message.role === 'user')?.content || '';
     const baseQuery = messages.find((message) => message.role === 'user')?.content || queryForPlan;
 
-    return parseTripResponse(queryForPlan, assistant.data, baseQuery);
+    return {
+      plan: parseTripResponse(queryForPlan, assistant.data, baseQuery),
+      data: assistant.data,
+    };
   }, [messages]);
 
   // Reopen a saved trip, restoring the full transcript rather than one turn.
@@ -573,7 +576,7 @@ export const App: React.FC = () => {
 
       </main>
 
-      {printPlan && <PrintablePlan plan={printPlan} />}
+      {printPreview && <PrintablePlan plan={printPreview.plan} data={printPreview.data} />}
 
       {/* ==================================================================== */}
       {/* FLOATING BOTTOM CHAT DOCK (Always available when conversation is active) */}

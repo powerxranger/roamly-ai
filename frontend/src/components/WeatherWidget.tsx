@@ -13,9 +13,10 @@ import { ParsedWeatherInfo } from '../types';
 interface WeatherWidgetProps {
   weather: ParsedWeatherInfo;
   destination: string;
+  printMode?: boolean;
 }
 
-export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destination }) => {
+export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destination, printMode = false }) => {
   const [checkedItems, setCheckedItems] = useState<Record<number, boolean>>({});
   const [showRaw, setShowRaw] = useState(false);
 
@@ -41,14 +42,16 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
           </h3>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowRaw(!showRaw)}
-          className="flex items-center gap-1 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
-        >
-          <span>{showRaw ? 'Hide raw weather' : 'View full climate data'}</span>
-          {showRaw ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-        </button>
+        {!printMode && (
+          <button
+            type="button"
+            onClick={() => setShowRaw(!showRaw)}
+            className="flex items-center gap-1 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
+          >
+            <span>{showRaw ? 'Hide raw weather' : 'View full climate data'}</span>
+            {showRaw ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -138,29 +141,42 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
                     Smart packing checklist
                   </h4>
                   <p className="text-xs text-muted">
-                    Click items to track packed essentials
+                    {printMode ? 'Packing essentials for this trip' : 'Click items to track packed essentials'}
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-full border border-line bg-paper px-3 py-1.5 text-xs font-semibold text-terracotta">
-                {completedCount}/{totalCount} packed
-              </div>
+              {!printMode && (
+                <div className="rounded-full border border-line bg-paper px-3 py-1.5 text-xs font-semibold text-terracotta">
+                  {completedCount}/{totalCount} packed
+                </div>
+              )}
             </div>
 
             <div className="space-y-2.5 py-6">
               {weather.packingList.map((item, idx) => {
                 const isChecked = !!checkedItems[idx];
+                const itemClass = `flex w-full items-center justify-between gap-3 rounded-xl border p-3.5 text-left ${
+                  isChecked && !printMode
+                    ? 'border-forest/30 bg-forest/10 text-forest line-through opacity-80'
+                    : 'border-line bg-paper text-ink/90'
+                }`;
+
+                if (printMode) {
+                  return (
+                    <div key={idx} className={itemClass}>
+                      <span className="text-xs font-medium sm:text-sm">{item}</span>
+                      <Square aria-hidden="true" className="h-4 w-4 flex-shrink-0 text-muted" />
+                    </div>
+                  );
+                }
+
                 return (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => toggleItem(idx)}
-                    className={`flex w-full items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-all duration-200 ${
-                      isChecked
-                        ? 'border-forest/30 bg-forest/10 text-forest line-through opacity-80'
-                        : 'border-line bg-paper text-ink/90 hover:border-terracotta/30'
-                    }`}
+                    className={`${itemClass} transition-all duration-200 hover:border-terracotta/30`}
                   >
                     <span className="text-xs font-medium sm:text-sm">
                       {item}
@@ -185,7 +201,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
 
       </div>
 
-      {showRaw && weather.rawText && (
+      {!printMode && showRaw && weather.rawText && (
         <div className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/90">
           {weather.rawText}
         </div>

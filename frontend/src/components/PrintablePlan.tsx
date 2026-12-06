@@ -1,165 +1,253 @@
 import React from 'react';
-import { ParsedTripPlan } from '../types';
+import {
+  ArrowRight,
+  Calendar,
+  CloudSun,
+  Compass,
+  Hotel,
+  Moon,
+  Route,
+  Sun,
+  Sunrise,
+} from 'lucide-react';
+import { ParsedTripPlan, TravelSuccessResponse } from '../types';
+import { TripHeader } from './TripHeader';
+import { FlightBoard } from './FlightBoard';
+import { HotelDeck } from './HotelDeck';
+import { WeatherWidget } from './WeatherWidget';
 
 interface PrintablePlanProps {
   plan: ParsedTripPlan;
+  data: TravelSuccessResponse;
 }
 
-const list = (items?: string[]) =>
-  (items || []).map((item) => item.trim()).filter(Boolean).join(' · ');
+const quickCard = (
+  label: React.ReactNode,
+  aside: React.ReactNode,
+  title: string,
+  body?: string,
+  action?: string
+) => (
+  <div className="print-avoid flex flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper">
+    <div>
+      <div className="mb-2 flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-terracotta">
+        <span className="flex items-center gap-1.5">{label}</span>
+        {aside && <span className="font-normal text-muted">{aside}</span>}
+      </div>
+      <h3 className="font-display text-lg font-semibold leading-snug text-ink">{title}</h3>
+      {body && <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">{body}</p>}
+    </div>
+    {action && (
+      <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs font-semibold text-terracotta">
+        <span>{action}</span>
+        <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+      </div>
+    )}
+  </div>
+);
 
-export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan }) => {
+export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
   const generated = new Date().toLocaleDateString(undefined, {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   });
 
+  const firstDay = plan.itineraryDays[0];
+
   return (
     <article className="print-only text-ink">
-      <header className="print-avoid border-b border-line pb-4">
-        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-terracotta">
-          Roamly · Travel plan
-        </p>
-        <h1 className="mt-1 font-display text-3xl font-semibold leading-tight">
-          {plan.origin ? `${plan.origin} to ` : ''}
-          {plan.destinationTitle}
-        </h1>
-        {(plan.durationLabel || plan.estimatedBudget) && (
-          <p className="mt-2 text-sm text-muted">
-            {[plan.durationLabel, plan.estimatedBudget].filter(Boolean).join(' · ')}
-          </p>
-        )}
-        {plan.overviewSummary && (
-          <p className="mt-3 text-sm leading-relaxed text-ink/90">{plan.overviewSummary}</p>
-        )}
-      </header>
+      <TripHeader plan={plan} rawResponse={data} />
 
-      <section className="print-avoid mt-6">
-        <h2 className="font-display text-xl font-semibold">Day-by-day itinerary</h2>
-        <div className="mt-3 space-y-3">
+      <section className="mt-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 print:grid-cols-2">
+          {quickCard(
+            <>
+              <Calendar className="h-3.5 w-3.5" />
+              <span>Itinerary</span>
+            </>,
+            plan.durationLabel,
+            firstDay?.title || 'Day-by-Day Itinerary',
+            firstDay?.morning || firstDay?.rawText.slice(0, 120),
+            'Explore schedule'
+          )}
+          {quickCard(
+            <>
+              <Route className="h-3.5 w-3.5" />
+              <span>{plan.flights.primaryMode ? `Transit (${plan.flights.primaryMode})` : 'Transit & Flights'}</span>
+            </>,
+            plan.flights.fareRange || plan.flights.trainOption?.fareRange,
+            plan.flights.modeRecommendation
+              ? plan.flights.primaryMode
+                ? `Recommended: ${plan.flights.primaryMode}`
+                : plan.flights.duration || 'Transit Route'
+              : plan.flights.duration || 'Transit Information',
+            plan.flights.modeRecommendation ||
+              plan.flights.airlines?.join(', ') ||
+              plan.flights.seasonTips ||
+              '',
+            'View transit details'
+          )}
+          {quickCard(
+            <>
+              <Hotel className="h-3.5 w-3.5" />
+              <span>Stays</span>
+            </>,
+            `${plan.hotels.length} options`,
+            plan.hotels[0]?.name || 'Accommodations',
+            plan.hotels[0]?.location || plan.hotels[0]?.description.slice(0, 120) || '',
+            'Browse stays'
+          )}
+          {quickCard(
+            <>
+              <CloudSun className="h-3.5 w-3.5" />
+              <span>Climate</span>
+            </>,
+            plan.weather.temperature,
+            plan.weather.currentConditions || 'Weather & Packing',
+            plan.weather.forecastSummary ||
+              `${plan.weather.packingList.length} essential items in packing list`,
+            'Check packing list'
+          )}
+        </div>
+      </section>
+
+      <section className="mt-7">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-terracotta">
+              Day-by-day journey
+            </span>
+            <h2 className="font-display text-2xl font-semibold tracking-tight text-ink">
+              Daily itinerary
+            </h2>
+          </div>
+        </div>
+
+        <div className="mt-4 space-y-4">
           {plan.itineraryDays.map((day) => (
-            <div key={day.dayNumber} className="print-avoid rounded-lg border border-line p-4">
-              <h3 className="font-display text-base font-semibold">
-                Day {day.dayNumber}: {day.title}
-              </h3>
-              {day.highlights && day.highlights.length > 0 && (
-                <p className="mt-1 text-xs text-terracotta">{list(day.highlights)}</p>
-              )}
-              <div className="mt-3 space-y-2 text-sm leading-relaxed">
-                {day.morning && (
-                  <p>
-                    <strong>Morning:</strong> {day.morning}
-                  </p>
-                )}
-                {day.afternoon && (
-                  <p>
-                    <strong>Afternoon:</strong> {day.afternoon}
-                  </p>
-                )}
-                {day.evening && (
-                  <p>
-                    <strong>Evening:</strong> {day.evening}
-                  </p>
-                )}
-                {!day.morning && !day.afternoon && !day.evening && day.rawText && (
-                  <p className="whitespace-pre-line">{day.rawText}</p>
+            <div
+              key={day.dayNumber}
+              className="print-avoid relative overflow-hidden rounded-2xl border border-line bg-cream p-6 shadow-paper"
+            >
+              <div className="border-b border-line pb-4">
+                <div className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-terracotta">
+                  <span>Day {day.dayNumber} schedule</span>
+                </div>
+                <h3 className="font-display text-xl font-semibold tracking-tight text-ink">
+                  {day.title}
+                </h3>
+
+                {day.highlights && day.highlights.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {day.highlights.map((highlight, index) => (
+                      <span
+                        key={`${highlight}-${index}`}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-terracotta/20 bg-terracotta/5 px-3 py-1 text-xs font-medium text-terracotta"
+                      >
+                        <Compass aria-hidden="true" className="h-3 w-3 text-terracotta" />
+                        <span>{highlight}</span>
+                      </span>
+                    ))}
+                  </div>
                 )}
               </div>
+
+              <div className="grid grid-cols-1 gap-4 pt-4 print:grid-cols-3">
+                {day.morning && (
+                  <div className="flex flex-col justify-between rounded-xl border border-line bg-paper p-5">
+                    <div>
+                      <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-marigold">
+                        <Sunrise aria-hidden="true" className="h-4 w-4" />
+                        <span>Morning</span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">{day.morning}</p>
+                    </div>
+                  </div>
+                )}
+                {day.afternoon && (
+                  <div className="flex flex-col justify-between rounded-xl border border-line bg-paper p-5">
+                    <div>
+                      <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#8A5A00]">
+                        <Sun aria-hidden="true" className="h-4 w-4" />
+                        <span>Afternoon</span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">{day.afternoon}</p>
+                    </div>
+                  </div>
+                )}
+                {day.evening && (
+                  <div className="flex flex-col justify-between rounded-xl border border-line bg-paper p-5">
+                    <div>
+                      <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-inkblue">
+                        <Moon aria-hidden="true" className="h-4 w-4" />
+                        <span>Evening & dinner</span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">{day.evening}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {!day.morning && !day.afternoon && !day.evening && day.rawText && (
+                <div className="mt-4 whitespace-pre-line rounded-xl border border-line bg-paper p-4 font-sans text-xs leading-relaxed text-ink/90">
+                  {day.rawText}
+                </div>
+              )}
             </div>
           ))}
+
           {plan.itineraryDays.length === 0 && (
             <p className="text-sm text-muted">Itinerary details were not available.</p>
           )}
         </div>
       </section>
 
-      <section className="print-avoid mt-6">
-        <h2 className="font-display text-xl font-semibold">Transit</h2>
-        <div className="mt-3 rounded-lg border border-line p-4 text-sm leading-relaxed">
-          <p className="font-semibold">{plan.flights.primaryMode || 'Transit'}</p>
-          {plan.flights.modeRecommendation && <p>{plan.flights.modeRecommendation}</p>}
-         {(plan.flights.duration || plan.flights.fareRange) && (
-            <p className="text-muted">
-              {[plan.flights.duration, plan.flights.fareRange].filter(Boolean).join(' · ')}
-            </p>
-          )}
-          {list(plan.flights.airlines) && <p>Airlines: {list(plan.flights.airlines)}</p>}
-          {list(plan.flights.airports) && <p>Airports: {list(plan.flights.airports)}</p>}
-          {plan.flights.trainOption && (
-            <p>
-              Train: {plan.flights.trainOption.mode}
-              {plan.flights.trainOption.duration ? ` · ${plan.flights.trainOption.duration}` : ''}
-              {plan.flights.trainOption.fareRange ? ` · ${plan.flights.trainOption.fareRange}` : ''}
-            </p>
-          )}
-          {plan.flights.roadOption && (
-            <p>
-              Road: {plan.flights.roadOption.mode}
-              {plan.flights.roadOption.duration ? ` · ${plan.flights.roadOption.duration}` : ''}
-              {plan.flights.roadOption.fareRange ? ` · ${plan.flights.roadOption.fareRange}` : ''}
-            </p>
-          )}
-          {plan.flights.seasonTips && <p className="text-muted">{plan.flights.seasonTips}</p>}
-        </div>
+      <section className="mt-7">
+        <FlightBoard
+          flights={plan.flights}
+          destination={plan.destinationTitle}
+          printMode
+        />
       </section>
 
-      <section className="print-avoid mt-6">
-        <h2 className="font-display text-xl font-semibold">Stays</h2>
-        <div className="mt-3 space-y-3">
-          {plan.hotels.map((hotel) => (
-            <div key={`${hotel.name}-${hotel.tier}`} className="print-avoid rounded-lg border border-line p-4">
-              <div className="flex items-baseline justify-between gap-3">
-                <h3 className="font-display text-base font-semibold">{hotel.name}</h3>
-                <span className="text-xs uppercase tracking-wide text-terracotta">{hotel.tier}</span>
-              </div>
-              <p className="mt-1 text-xs text-muted">
-                {[hotel.location, hotel.priceRange].filter(Boolean).join(' · ')}
-              </p>
-              {hotel.description && <p className="mt-2 text-sm leading-relaxed">{hotel.description}</p>}
-              {list(hotel.amenities) && <p className="mt-1 text-xs text-muted">{list(hotel.amenities)}</p>}
-            </div>
-          ))}
-          {plan.hotels.length === 0 && <p className="text-sm text-muted">Stay options were not available.</p>}
-        </div>
+      <section className="mt-7">
+        <HotelDeck hotels={plan.hotels} rawText={data.hotel_results} printMode />
       </section>
 
-      <section className="print-avoid mt-6">
-        <h2 className="font-display text-xl font-semibold">Climate &amp; packing</h2>
-        <div className="mt-3 rounded-lg border border-line p-4 text-sm leading-relaxed">
-          {plan.weather.currentConditions && (
-            <p>
-              <strong>{plan.weather.currentConditions}</strong>
-              {plan.weather.temperature ? ` · ${plan.weather.temperature}` : ''}
-            </p>
-          )}
-          {plan.weather.forecastSummary && <p>{plan.weather.forecastSummary}</p>}
-          {plan.weather.packingList.length > 0 && (
-            <div className="mt-2">
-              <p className="font-semibold">Packing list</p>
-              <ul className="mt-1 list-disc pl-5">
-                {plan.weather.packingList.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
+      <section className="mt-7">
+        <WeatherWidget
+          weather={plan.weather}
+          destination={plan.destinationTitle}
+          printMode
+        />
       </section>
 
       {plan.recommendations.length > 0 && (
-        <section className="print-avoid mt-6">
-          <h2 className="font-display text-xl font-semibold">Travel notes</h2>
-          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed">
-            {plan.recommendations.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
+        <section className="print-avoid mt-7">
+          <div className="space-y-4 rounded-2xl border border-line bg-cream p-6 shadow-paper">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-terracotta">
+              <Compass aria-hidden="true" className="h-4 w-4" />
+              <span>Travel notes</span>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 print:grid-cols-2">
+              {plan.recommendations.map((recommendation, index) => (
+                <div
+                  key={`${recommendation}-${index}`}
+                  className="flex items-start gap-2.5 rounded-xl border border-line bg-paper p-3.5 text-xs leading-relaxed text-ink/90"
+                >
+                  <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-marigold" />
+                  <span>{recommendation}</span>
+                </div>
+              ))}
+            </div>
+          </div>
         </section>
       )}
 
       <footer className="mt-8 border-t border-line pt-3 font-mono text-[10px] text-muted">
-        Generated by Roamly · {generated}
+        Roamly · {plan.destinationTitle}
+        {plan.durationLabel ? ` · ${plan.durationLabel}` : ''} · Generated {generated}
       </footer>
     </article>
   );

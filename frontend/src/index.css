@@ -215,8 +215,15 @@
     display: block !important;
   }
 
-  .print-avoid {
+  .print-avoid,
+  .print-only .rounded-2xl,
+  .print-only .rounded-xl {
     break-inside: avoid;
+  }
+
+  .print-only {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .print-only a {

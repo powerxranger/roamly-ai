@@ -5,9 +5,10 @@ import { ParsedHotelItem } from '../types';
 interface HotelDeckProps {
   hotels: ParsedHotelItem[];
   rawText?: string;
+  printMode?: boolean;
 }
 
-export const HotelDeck: React.FC<HotelDeckProps> = ({ hotels, rawText }) => {
+export const HotelDeck: React.FC<HotelDeckProps> = ({ hotels, rawText, printMode = false }) => {
   const [showRaw, setShowRaw] = useState(false);
 
   const getTierBadge = (tier: ParsedHotelItem['tier']) => {
@@ -55,14 +56,16 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({ hotels, rawText }) => {
           </h3>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowRaw(!showRaw)}
-          className="flex items-center gap-1 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
-        >
-          <span>{showRaw ? 'Hide details' : 'View full details'}</span>
-          {showRaw ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-        </button>
+        {!printMode && (
+          <button
+            type="button"
+            onClick={() => setShowRaw(!showRaw)}
+            className="flex items-center gap-1 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
+          >
+            <span>{showRaw ? 'Hide details' : 'View full details'}</span>
+            {showRaw ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -115,7 +118,7 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({ hotels, rawText }) => {
         ))}
       </div>
 
-      {showRaw && rawText && (
+      {!printMode && showRaw && rawText && (
         <div className="space-y-2 whitespace-pre-line rounded-2xl border border-line bg-paper p-6 font-mono text-xs leading-relaxed text-ink/90">
           {rawText}
         </div>
