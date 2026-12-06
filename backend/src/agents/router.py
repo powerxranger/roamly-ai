@@ -8,15 +8,87 @@ from src.config.settings import LLM_MAX_TOKENS_ROUTER
 from src.graph.state import TripState
 from src.models.trip import Intent
 from src.utils.llm_calls import count_llm_calls
+from src.utils.place import is_place_like, normalize_place
+
+
+def _format_conversation(
+    messages: list,
+    max_human_messages: int = 3,
+    max_chars: int = 400,
+) -> str:
+    """Render recent user turns plus the latest answer, skipping internal notes.
+
+    Planning nodes emit short progress notes ("Flights generated") between the
+    user's question and the final answer. Taking only the latest assistant turn
+    keeps the context substantive instead of spending the prompt budget on
+    those notes.
+    """
+    human_indices = [
+        index
+        for index, message in enumerate(messages)
+        if getattr(message, "type", "") == "human"
+    ][-max_human_messages:]
+    ai_indices = [
+        index
+        for index, message in enumerate(messages)
+        if getattr(message, "type", "") == "ai"
+    ]
+
+    lines: list[str] = []
+    for index in sorted(set(human_indices + ai_indices[-1:])):
+        message = messages[index]
+        role = getattr(message, "type", "")
+        content = str(getattr(message, "content", "") or "").strip()
+        if not content:
+            continue
+        if len(content) > max_chars:
+            content = content[:max_chars].rstrip() + "…"
+        lines.append(f"{'Traveler' if role == 'human' else 'Roamly'}: {content}")
+    return "\n".join(lines) or "No prior conversation."
+
+
+def _conversation_messages(messages: list, query: str) -> list:
+    """Drop the trailing current query when present, keeping all prior turns."""
+    if messages and str(getattr(messages[-1], "content", "")).strip() == query.strip():
+        return messages[:-1]
+    return messages
+
+
+def _valid_place(value: str | None) -> str:
+    if not is_place_like(value):
+        return ""
+    return normalize_place(value)
+
+
+def _resolve_route_fields(
+    intent_type: str,
+    destination: str | None,
+    origin: str | None,
+    existing_destination: str,
+    existing_origin: str,
+) -> tuple[str, str]:
+    """Keep routing state clean: never store a raw question as a destination."""
+    established_destination = _valid_place(existing_destination)
+    established_origin = _valid_place(existing_origin)
+    if intent_type == "off_topic":
+        return established_destination, established_origin
+    return (
+        _valid_place(destination) or established_destination,
+        _valid_place(origin) or established_origin,
+    )
 
 
 async def classify_intent(state: TripState) -> dict:
     query = state.get("query", "")
-    existing_dest = state.get("destination", "")
-    existing_origin = state.get("origin", "")
+    existing_dest = _valid_place(state.get("destination"))
+    existing_origin = _valid_place(state.get("origin"))
     has_flights = bool(state.get("flights"))
     has_hotels = bool(state.get("hotels"))
     has_itinerary = bool(state.get("itinerary_text"))
+
+    conversation = _format_conversation(
+        _conversation_messages(list(state.get("messages") or []), query)
+    )
 
     prompt = ROUTER_PROMPT.format(
         existing_destination=existing_dest or "None (New Session)",
@@ -24,6 +96,7 @@ async def classify_intent(state: TripState) -> dict:
         has_flights="Yes" if has_flights else "No",
         has_hotels="Yes" if has_hotels else "No",
         has_itinerary="Yes" if has_itinerary else "No",
+        conversation_context=conversation,
         query=query,
     )
 
@@ -42,15 +115,13 @@ async def classify_intent(state: TripState) -> dict:
     intent_dict = intent.model_dump()
     existing_dates = state.get("travel_dates")
     final_travel_dates = intent.travel_dates or existing_dates
-    if intent.intent_type == "off_topic":
-        final_destination = existing_dest
-        final_origin = existing_origin
-    elif intent.intent_type == "needs_details":
-        final_destination = intent.destination or existing_dest
-        final_origin = intent.origin or existing_origin
-    else:
-        final_destination = intent.destination or existing_dest or query.strip()
-        final_origin = intent.origin or existing_origin
+    final_destination, final_origin = _resolve_route_fields(
+        intent.intent_type,
+        intent.destination,
+        intent.origin,
+        existing_dest,
+        existing_origin,
+    )
 
     return {
         "intent": intent_dict,

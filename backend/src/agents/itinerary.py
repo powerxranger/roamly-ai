@@ -12,16 +12,32 @@ from src.config.settings import (
 from src.graph.state import TripState
 from src.models.trip import Itinerary, ItineraryDay
 from src.utils.llm_calls import count_llm_calls
+from src.utils.place import is_place_like, normalize_place
 from src.utils.plan_builder import build_trip_plan
+
+
+def _resolve_plan_destination(*candidates: str | None) -> str:
+    """First structurally valid place wins, with the itinerary's answer first."""
+    for candidate in candidates:
+        if is_place_like(candidate):
+            return normalize_place(candidate)
+    return ""
 
 
 async def plan_itinerary(state: TripState):
     intent = state.get("intent") or {}
-    destination = state.get("destination") or state.get("query", "")
+    routing_destination = state.get("destination") or ""
+    flight_destination = (state.get("flight_data") or {}).get("destination") or ""
+    prompt_destination = _resolve_plan_destination(
+        routing_destination,
+        flight_destination,
+        state.get("query"),
+    )
     origin = state.get("origin") or intent.get("origin") or ""
     existing_model = state.get("itinerary_days")
     existing_plan = state.get("plan")
     needs_itinerary = intent.get("needs_itinerary", True)
+    generated_destination = ""
 
     # If the router decided the itinerary is not needed:
     if not needs_itinerary:
@@ -68,7 +84,7 @@ async def plan_itinerary(state: TripState):
                 thinking=LLM_THINKING_PLAN,
             )
             prompt = ITINERARY_PROMPT.format(
-                destination=destination,
+                destination=prompt_destination,
                 origin=state.get("origin", "") or "Local or unspecified origin",
                 requested_duration=duration_label,
                 duration_context=duration_context,
@@ -89,6 +105,7 @@ async def plan_itinerary(state: TripState):
             estimated_budget = result.estimated_budget
             recommendations = result.recommendations
             followup_suggestions = result.followup_suggestions
+            generated_destination = result.destination or ""
             llm_increment = 1
 
         except Exception as e:
@@ -101,7 +118,13 @@ async def plan_itinerary(state: TripState):
                 followup_suggestions = state.get("followup_suggestions", [])
                 llm_increment = 0
             else:
-                raise RuntimeError(f"Itinerary failed to generate itinerary for '{destination}': {e}") from e
+                raise RuntimeError(f"Itinerary failed to generate itinerary for '{prompt_destination}': {e}") from e
+
+    destination = _resolve_plan_destination(
+        generated_destination,
+        routing_destination,
+        flight_destination,
+    )
 
     model_dicts = [d.model_dump() for d in days]
 
@@ -162,6 +185,7 @@ async def plan_itinerary(state: TripState):
     ).strip()
 
     return {
+        "destination": destination,
         "itinerary_days": model_dicts,
         "itinerary_text": formatted_itinerary,
         "summary": summary,
