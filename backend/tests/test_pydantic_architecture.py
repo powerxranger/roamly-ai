@@ -102,6 +102,18 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertEqual(plan_dict["flights"]["airlines"], ["ANA", "JAL"])
         self.assertEqual(plan_dict["flights"]["fare_range"], "₹75,000 - ₹95,000")
 
+    def test_build_trip_plan_preserves_travel_dates_for_booking_links(self):
+        plan_dict = build_trip_plan(
+            destination="Kyoto, Japan",
+            origin="Delhi",
+            travel_dates="Nov 12 to 16, 2027",
+            overview_summary="Kyoto in autumn.",
+        )
+
+        self.assertEqual(plan_dict["travel_dates"], "Nov 12 to 16, 2027")
+        self.assertEqual(plan_dict["origin"], "Delhi")
+        self.assertEqual(plan_dict["destination_title"], "Kyoto, Japan")
+
     def test_multimodal_flight_info_assembly(self):
         flight_data = {
             "origin": "Rishikesh",

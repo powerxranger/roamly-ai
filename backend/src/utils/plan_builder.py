@@ -16,6 +16,7 @@ def build_trip_plan(
     estimated_budget: str | None = None,
     recommendations: list[str] | None = None,
     origin: str | None = None,
+    travel_dates: str | None = None,
     flight_data: dict[str, Any] | None = None,
     hotel_data: list[dict[str, Any]] | None = None,
     itinerary_data: list[dict[str, Any]] | None = None,
@@ -38,6 +39,7 @@ def build_trip_plan(
     plan = TripPlan(
         destination_title=destination or "",
         origin=origin,
+        travel_dates=travel_dates,
         duration_label=duration_label,
         estimated_budget=estimated_budget,
         overview_summary=overview_summary or (f"Travel plan for {destination}." if destination else ""),

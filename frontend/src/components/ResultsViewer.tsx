@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { ActiveTab, TravelSuccessResponse } from '../types';
 import { parseTripResponse } from '../utils/parser';
+import { nightsFromPlan } from '../utils/bookingLinks';
 import { TripHeader } from './TripHeader';
 import { TripOverview } from './TripOverview';
 import { InlineMarkdown } from './MarkdownRenderer';
@@ -29,6 +30,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
 
   const parsedPlan = React.useMemo(() => parseTripResponse(query, data, baseQuery), [query, data, baseQuery]);
+  const stayNights = React.useMemo(() => nightsFromPlan(parsedPlan), [parsedPlan]);
 
   const tabs: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
     {
@@ -350,12 +352,16 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
           <FlightBoard
             flights={parsedPlan.flights}
             destination={parsedPlan.destinationTitle}
+            travelDates={parsedPlan.travelDates}
           />
         )}
 
         {activeTab === 'hotels' && (
           <HotelDeck
             hotels={parsedPlan.hotels}
+            destination={parsedPlan.destinationTitle}
+            travelDates={parsedPlan.travelDates}
+            nights={stayNights}
             rawText={data.hotel_results}
           />
         )}

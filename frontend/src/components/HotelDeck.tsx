@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Hotel, MapPin, Compass, Star, CheckCircle, ChevronDown, ChevronUp } from 'lucide-react';
+import { Hotel, MapPin, Compass, Star, CheckCircle, ChevronDown, ChevronUp, ArrowUpRight } from 'lucide-react';
 import { ParsedHotelItem } from '../types';
+import { buildHotelBookingLinks } from '../utils/bookingLinks';
 import { InlineMarkdown, MarkdownRenderer } from './MarkdownRenderer';
 
 const cleanHotelDescription = (description: string): string =>
@@ -11,12 +12,27 @@ const cleanHotelDescription = (description: string): string =>
 
 interface HotelDeckProps {
   hotels: ParsedHotelItem[];
+  destination: string;
+  travelDates?: string;
+  nights?: number;
   rawText?: string;
   printMode?: boolean;
 }
 
-export const HotelDeck: React.FC<HotelDeckProps> = ({ hotels, rawText, printMode = false }) => {
+export const HotelDeck: React.FC<HotelDeckProps> = ({
+  hotels,
+  destination,
+  travelDates,
+  nights,
+  rawText,
+  printMode = false,
+}) => {
   const [showRaw, setShowRaw] = useState(false);
+
+  const allStayLinks = React.useMemo(
+    () => buildHotelBookingLinks({ destination, travelDates, nights }),
+    [destination, travelDates, nights]
+  );
 
   const getTierBadge = (tier: ParsedHotelItem['tier']) => {
     switch (tier) {
@@ -63,16 +79,32 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({ hotels, rawText, printMode
           </h3>
         </div>
 
-        {!printMode && (
-          <button
-            type="button"
-            onClick={() => setShowRaw(!showRaw)}
-            className="flex items-center gap-1 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
-          >
-            <span>{showRaw ? 'Hide details' : 'View full details'}</span>
-            {showRaw ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {allStayLinks.map((link) => (
+            <a
+              key={link.id}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={link.label}
+              className="flex items-center gap-1.5 rounded-full border border-forest/25 bg-forest/10 px-3 py-1.5 text-xs font-semibold text-forest transition hover:border-forest/40 hover:bg-forest/15"
+            >
+              <span>{link.provider}</span>
+              <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 opacity-80" />
+            </a>
+          ))}
+
+          {!printMode && (
+            <button
+              type="button"
+              onClick={() => setShowRaw(!showRaw)}
+              className="flex items-center gap-1 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
+            >
+              <span>{showRaw ? 'Hide details' : 'View full details'}</span>
+              {showRaw ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -107,8 +139,8 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({ hotels, rawText, printMode
               </p>
             </div>
 
-            {hotel.amenities && hotel.amenities.length > 0 && (
-              <div className="mt-4 border-t border-line pt-4">
+            <div className="mt-4 space-y-3 border-t border-line pt-4">
+              {hotel.amenities && hotel.amenities.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {hotel.amenities.map((amenity, i) => (
                     <span
@@ -119,8 +151,27 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({ hotels, rawText, printMode
                     </span>
                   ))}
                 </div>
-              </div>
-            )}
+              )}
+
+              {buildHotelBookingLinks({
+                destination,
+                hotelName: hotel.name,
+                travelDates,
+                nights,
+              }).map((link) => (
+                <a
+                  key={link.id}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={link.label}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-terracotta bg-terracotta px-3 py-1.5 text-[11px] font-semibold text-cream transition hover:bg-[#8F371A]"
+                >
+                  <span>Check rates on {link.provider}</span>
+                  <ArrowUpRight aria-hidden="true" className="h-3 w-3 opacity-80" />
+                </a>
+              ))}
+            </div>
           </div>
         ))}
       </div>

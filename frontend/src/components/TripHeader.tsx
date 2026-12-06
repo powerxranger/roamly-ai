@@ -2,9 +2,13 @@ import React, { useState } from 'react';
 import {
   Copy,
   Check,
-  Printer
+  Printer,
+  Plane,
+  Hotel,
+  ArrowUpRight
 } from 'lucide-react';
 import { ParsedTripPlan, TravelSuccessResponse } from '../types';
+import { buildPlanBookingLinks } from '../utils/bookingLinks';
 
 interface TripHeaderProps {
   plan: ParsedTripPlan;
@@ -17,6 +21,13 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
 
+  const { flights: flightBookingLinks, stays: stayBookingLinks } = React.useMemo(
+    () => buildPlanBookingLinks(plan),
+    [plan]
+  );
+  const primaryFlightLink = flightBookingLinks[0];
+  const primaryStayLink = stayBookingLinks[0];
+
   // Local trips can report the destination as the origin (e.g. "Tokyo (Local)").
   // Avoid rendering "Tokyo to Tokyo" in the hero.
   const originLabel = (plan.origin || '').replace(/\s*\(local\)\s*$/i, '').trim();
@@ -28,15 +39,23 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
   const titleText = destinationLabel || (showOrigin ? originLabel : 'Your trip');
   const fromLine = showOrigin ? `From ${originLabel}` : '';
 
+  const buildBookingSection = (title: string, links: { provider: string; url: string }[]) =>
+    links.length > 0
+      ? `## ${title}\n${links.map((link) => `- [${link.provider}](${link.url})`).join('\n')}\n\n`
+      : '';
+
   const buildPlanText = () =>
     `# Travel Plan: ${plan.destinationTitle}\n\n` +
     `**Duration**: ${plan.durationLabel}\n` +
+    (plan.travelDates ? `**Travel Dates**: ${plan.travelDates}\n` : '') +
     (plan.estimatedBudget ? `**Estimated Budget**: ${plan.estimatedBudget}\n\n` : '\n') +
     `## Overview\n${rawResponse.answer}\n\n` +
     `## Day-by-Day Itinerary\n${rawResponse.itinerary}\n\n` +
     `## Flights\n${rawResponse.flight_results}\n\n` +
     `## Accommodations\n${rawResponse.hotel_results}\n\n` +
     `## Weather & Advice\n${rawResponse.weather_results}\n\n` +
+    buildBookingSection('Book Flights', flightBookingLinks) +
+    buildBookingSection('Book Stays', stayBookingLinks) +
     `---\nCreated by Roamly`;
 
   const handleCopy = async () => {
@@ -80,11 +99,45 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             {titleText}
           </h2>
 
-          {fromLine && <p className="text-sm text-muted">{fromLine}</p>}
+          {(fromLine || plan.travelDates) && (
+            <p className="text-sm text-muted">
+              {fromLine}
+              {fromLine && plan.travelDates ? ' · ' : ''}
+              {plan.travelDates}
+            </p>
+          )}
         </div>
 
         {/* Actions */}
-        <div className="flex w-full flex-row items-center gap-2.5 self-start print:hidden lg:w-auto lg:flex-col lg:items-end">
+        <div className="flex w-full flex-row flex-wrap items-center gap-2.5 self-start print:hidden lg:w-auto lg:flex-col lg:items-end">
+          {primaryFlightLink && (
+            <a
+              href={primaryFlightLink.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={primaryFlightLink.label}
+              className="flex flex-1 items-center justify-center gap-2 rounded-full border border-forest/25 bg-forest/10 px-4 py-2.5 text-xs font-semibold text-forest transition hover:border-forest/40 hover:bg-forest/15 lg:flex-none"
+            >
+              <Plane aria-hidden="true" className="h-3.5 w-3.5" />
+              <span className="whitespace-nowrap">Book flights</span>
+              <ArrowUpRight aria-hidden="true" className="h-3 w-3 opacity-70" />
+            </a>
+          )}
+
+          {primaryStayLink && (
+            <a
+              href={primaryStayLink.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={primaryStayLink.label}
+              className="flex flex-1 items-center justify-center gap-2 rounded-full border border-forest/25 bg-forest/10 px-4 py-2.5 text-xs font-semibold text-forest transition hover:border-forest/40 hover:bg-forest/15 lg:flex-none"
+            >
+              <Hotel aria-hidden="true" className="h-3.5 w-3.5" />
+              <span className="whitespace-nowrap">Book stay</span>
+              <ArrowUpRight aria-hidden="true" className="h-3 w-3 opacity-70" />
+            </a>
+          )}
+
           <button
             type="button"
             onClick={handleCopy}

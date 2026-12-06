@@ -16,6 +16,7 @@ export interface TransitOptionPayload {
 export interface TravelPlanPayload {
   destination_title: string;
   origin?: string;
+  travel_dates?: string;
   duration_label: string;
   estimated_budget?: string;
   overview_summary: string;
@@ -211,6 +212,7 @@ export interface ParsedWeatherInfo {
 export interface ParsedTripPlan {
   destinationTitle: string;
   origin?: string;
+  travelDates?: string;
   durationLabel: string;
   estimatedBudget?: string;
   overviewSummary: string;
