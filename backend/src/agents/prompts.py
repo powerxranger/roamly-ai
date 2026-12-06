@@ -10,10 +10,14 @@ Existing Trip State:
 - Existing Hotels Planned: {has_hotels}
 - Existing Itinerary Planned: {has_itinerary}
 
+Recent Conversation (oldest first):
+{conversation_context}
+
 Query:
 {query}
 
 Instructions:
+0. Classify the current Query. Use the recent conversation only to resolve references such as 'there', 'that place', or 'the same trip', and to understand follow-up requests.
 1. Determine the intent_type:
    - 'new_trip' for new trip requests where BOTH destination and departure origin are known (or where origin was already established in existing trip state), OR when the user specifies they are already at the destination or live there (e.g. 'I live in Boston', 'already in Tokyo', 'local staycation in Mumbai'), OR when an established destination exists from a prior clarification turn and the user now provides their departure origin (e.g. 'Departing from Delhi', 'I will fly from SF', 'I live here'), OR when the user changes the main destination city/country.
    - 'edit_itinerary' ONLY when the user explicitly asks to modify, add, remove, or reschedule days, activities, or the timeline (e.g. 'Add a day trip to Alibaug on Day 3', 'Make Day 2 more relaxed').
@@ -34,10 +38,13 @@ Instructions:
    - For 'question': Set ALL needs_* flags to False.
 
 3. Extract or preserve the primary destination (e.g. 'Tokyo & Kyoto, Japan', 'Bangalore' from 'delhi to bangalore'):
-   - Keep established destination unless user explicitly changes it.
+   - Use a concrete place name only. Never put a question, instruction, or full user sentence in destination.
+   - Keep established destination unless user explicitly changes it, or the recent conversation clearly shows they are referring to a different place.
+   - Resolve follow-up references like 'there', 'that place', or 'the same trip' using the recent conversation: when the current request refers back to a place already under discussion, reuse that destination.
    - If 'off_topic', leave destination empty.
    - If 'needs_details' because destination is missing or vague, leave destination empty.
    - If 'needs_details' because departure origin is missing for a concrete destination (e.g. 'Plan a trip to Boston'), extract and retain that destination (e.g. 'Boston') so it is preserved across turns.
+   - For 'question', extract a destination only when the question itself names a concrete place; otherwise keep the established destination or leave it empty.
 
 4. Extract origin as the departure city if specified by the user (e.g. 'Delhi' from 'delhi to bangalore', 'Mumbai' from 'trip from Mumbai to Goa', 'San Francisco' from 'I will be flying from San Francisco'). If the user indicates they live at the destination or are already located there, set origin to the destination city (e.g. 'Boston (Local)' or 'Tokyo'). Keep established origin unless user changes it. Leave null if no departure city was provided.
 
@@ -161,6 +168,7 @@ Traveler Style & Refinement Context:
 {refinement_context}
 
 Instructions:
+0. Set destination: the canonical city, region, or route this itinerary covers, using the transit, accommodation, and climate context. Return a place name only (e.g. 'Mumbai', 'Tokyo & Kyoto, Japan'); never a question, instruction, or full user sentence.
 1. Determine duration_days:
    - If User-Specified Duration is provided, use that exact count.
    - Otherwise, determine the ideal duration based on destination geographic scale, attractions, and comfortable traveler pacing.

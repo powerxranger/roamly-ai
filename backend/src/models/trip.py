@@ -217,6 +217,10 @@ class ItineraryDay(BaseModel):
 class Itinerary(BaseModel):
     """Wrapper for Itinerary Agent structured output combining daily schedule and executive synthesis."""
 
+    destination: Optional[str] = Field(
+        default="",
+        description="Canonical city, region, or route this itinerary is for, e.g. 'Mumbai' or 'Tokyo & Kyoto, Japan'. Never a question, instruction, or full user sentence.",
+    )
     duration_days: Optional[int] = Field(default=None, description="Total days in the itinerary")
     duration_rationale: Optional[str] = Field(default=None, description="Reasoning for recommended trip duration")
     summary: Optional[str] = Field(default="", description="2 clear paragraphs covering transit, daily highlights, and key activities")
@@ -227,6 +231,11 @@ class Itinerary(BaseModel):
         description="3 concrete, destination-specific follow-up prompts written strictly in the traveler's voice as first-person requests (e.g. 'What are the best street food spots in Old Delhi?', 'Add a day trip to Nara for temples and deer park', 'Switch to boutique stays under $150/night')",
     )
     days: Optional[list[ItineraryDay]] = Field(default_factory=list, description="Ordered daily schedule")
+
+    @field_validator("destination", mode="before")
+    @classmethod
+    def coerce_destination(cls, v):
+        return "" if v is None else str(v).strip()
 
     @field_validator("days", mode="before")
     @classmethod
