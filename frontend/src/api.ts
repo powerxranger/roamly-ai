@@ -26,6 +26,16 @@ export class ApiError extends Error {
   }
 }
 
+/** True when a fetch was cancelled by an AbortController rather than failing. */
+export function isAbortError(err: unknown): boolean {
+  return (
+    (typeof DOMException !== 'undefined' &&
+      err instanceof DOMException &&
+      err.name === 'AbortError') ||
+    (err instanceof Error && err.name === 'AbortError')
+  );
+}
+
 // Browser-scoped guest profile. The token is a bearer secret: clearing site
 // data or switching browsers/devices starts a fresh profile.
 const GUEST_TOKEN_KEY = 'roamly_guest_token';
@@ -268,7 +278,8 @@ export async function getSharedTrip(token: string): Promise<SharedTrip | null> {
 
 export async function planTravelStream(
   request: TravelRequest,
-  onEvent: (event: StreamEvent) => void
+  onEvent: (event: StreamEvent) => void,
+  signal?: AbortSignal
 ): Promise<TravelSuccessResponse> {
   const url = `${BASE_URL}/api/travel/stream`;
 
@@ -280,13 +291,21 @@ export async function planTravelStream(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ ...request, stream: true }),
+      signal,
     });
   } catch (err: unknown) {
+    // A cancelled request is not a connection failure; let the caller handle it.
+    if (isAbortError(err)) throw err;
+
     const errorMsg = err instanceof Error ? err.message : 'Network error';
     throw new ApiError(
       `Unable to connect to Roamly backend server. Please verify the backend is running. (${errorMsg})`,
       0
     );
+  }
+
+  if (signal?.aborted) {
+    throw new DOMException('The request was aborted.', 'AbortError');
   }
 
   if (!response.ok) {
