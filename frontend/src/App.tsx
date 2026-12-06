@@ -523,10 +523,7 @@ export const App: React.FC = () => {
                   pipeline really runs; plain replies get a one-line status. */}
               {pipelineVisible ? (
                 <div className="animate-in fade-in duration-300">
-                  <PlanningRadar
-                    tasks={progress.tasks}
-                    isProcessing={isProcessing}
-                  />
+                  <PlanningRadar tasks={progress.tasks} />
                 </div>
               ) : (
                 isProcessing && (

@@ -4,13 +4,9 @@ import { PlannerTask } from '../types';
 
 interface PlanningRadarProps {
   tasks: PlannerTask[];
-  isProcessing: boolean;
 }
 
-export const PlanningRadar: React.FC<PlanningRadarProps> = ({
-  tasks,
-  isProcessing,
-}) => {
+export const PlanningRadar: React.FC<PlanningRadarProps> = ({ tasks }) => {
   const completedCount = tasks.filter((task) => task.status === 'completed').length;
   const progressPercent = tasks.length
     ? Math.round((completedCount / tasks.length) * 100)
@@ -36,23 +32,13 @@ export const PlanningRadar: React.FC<PlanningRadarProps> = ({
         <div>
           <div className="flex items-center gap-2.5">
             <span className="relative flex h-2.5 w-2.5">
-              {isProcessing && (
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-marigold opacity-75" />
-              )}
-              <span
-                className={`relative inline-flex h-2.5 w-2.5 rounded-full ${
-                  isProcessing ? 'bg-terracotta' : 'bg-forest'
-                }`}
-              />
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-marigold opacity-75" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-terracotta" />
             </span>
-            <h3 className="font-display text-lg font-semibold text-ink">
-              {isProcessing ? 'On the way' : 'Plan ready'}
-            </h3>
+            <h3 className="font-display text-lg font-semibold text-ink">On the way</h3>
           </div>
           <p className="mt-1 text-xs text-muted">
-            {isProcessing
-              ? 'Understanding the request, researching the route, then shaping the days.'
-              : 'Every stop on the route is complete.'}
+            Understanding the request, researching the route, then shaping the days.
           </p>
         </div>
 
