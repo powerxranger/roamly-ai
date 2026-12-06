@@ -112,6 +112,9 @@ def _build_input(
             "estimated_budget": existing_state.get("estimated_budget", ""),
             "recommendations": existing_state.get("recommendations", []),
             "followup_suggestions": existing_state.get("followup_suggestions", []),
+            # Imagery is per-answer, never carried over from a previous turn.
+            "image_query": None,
+            "image_kind": "none",
             "essentials": existing_state.get("essentials"),
             "plan": existing_state.get("plan"),
             "history": history,
@@ -145,6 +148,8 @@ def _build_response(thread_id: str, result: dict, run_llm_calls: int | None = No
         "weather_results": result.get("weather", ""),
         "itinerary": result.get("itinerary_text", ""),
         "followup_suggestions": suggestions,
+        "image_query": result.get("image_query"),
+        "image_kind": result.get("image_kind") or "none",
         "llm_calls": calls,
     }
 

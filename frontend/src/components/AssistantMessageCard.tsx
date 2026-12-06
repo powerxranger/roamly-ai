@@ -1,9 +1,10 @@
 import React from 'react';
 import { ArrowRight, Compass } from 'lucide-react';
-import { TravelSuccessResponse } from '../types';
+import { MessageImageAssignment, TravelSuccessResponse } from '../types';
 import { useDestinationImage } from '../hooks/useDestinationImage';
 import { ResultsViewer } from './ResultsViewer';
 import { MarkdownRenderer } from './MarkdownRenderer';
+import { PlaceImage } from './PlaceImage';
 
 interface AssistantMessageCardProps {
   content: string;
@@ -12,7 +13,7 @@ interface AssistantMessageCardProps {
   baseQuery: string;
   timestamp: Date;
   onSelectPrompt?: (prompt: string) => void;
-  imageSubject?: string;
+  image?: MessageImageAssignment;
 }
 
 export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
@@ -22,13 +23,13 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
   baseQuery,
   timestamp,
   onSelectPrompt,
-  imageSubject,
+  image,
 }) => {
   const formattedTime = timestamp.toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
   });
-  const heroImage = useDestinationImage(imageSubject);
+  const resolvedImage = useDestinationImage(image?.subject);
 
   return (
     <div className="w-full space-y-4">
@@ -51,13 +52,20 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
           query={query}
           baseQuery={baseQuery}
           onSelectPrompt={onSelectPrompt}
-          heroImage={heroImage}
+          heroImage={resolvedImage}
         />
       ) : (
         <div className="space-y-3">
           <div className="rounded-2xl border border-line bg-cream p-6 shadow-paper sm:p-7">
             <MarkdownRenderer content={content} />
           </div>
+
+          {resolvedImage && (
+            <PlaceImage
+              image={resolvedImage}
+              className="mx-auto aspect-[16/9] w-full max-w-2xl rounded-2xl border border-line shadow-paper"
+            />
+          )}
 
           {data?.followup_suggestions && data.followup_suggestions.length > 0 && (
             <div className="space-y-2.5 rounded-2xl border border-line bg-cream/70 p-4 shadow-paper sm:p-5">
