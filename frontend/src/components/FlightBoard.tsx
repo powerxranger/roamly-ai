@@ -477,7 +477,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
         )}
 
         {/* Raw toggle */}
-        {!printMode && (
+        {!printMode && flights.rawText?.trim() && (
           <div className="mt-6 flex items-center justify-end border-t border-line pt-5">
             <button
               type="button"
@@ -491,7 +491,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
         )}
       </div>
 
-      {!printMode && showRaw && (
+      {!printMode && showRaw && flights.rawText?.trim() && (
         <div className="rounded-2xl border border-line bg-paper p-6">
           <MarkdownRenderer content={flights.rawText} />
         </div>

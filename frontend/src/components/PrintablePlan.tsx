@@ -242,8 +242,6 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
           destination={plan.destinationTitle}
           travelDates={plan.travelDates}
           nights={stayNights}
-          rawText={data.hotel_results}
-          printMode
         />
       </section>
 

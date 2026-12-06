@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
-import { Hotel, MapPin, Compass, Star, CheckCircle, ChevronDown, ChevronUp, ArrowUpRight } from 'lucide-react';
+import React from 'react';
+import { Hotel, MapPin, Compass, Star, CheckCircle, ArrowUpRight } from 'lucide-react';
 import { ParsedHotelItem } from '../types';
 import { buildHotelBookingLinks } from '../utils/bookingLinks';
-import { InlineMarkdown, MarkdownRenderer } from './MarkdownRenderer';
+import { InlineMarkdown } from './MarkdownRenderer';
 
 const cleanHotelDescription = (description: string): string =>
   description
@@ -15,8 +15,6 @@ interface HotelDeckProps {
   destination: string;
   travelDates?: string;
   nights?: number;
-  rawText?: string;
-  printMode?: boolean;
 }
 
 export const HotelDeck: React.FC<HotelDeckProps> = ({
@@ -24,11 +22,7 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
   destination,
   travelDates,
   nights,
-  rawText,
-  printMode = false,
 }) => {
-  const [showRaw, setShowRaw] = useState(false);
-
   const allStayLinks = React.useMemo(
     () => buildHotelBookingLinks({ destination, travelDates, nights }),
     [destination, travelDates, nights]
@@ -94,17 +88,6 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
               <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-80" />
             </a>
           ))}
-
-          {!printMode && (
-            <button
-              type="button"
-              onClick={() => setShowRaw(!showRaw)}
-              className="flex items-center gap-1 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
-            >
-              <span>{showRaw ? 'Hide details' : 'View full details'}</span>
-              {showRaw ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-            </button>
-          )}
         </div>
       </div>
 
@@ -183,12 +166,6 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
           </div>
         ))}
       </div>
-
-      {!printMode && showRaw && rawText && (
-        <div className="rounded-2xl border border-line bg-paper p-6">
-          <MarkdownRenderer content={rawText} />
-        </div>
-      )}
     </div>
   );
 };

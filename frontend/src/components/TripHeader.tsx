@@ -6,6 +6,7 @@ import {
   Share2,
   Plane,
   Hotel,
+  MapPin,
   ArrowUpRight
 } from 'lucide-react';
 import { ParsedTripPlan, TravelSuccessResponse } from '../types';
@@ -43,7 +44,6 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
     originLabel.toLowerCase() !== destinationLabel.toLowerCase() &&
     !destinationLabel.toLowerCase().startsWith(`${originLabel.toLowerCase()} to `);
   const titleText = destinationLabel || (showOrigin ? originLabel : 'Your trip');
-  const fromLine = showOrigin ? `From ${originLabel}` : '';
 
   const buildBookingSection = (title: string, links: { provider: string; url: string }[]) =>
     links.length > 0
@@ -124,17 +124,26 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             {titleText}
           </h2>
 
-          {(fromLine || plan.travelDates) && (
-            <p className="break-words text-sm text-muted">
-              {fromLine}
-              {fromLine && plan.travelDates ? ' · ' : ''}
-              {plan.travelDates}
-            </p>
+          {(showOrigin || plan.travelDates) && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-base">
+              {showOrigin && (
+                <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                  <MapPin aria-hidden="true" className="h-4 w-4 shrink-0 text-terracotta" />
+                  <span className="break-anywhere">From {originLabel}</span>
+                </span>
+              )}
+              {showOrigin && plan.travelDates && (
+                <span aria-hidden="true" className="hidden h-1 w-1 rounded-full bg-line sm:block" />
+              )}
+              {plan.travelDates && (
+                <span className="break-anywhere text-muted">{plan.travelDates}</span>
+              )}
+            </div>
           )}
         </div>
 
         {/* Actions */}
-        <div className="grid w-full grid-cols-2 gap-2.5 self-start print:hidden sm:max-w-md lg:w-[19rem] lg:max-w-none">
+        <div className="flex w-full flex-wrap gap-2.5 self-start print:hidden sm:max-w-md lg:w-[19rem] lg:max-w-none">
           {primaryFlightLink && (
             <a
               href={primaryFlightLink.url}
@@ -142,7 +151,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
               rel="noopener noreferrer"
               title={primaryFlightLink.label}
               aria-label={`${primaryFlightLink.label} (opens in a new tab)`}
-              className="flex w-full items-center justify-center gap-2 rounded-full border border-forest/25 bg-forest/10 px-4 py-2.5 text-xs font-semibold text-forest transition hover:border-forest/40 hover:bg-forest/15"
+              className="flex grow basis-[calc(50%-0.3125rem)] items-center justify-center gap-2 rounded-full border border-forest/25 bg-forest/10 px-4 py-2.5 text-xs font-semibold text-forest transition hover:border-forest/40 hover:bg-forest/15"
             >
               <Plane aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="whitespace-nowrap">Find flights</span>
@@ -157,7 +166,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
               rel="noopener noreferrer"
               title={primaryStayLink.label}
               aria-label={`${primaryStayLink.label} (opens in a new tab)`}
-              className="flex w-full items-center justify-center gap-2 rounded-full border border-forest/25 bg-forest/10 px-4 py-2.5 text-xs font-semibold text-forest transition hover:border-forest/40 hover:bg-forest/15"
+              className="flex grow basis-[calc(50%-0.3125rem)] items-center justify-center gap-2 rounded-full border border-forest/25 bg-forest/10 px-4 py-2.5 text-xs font-semibold text-forest transition hover:border-forest/40 hover:bg-forest/15"
             >
               <Hotel aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="whitespace-nowrap">Find stays</span>
@@ -170,7 +179,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
               <button
                 type="button"
                 onClick={handleCopy}
-                className="flex w-full items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30"
+                className="flex grow basis-[calc(50%-0.3125rem)] items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30"
               >
                 {copied ? (
                   <>
@@ -197,7 +206,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
                 onClick={handleShare}
                 disabled={shareStatus === 'copying'}
                 title="Create a public read-only link to this plan"
-                className="flex w-full items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex grow basis-[calc(50%-0.3125rem)] items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Share2 aria-hidden="true" className="h-3.5 w-3.5 text-terracotta" />
                 <span className="whitespace-nowrap">
@@ -220,7 +229,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             type="button"
             onClick={handlePrint}
             title="Choose Save as PDF in the print dialog; enable Background graphics for the full look"
-            className="col-span-2 flex w-full items-center justify-center gap-2 rounded-full border border-terracotta bg-terracotta px-4 py-2.5 text-xs font-semibold text-cream transition hover:bg-[#8F371A]"
+            className="flex grow basis-[calc(50%-0.3125rem)] items-center justify-center gap-2 rounded-full border border-terracotta bg-terracotta px-4 py-2.5 text-xs font-semibold text-cream transition hover:bg-[#8F371A]"
           >
             <Printer aria-hidden="true" className="h-3.5 w-3.5" />
             <span className="whitespace-nowrap">Save as PDF</span>

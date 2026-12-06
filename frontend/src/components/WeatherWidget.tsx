@@ -4,12 +4,10 @@ import {
   CheckSquare,
   Square,
   Compass,
-  Briefcase,
-  ChevronDown,
-  ChevronUp
+  Briefcase
 } from 'lucide-react';
 import { ParsedWeatherInfo } from '../types';
-import { InlineMarkdown, MarkdownRenderer } from './MarkdownRenderer';
+import { InlineMarkdown } from './MarkdownRenderer';
 
 interface WeatherWidgetProps {
   weather: ParsedWeatherInfo;
@@ -19,7 +17,6 @@ interface WeatherWidgetProps {
 
 export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destination, printMode = false }) => {
   const [checkedItems, setCheckedItems] = useState<Record<number, boolean>>({});
-  const [showRaw, setShowRaw] = useState(false);
 
   const toggleItem = (idx: number) => {
     setCheckedItems(prev => ({
@@ -42,17 +39,6 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
             Weather forecast & packing checklist
           </h3>
         </div>
-
-        {!printMode && (
-          <button
-            type="button"
-            onClick={() => setShowRaw(!showRaw)}
-            className="flex items-center gap-1 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
-          >
-            <span>{showRaw ? 'Hide raw weather' : 'View full climate data'}</span>
-            {showRaw ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          </button>
-        )}
       </div>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
@@ -201,12 +187,6 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
         </div>
 
       </div>
-
-      {!printMode && showRaw && weather.rawText && (
-        <div className="rounded-2xl border border-line bg-paper p-6">
-          <MarkdownRenderer content={weather.rawText} />
-        </div>
-      )}
     </div>
   );
 };
