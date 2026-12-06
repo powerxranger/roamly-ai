@@ -988,6 +988,11 @@
                   that belongs to another profile returns <span class="mono">403</span>.
                 </li>
                 <li>
+                  Sharing stores an unguessable token on the trip. The public
+                  endpoint returns only the title, itinerary, and plan; the owner
+                  profile and transcript are never exposed. Links are revocable.
+                </li>
+                <li>
                   History writes are best effort: a failed save never fails the
                   travel response. <span class="mono">GET /health</span> and
                   <span class="mono">GET /api/config</span> report which backend

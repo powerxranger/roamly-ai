@@ -3,6 +3,7 @@ import {
   Copy,
   Check,
   Printer,
+  Share2,
   Plane,
   Hotel,
   ArrowUpRight
@@ -13,13 +14,18 @@ import { buildPlanBookingLinks } from '../utils/bookingLinks';
 interface TripHeaderProps {
   plan: ParsedTripPlan;
   rawResponse: TravelSuccessResponse;
+  onShare?: () => Promise<string>;
+  showCopy?: boolean;
 }
 
 export const TripHeader: React.FC<TripHeaderProps> = ({
   plan,
   rawResponse,
+  onShare,
+  showCopy = true,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [shareStatus, setShareStatus] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle');
 
   const { flights: flightBookingLinks, stays: stayBookingLinks } = React.useMemo(
     () => buildPlanBookingLinks(plan),
@@ -83,6 +89,25 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
     window.setTimeout(restoreTitle, 1500);
   };
 
+  const handleShare = async () => {
+    if (!onShare || shareStatus === 'copying') return;
+
+    setShareStatus('copying');
+    try {
+      const url = await onShare();
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        window.prompt('Copy this share link', url);
+      }
+      setShareStatus('copied');
+      window.setTimeout(() => setShareStatus('idle'), 2500);
+    } catch {
+      setShareStatus('error');
+      window.setTimeout(() => setShareStatus('idle'), 2500);
+    }
+  };
+
   return (
     <div className="relative w-full overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-cream to-paper p-6 shadow-paper sm:p-8">
       <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-marigold/10 blur-3xl" />
@@ -140,26 +165,56 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             </a>
           )}
 
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="flex flex-1 items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 lg:flex-none"
-          >
-            {copied ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-forest" />
-                <span className="text-forest">Copied</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5 text-muted" />
-                <span>Copy plan</span>
-              </>
-            )}
-          </button>
-          <span className="sr-only" role="status" aria-live="polite">
-            {copied ? 'Trip plan copied to clipboard' : ''}
-          </span>
+          {showCopy && (
+            <>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="flex flex-1 items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 lg:flex-none"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-forest" />
+                    <span className="text-forest">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5 text-muted" />
+                    <span>Copy plan</span>
+                  </>
+                )}
+              </button>
+              <span className="sr-only" role="status" aria-live="polite">
+                {copied ? 'Trip plan copied to clipboard' : ''}
+              </span>
+            </>
+          )}
+
+          {onShare && (
+            <>
+              <button
+                type="button"
+                onClick={handleShare}
+                disabled={shareStatus === 'copying'}
+                title="Create a public read-only link to this plan"
+                className="flex flex-1 items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 disabled:cursor-not-allowed disabled:opacity-60 lg:flex-none"
+              >
+                <Share2 aria-hidden="true" className="h-3.5 w-3.5 text-terracotta" />
+                <span className="whitespace-nowrap">
+                  {shareStatus === 'copying'
+                    ? 'Sharing...'
+                    : shareStatus === 'copied'
+                    ? 'Link copied'
+                    : shareStatus === 'error'
+                    ? 'Try again'
+                    : 'Share'}
+                </span>
+              </button>
+              <span className="sr-only" role="status" aria-live="polite">
+                {shareStatus === 'copied' ? 'Public share link copied to clipboard' : ''}
+              </span>
+            </>
+          )}
 
           <button
             type="button"

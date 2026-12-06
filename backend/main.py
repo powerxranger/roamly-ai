@@ -18,12 +18,15 @@ from src.clients.destination_images import fetch_destination_image
 from src.db.trips import (
     close_trips_db,
     create_guest_user,
+    create_share_link,
     delete_trip,
+    get_shared_trip,
     get_trip,
     get_trips_backend,
     get_user_by_token,
     init_trips_db,
     list_trips,
+    revoke_share_link,
 )
 from src.config.settings import (
     CORS_ORIGINS,
@@ -554,6 +557,47 @@ async def remove_trip(thread_id: str, user=Depends(require_user)):
             content={"success": False, "error": "Trip not found."},
         )
     return {"success": True}
+
+
+@app.post("/api/trips/{thread_id}/share")
+async def share_trip(thread_id: str, user=Depends(require_user)):
+    """Create or return a public share token for this guest's trip."""
+    token = await create_share_link(thread_id, user["id"])
+    if token is None:
+        return JSONResponse(
+            status_code=404,
+            content={
+                "success": False,
+                "error": "Trip not found or not ready to share.",
+            },
+        )
+    return {"success": True, "share_token": token}
+
+
+@app.delete("/api/trips/{thread_id}/share")
+async def unshare_trip(thread_id: str, user=Depends(require_user)):
+    """Disable this trip's public link without deleting the trip."""
+    if not await revoke_share_link(thread_id, user["id"]):
+        return JSONResponse(
+            status_code=404,
+            content={"success": False, "error": "Trip not found."},
+        )
+    return {"success": True}
+
+
+@app.get("/api/share/{token}")
+async def read_shared_trip(token: str):
+    """Public read-only view of a shared itinerary."""
+    trip = await get_shared_trip(token)
+    if trip is None:
+        return JSONResponse(
+            status_code=404,
+            content={
+                "success": False,
+                "error": "This shared itinerary is unavailable.",
+            },
+        )
+    return {"success": True, "trip": trip}
 
 
 @app.head("/", include_in_schema=False)

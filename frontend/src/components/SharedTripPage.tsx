@@ -1,0 +1,139 @@
+import React, { useEffect, useState } from 'react';
+import { Compass } from 'lucide-react';
+import { getSharedTrip } from '../api';
+import { SharedTrip, TravelSuccessResponse } from '../types';
+import { parseTripResponse } from '../utils/parser';
+import { ResultsViewer } from './ResultsViewer';
+import { PrintablePlan } from './PrintablePlan';
+
+interface SharedTripPageProps {
+  token: string;
+}
+
+const SharedHeader: React.FC = () => (
+  <header className="border-b border-line bg-paper print:hidden">
+    <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+      <a href="/" className="flex items-center gap-2.5">
+        <span className="flex h-9 w-9 items-center justify-center rounded-full border border-terracotta/30 bg-terracotta/10 text-terracotta">
+          <Compass aria-hidden="true" className="h-4 w-4" />
+        </span>
+        <span className="font-display text-xl font-semibold tracking-tight text-ink">Roamly</span>
+      </a>
+
+      <div className="flex items-center gap-3">
+        <span className="hidden font-mono text-[10px] uppercase tracking-[0.16em] text-muted sm:inline">
+          Shared itinerary
+        </span>
+        <a
+          href="/"
+          className="rounded-full border border-terracotta bg-terracotta px-4 py-2 text-xs font-semibold text-cream transition hover:bg-[#8F371A]"
+        >
+          Plan your own
+        </a>
+      </div>
+    </div>
+  </header>
+);
+
+export const SharedTripPage: React.FC<SharedTripPageProps> = ({ token }) => {
+  const [trip, setTrip] = useState<SharedTrip | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
+
+  useEffect(() => {
+    let cancelled = false;
+    setState('loading');
+    setTrip(null);
+
+    getSharedTrip(token)
+      .then((shared) => {
+        if (cancelled) return;
+        if (shared) {
+          setTrip(shared);
+          setState('ready');
+          document.title = `${shared.destination || shared.title} — Roamly itinerary`;
+        } else {
+          setState('missing');
+          document.title = 'Shared itinerary unavailable — Roamly';
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setState('error');
+          document.title = 'Shared itinerary unavailable — Roamly';
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  if (state === 'loading') {
+    return (
+      <div className="min-h-screen bg-paper text-ink print:bg-white">
+        <SharedHeader />
+        <main className="mx-auto max-w-7xl px-4 py-24 text-center sm:px-6 lg:px-8 print:hidden">
+          <p className="font-mono text-xs uppercase tracking-[0.16em] text-muted">
+            Loading shared itinerary...
+          </p>
+        </main>
+      </div>
+    );
+  }
+
+  if (!trip || state !== 'ready') {
+    return (
+      <div className="min-h-screen bg-paper text-ink print:bg-white">
+        <SharedHeader />
+        <main className="mx-auto max-w-xl px-4 py-24 text-center sm:px-6 print:hidden">
+          <h1 className="font-display text-3xl font-semibold text-ink">
+            This itinerary isn&apos;t available
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted">
+            The link may have been removed, or sharing was turned off.
+          </p>
+          <a
+            href="/"
+            className="mt-6 inline-flex rounded-full border border-terracotta bg-terracotta px-5 py-2.5 text-xs font-semibold text-cream transition hover:bg-[#8F371A]"
+          >
+            Go to Roamly
+          </a>
+        </main>
+      </div>
+    );
+  }
+
+  const data: TravelSuccessResponse = {
+    success: true,
+    thread_id: trip.thread_id,
+    response_type: 'plan',
+    answer: trip.answer || '',
+    plan: trip.plan,
+    destination: trip.destination,
+    flight_results: '',
+    hotel_results: '',
+    weather_results: '',
+    itinerary: '',
+    followup_suggestions: [],
+    llm_calls: trip.llm_calls || 0,
+  };
+
+  const query = trip.query || trip.title || trip.destination || 'Trip plan';
+  const plan = parseTripResponse(query, data, query);
+
+  return (
+    <div className="min-h-screen bg-paper text-ink print:bg-white">
+      <SharedHeader />
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 print:hidden">
+        <ResultsViewer
+          data={data}
+          query={query}
+          baseQuery={query}
+          shareEnabled={false}
+          readOnly
+        />
+      </main>
+      <PrintablePlan plan={plan} data={data} />
+    </div>
+  );
+};
