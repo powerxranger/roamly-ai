@@ -24,18 +24,6 @@ CREDIT = "Wikimedia Commons"
 
 _THUMB_FILENAME = re.compile(r"^(?:\d+px-)(.+)$")
 _WORD = re.compile(r"[a-z0-9]+")
-_STOP_WORDS = {
-    "and",
-    "best",
-    "for",
-    "from",
-    "in",
-    "near",
-    "of",
-    "the",
-    "top",
-    "with",
-}
 
 # Lead images are sometimes flags, maps, or logos. Those are technically the
 # page image but make a destination look broken, so reject them.
@@ -101,11 +89,7 @@ def _is_low_quality(source: str) -> bool:
 
 
 def _keywords(text: str) -> set[str]:
-    return {
-        word
-        for word in _WORD.findall(text.lower())
-        if len(word) > 2 and word not in _STOP_WORDS
-    }
+    return {word for word in _WORD.findall(text.lower()) if len(word) > 2}
 
 
 def _wiki_get(params: dict) -> dict:

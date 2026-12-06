@@ -7,7 +7,7 @@ from src.clients.llm import get_structured_llm
 from src.config.settings import LLM_MAX_TOKENS_ADVICE
 from src.graph.state import TripState
 from src.mcp_servers.web_search import tavily_mcp_search
-from src.models.trip import Advice
+from src.models.trip import Advice, IMAGE_KINDS
 from src.utils.llm_calls import count_llm_calls
 
 
@@ -87,7 +87,7 @@ async def answer_question(state: TripState) -> dict:
     # Dict/attribute fallbacks bypass the Pydantic validators, so apply the
     # same contract here before the UI ever sees these fields.
     image_kind = str(image_kind or "none").strip().lower()
-    if image_kind not in {"destination", "landmark", "food", "market", "hotel"}:
+    if image_kind not in IMAGE_KINDS:
         image_kind = "none"
     image_query = str(image_query).strip() if image_query else None
     if image_kind == "none":

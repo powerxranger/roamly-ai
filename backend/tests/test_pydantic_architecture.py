@@ -943,13 +943,21 @@ class TestPydanticArchitecture(unittest.TestCase):
         """Image intent is safe for the UI even when the model is loose."""
         from src.models.trip import Advice
 
-        aliased = Advice(
+        supported = Advice(
             answer="Ramen is a must.",
             image_query="  Spicy   ramen  ",
+            image_kind="food",
+        )
+        self.assertEqual(supported.image_query, "Spicy ramen")
+        self.assertEqual(supported.image_kind, "food")
+
+        invalid_kind = Advice(
+            answer="Ramen is a must.",
+            image_query="Ramen",
             image_kind="Dish",
         )
-        self.assertEqual(aliased.image_query, "Spicy ramen")
-        self.assertEqual(aliased.image_kind, "food")
+        self.assertEqual(invalid_kind.image_kind, "none")
+        self.assertIsNone(invalid_kind.image_query)
 
         question = Advice(
             answer="Try the market.",

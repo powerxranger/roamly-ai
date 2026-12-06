@@ -2,7 +2,7 @@
 Eliminates regex and string scraping across the entire agentic pipeline.
 """
 
-from typing import Literal, Optional
+from typing import Literal, Optional, get_args
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
@@ -363,55 +363,7 @@ class TripPlan(BaseModel):
 
 
 ImageKind = Literal["destination", "landmark", "food", "market", "hotel", "none"]
-
-_IMAGE_KIND_ALIASES = {
-    "": "none",
-    "none": "none",
-    "city": "destination",
-    "country": "destination",
-    "location": "destination",
-    "place": "destination",
-    "destination": "destination",
-    "attraction": "landmark",
-    "landmark": "landmark",
-    "neighborhood": "landmark",
-    "neighbourhood": "landmark",
-    "sight": "landmark",
-    "sightseeing": "landmark",
-    "temple": "landmark",
-    "museum": "landmark",
-    "park": "landmark",
-    "street": "landmark",
-    "bazaar": "market",
-    "market": "market",
-    "cuisine": "food",
-    "dish": "food",
-    "drink": "food",
-    "food": "food",
-    "restaurant": "food",
-    "accommodation": "hotel",
-    "hotel": "hotel",
-    "property": "hotel",
-    "stay": "hotel",
-}
-
-_QUESTION_STARTS = {
-    "what",
-    "where",
-    "when",
-    "which",
-    "who",
-    "why",
-    "how",
-    "should",
-    "can",
-    "could",
-    "would",
-    "is",
-    "are",
-    "do",
-    "does",
-}
+IMAGE_KINDS = frozenset(get_args(ImageKind))
 
 
 class Advice(BaseModel):
@@ -439,7 +391,8 @@ class Advice(BaseModel):
     @field_validator("image_kind", mode="before")
     @classmethod
     def coerce_image_kind(cls, v):
-        return _IMAGE_KIND_ALIASES.get(str(v or "").strip().lower(), "none")
+        kind = str(v or "").strip().lower()
+        return kind if kind in IMAGE_KINDS else "none"
 
     @field_validator("image_query", mode="before")
     @classmethod
@@ -450,17 +403,6 @@ class Advice(BaseModel):
         text = " ".join(str(v).split())
         if not text or len(text) > 60 or "?" in text:
             return None
-
-        # Models sometimes return "Senso-ji: best time to visit". Keep the
-        # concrete subject and drop the instruction that follows it.
-        text = text.split(":", 1)[0].strip().rstrip(".")
-        if not text or text.lower().split(maxsplit=1)[0] in _QUESTION_STARTS:
-            return None
-        if text.lower().startswith(("http://", "https://")):
-            return None
-        if len(text.split()) > 8:
-            return None
-
         return text
 
     @model_validator(mode="after")
