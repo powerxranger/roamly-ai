@@ -6,6 +6,7 @@
 
 [![Live demo](https://img.shields.io/badge/Live_demo-Visit-2F5D3A?style=flat-square)](https://roamly-frontend-eight.vercel.app/)
 
+[![CI](https://github.com/powerxranger/roamly-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/powerxranger/roamly-ai/actions/workflows/ci.yml)
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C)](https://langchain-ai.github.io/langgraph/)
@@ -122,6 +123,8 @@ uv run python -m unittest discover -s tests -q
 ```
 
 48 backend tests cover persistence, trip history, transcripts, model fallback, the Pydantic architecture, destination imagery, and API behavior.
+
+GitHub Actions runs the backend suite and the frontend production build on every push to `main` and every pull request.
 
 ```bash
 cd frontend
