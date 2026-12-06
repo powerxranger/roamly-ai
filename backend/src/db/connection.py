@@ -137,6 +137,10 @@ class StoreConnection:
         await self._connection.commit()
         self._last_used = time.monotonic()
 
+    async def rollback(self) -> None:
+        await self._connection.rollback()
+        self._last_used = time.monotonic()
+
     async def close(self) -> None:
         await self._connection.close()
 

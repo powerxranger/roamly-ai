@@ -119,6 +119,14 @@ export interface HealthResponse {
   status: string;
   message: string;
   ready: boolean;
+  storage?: {
+    trips: string;
+    checkpoints: string;
+  };
+  database?: {
+    trips: boolean;
+    checkpoints: boolean;
+  };
   missing: string[];
 }
 

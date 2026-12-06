@@ -108,12 +108,14 @@ class PostgresTripStoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(trip["messages"]), 2)
 
     async def test_reconnects_after_an_idle_connection_is_closed(self):
+        self.assertTrue(await trips_db.ping_trips_db())
         guest = await trips_db.create_guest_user()
         self.assertTrue(guest["id"].startswith("usr_"))
 
         # Neon/PgBouncer can close a connection while the service is idle.
         await trips_db._connection._connection.close()
 
+        self.assertTrue(await trips_db.ping_trips_db())
         again = await trips_db.create_guest_user()
         self.assertTrue(again["id"].startswith("usr_"))
         self.assertNotEqual(again["id"], guest["id"])
@@ -152,6 +154,7 @@ class PostgresCheckpointerTests(unittest.IsolatedAsyncioTestCase):
         await checkpoint_store.init_checkpointer(dsn=PG_URL)
         self.assertTrue(checkpoint_store.is_durable())
         self.assertEqual(checkpoint_store.get_checkpointer_backend(), "postgres")
+        self.assertTrue(await checkpoint_store.ping_checkpointer())
         first = self._build_graph()
         await first.ainvoke({"count": 0}, config)
         snapshot = await first.aget_state(config)

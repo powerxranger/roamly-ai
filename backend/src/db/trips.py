@@ -184,6 +184,24 @@ def get_trips_backend() -> str:
     return _connection.dialect if _connection is not None else "uninitialized"
 
 
+async def ping_trips_db() -> bool:
+    """Round-trip a trivial query so health checks exercise the real store."""
+    conn = _get_connection()
+    if conn is None:
+        return False
+
+    try:
+        async with _get_lock():
+            cursor = await conn.execute("SELECT 1")
+            await cursor.fetchone()
+            await cursor.close()
+            await conn.rollback()
+        return True
+    except Exception as exc:
+        print(f"[Trips] Health ping failed: {exc}")
+        return False
+
+
 def _get_lock() -> asyncio.Lock:
     global _write_lock
 
