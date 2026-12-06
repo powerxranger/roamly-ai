@@ -1115,6 +1115,84 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertEqual(complete_event["result"]["destination"], "Kyoto")
         self.assertEqual(complete_event["result"]["llm_calls"], 5)
 
+    def test_astream_router_event_exposes_activation_flags(self):
+        """The router event tells clients which scouts will actually run."""
+        import asyncio
+        from unittest.mock import AsyncMock, MagicMock, patch
+        from langchain_core.messages import AIMessage
+        from src.graph.runner import astream_travel_agent
+
+        mock_graph = MagicMock()
+
+        async def fake_astream(*args, **kwargs):
+            yield {
+                "router_agent": {
+                    "destination": "Kyoto",
+                    "origin": "Tokyo",
+                    "intent": {
+                        "intent_type": "update_accommodations",
+                        "needs_flights": False,
+                        "needs_hotels": True,
+                        "needs_weather": False,
+                        "needs_itinerary": False,
+                    },
+                }
+            }
+            # LangGraph reports a skipped scout as an empty (None) update.
+            yield {"scout_fanout": {"response_type": "plan"}}
+            yield {"flight_agent": None}
+            yield {"hotel_agent": {"hotel_results": "Ryokan details"}}
+            yield {"weather_agent": None}
+            yield {"itinerary_agent": {"itinerary": "Day 1-3 details"}}
+
+        mock_graph.astream = fake_astream
+
+        mock_snapshot = MagicMock()
+        mock_snapshot.values = {
+            "destination": "Kyoto",
+            "origin": "Tokyo",
+            "messages": [AIMessage(content="Kyoto plan updated.")],
+            "llm_calls": 3,
+            "response_type": "plan",
+        }
+        mock_graph.aget_state = AsyncMock(return_value=mock_snapshot)
+
+        async def collect_events():
+            events = []
+            async for ev in astream_travel_agent(
+                "Switch to boutique stays under $150/night",
+                thread_id="test_stream_flags",
+                user_id="test-user",
+            ):
+                events.append(ev)
+            return events
+
+        with patch("src.graph.runner._verify_llm_configured"), \
+             patch("src.graph.runner.get_travel_graph", return_value=mock_graph):
+            events = asyncio.run(collect_events())
+
+        router_event = next(e for e in events if e.get("node") == "router_agent")
+        self.assertEqual(router_event["intent_type"], "update_accommodations")
+        self.assertIs(router_event["needs_flights"], False)
+        self.assertIs(router_event["needs_hotels"], True)
+        self.assertIs(router_event["needs_weather"], False)
+        self.assertIs(router_event["needs_itinerary"], False)
+
+        # Skipped scouts still announce completion despite their empty update.
+        nodes_emitted = [e["node"] for e in events if e["event"] == "node_complete"]
+        self.assertEqual(
+            nodes_emitted,
+            [
+                "router_agent",
+                "scout_fanout",
+                "flight_agent",
+                "hotel_agent",
+                "weather_agent",
+                "itinerary_agent",
+            ],
+        )
+        self.assertEqual(events[-1]["event"], "complete")
+
 
 if __name__ == "__main__":
     unittest.main()

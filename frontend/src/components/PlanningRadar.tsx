@@ -16,6 +16,15 @@ export const PlanningRadar: React.FC<PlanningRadarProps> = ({
     ? Math.round((completedCount / tasks.length) * 100)
     : 0;
 
+  // A refinement can activate a single step, so give each list its own width
+  // instead of leaving empty columns on wide screens.
+  const gridColumns = {
+    1: 'lg:grid-cols-1',
+    2: 'lg:grid-cols-2',
+    3: 'lg:grid-cols-3',
+    4: 'lg:grid-cols-4',
+  }[tasks.length] ?? 'lg:grid-cols-4';
+
   return (
     <div
       role="status"
@@ -61,9 +70,11 @@ export const PlanningRadar: React.FC<PlanningRadarProps> = ({
 
       {/* Rail line */}
       <div className="relative">
-        <div className="absolute bottom-4 left-4 top-4 border-l border-dashed border-line sm:bottom-auto sm:left-4 sm:right-4 sm:top-4 sm:h-px sm:border-l-0 sm:border-t" />
+        {tasks.length > 1 && (
+          <div className="absolute bottom-4 left-4 top-4 border-l border-dashed border-line sm:bottom-auto sm:left-4 sm:right-4 sm:top-4 sm:h-px sm:border-l-0 sm:border-t" />
+        )}
 
-        <div className="relative grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className={`relative grid grid-cols-1 gap-5 sm:grid-cols-2 ${gridColumns}`}>
           {tasks.map((task, index) => {
             const isActive = task.status === 'in_progress';
             const isDone = task.status === 'completed';

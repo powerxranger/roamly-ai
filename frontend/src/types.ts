@@ -98,6 +98,14 @@ export interface StreamEvent {
   thread_id?: string;
   node?: string;
   intent_type?: string;
+  /**
+   * Which scouts the router activated, sent with the router_agent event.
+   * They mirror the flags the backend agents read to decide whether to run.
+   */
+  needs_flights?: boolean;
+  needs_hotels?: boolean;
+  needs_weather?: boolean;
+  needs_itinerary?: boolean;
   destination?: string;
   origin?: string;
   result?: TravelSuccessResponse;
@@ -122,6 +130,19 @@ export interface PlannerTask {
   icon: 'flight' | 'hotel' | 'weather' | 'itinerary';
   status: PlannerTaskStatus;
   technicalRole: string;
+}
+
+/**
+ * What the backend is doing with the current message, as classified by its
+ * router. 'routing' is the neutral state before the router has answered.
+ * Only 'planning' runs the research pipeline shown by the progress card.
+ */
+export type PlanningPhase = 'routing' | 'planning' | 'advising' | 'guardrail';
+
+export interface PlanningProgress {
+  phase: PlanningPhase;
+  /** Research steps of the planning pipeline. Empty for the other phases. */
+  tasks: PlannerTask[];
 }
 
 export type ActiveTab = 'overview' | 'itinerary' | 'flights' | 'hotels' | 'weather';
