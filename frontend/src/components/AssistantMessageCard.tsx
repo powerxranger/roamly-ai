@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, Compass } from 'lucide-react';
 import { TravelSuccessResponse } from '../types';
+import { useDestinationImage } from '../hooks/useDestinationImage';
 import { ResultsViewer } from './ResultsViewer';
 import { MarkdownRenderer } from './MarkdownRenderer';
 
@@ -11,6 +12,7 @@ interface AssistantMessageCardProps {
   baseQuery: string;
   timestamp: Date;
   onSelectPrompt?: (prompt: string) => void;
+  imageSubject?: string;
 }
 
 export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
@@ -20,11 +22,13 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
   baseQuery,
   timestamp,
   onSelectPrompt,
+  imageSubject,
 }) => {
   const formattedTime = timestamp.toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
   });
+  const heroImage = useDestinationImage(imageSubject);
 
   return (
     <div className="w-full space-y-4">
@@ -47,6 +51,7 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
           query={query}
           baseQuery={baseQuery}
           onSelectPrompt={onSelectPrompt}
+          heroImage={heroImage}
         />
       ) : (
         <div className="space-y-3">

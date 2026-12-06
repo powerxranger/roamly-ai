@@ -8,7 +8,7 @@ import {
   Route,
   Sliders
 } from 'lucide-react';
-import { ActiveTab, TravelSuccessResponse } from '../types';
+import { ActiveTab, DestinationImage, TravelSuccessResponse } from '../types';
 import { parseTripResponse } from '../utils/parser';
 import { nightsFromPlan } from '../utils/bookingLinks';
 import { createShareLink } from '../api';
@@ -27,6 +27,7 @@ interface ResultsViewerProps {
   onSelectPrompt?: (prompt: string) => void;
   shareEnabled?: boolean;
   readOnly?: boolean;
+  heroImage?: DestinationImage | null;
 }
 
 export const ResultsViewer: React.FC<ResultsViewerProps> = ({
@@ -36,6 +37,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
   onSelectPrompt,
   shareEnabled = true,
   readOnly = false,
+  heroImage,
 }) => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
 
@@ -86,6 +88,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
           rawResponse={data}
           onShare={shareHandler}
           showCopy={!readOnly}
+          heroImage={heroImage}
         />
       </div>
 

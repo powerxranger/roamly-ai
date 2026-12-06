@@ -8,14 +8,16 @@ import {
   Hotel,
   ArrowUpRight
 } from 'lucide-react';
-import { ParsedTripPlan, TravelSuccessResponse } from '../types';
+import { DestinationImage, ParsedTripPlan, TravelSuccessResponse } from '../types';
 import { buildPlanBookingLinks } from '../utils/bookingLinks';
+import { PlaceImage } from './PlaceImage';
 
 interface TripHeaderProps {
   plan: ParsedTripPlan;
   rawResponse: TravelSuccessResponse;
   onShare?: () => Promise<string>;
   showCopy?: boolean;
+  heroImage?: DestinationImage | null;
 }
 
 export const TripHeader: React.FC<TripHeaderProps> = ({
@@ -23,6 +25,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
   rawResponse,
   onShare,
   showCopy = true,
+  heroImage,
 }) => {
   const [copied, setCopied] = useState(false);
   const [shareStatus, setShareStatus] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle');
@@ -111,6 +114,14 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
   return (
     <div className="relative w-full overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-cream to-paper p-6 shadow-paper sm:p-8">
       <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-marigold/10 blur-3xl" />
+
+      {heroImage && (
+        <PlaceImage
+          image={heroImage}
+          eager
+          className="-mx-6 -mt-6 mb-6 h-44 border-b border-line sm:-mx-8 sm:-mt-8 sm:mb-8 sm:h-60"
+        />
+      )}
 
       <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
         {/* Destination */}

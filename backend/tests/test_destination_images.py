@@ -2,7 +2,12 @@
 
 import unittest
 
-from src.clients.destination_images import _primary_place, _stable_url
+from src.clients.destination_images import (
+    _file_page_url,
+    _is_low_quality,
+    _primary_place,
+    _stable_url,
+)
 
 
 class DestinationImageTests(unittest.TestCase):
@@ -34,6 +39,27 @@ class DestinationImageTests(unittest.TestCase):
 
         self.assertIn("Kiyomizu-dera%2C_Kyoto.jpg", url)
         self.assertNotIn("%252C", url)
+
+    def test_file_page_url_uses_underlying_filename(self):
+        source = (
+            "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/"
+            "Hawa_Mahal.jpg/960px-Hawa_Mahal.jpg"
+        )
+
+        url = _file_page_url(source)
+
+        self.assertEqual(
+            url,
+            "https://commons.wikimedia.org/wiki/File:Hawa_Mahal.jpg",
+        )
+
+    def test_rejects_flags_maps_and_logos(self):
+        self.assertTrue(_is_low_quality("https://x/Flag_of_Japan.svg"))
+        self.assertTrue(_is_low_quality("https://x/Map_of_Tokyo.png"))
+        self.assertTrue(_is_low_quality("https://x/City_logo.jpg"))
+        self.assertFalse(_is_low_quality("https://x/Tokyo_skyline.jpg"))
+        self.assertFalse(_is_low_quality("https://x/Seal_Beach.jpg"))
+        self.assertFalse(_is_low_quality("https://x/Banner_Peak.jpg"))
 
 
 if __name__ == "__main__":

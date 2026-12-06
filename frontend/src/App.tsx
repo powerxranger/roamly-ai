@@ -24,6 +24,7 @@ import {
   isAbortError,
 } from './api';
 import { parseTripResponse } from './utils/parser';
+import { normalizeImageSubject } from './utils/destinationImage';
 import {
   applyStreamEvent,
   completeProgress,
@@ -85,6 +86,32 @@ export const App: React.FC = () => {
       plan: parseTripResponse(queryForPlan, assistant.data, baseQuery),
       data: assistant.data,
     };
+  }, [messages]);
+
+  // A destination photo is shown once per thread: only the first plan that
+  // introduces a given destination gets a hero. Later refinements reuse the
+  // same place, and repeating the photo there would be noise.
+  const planImageSubjects = React.useMemo(() => {
+    const seen = new Set<string>();
+    const subjects = new Map<string, string>();
+
+    for (const message of messages) {
+      if (message.role !== 'assistant') continue;
+
+      const data = message.data;
+      if (!data || data.response_type === 'conversation' || !data.plan) continue;
+
+      const subject = (data.plan.destination_title || data.destination || '').trim();
+      if (!subject) continue;
+
+      const key = normalizeImageSubject(subject);
+      if (seen.has(key)) continue;
+
+      seen.add(key);
+      subjects.set(message.id, subject);
+    }
+
+    return subjects;
   }, [messages]);
 
   // Reopen a saved trip, restoring the full transcript rather than one turn.
@@ -549,6 +576,7 @@ export const App: React.FC = () => {
                     baseQuery={initialQuery}
                     timestamp={message.timestamp}
                     onSelectPrompt={(prompt) => handlePlanTrip(prompt)}
+                    imageSubject={planImageSubjects.get(message.id)}
                   />
                 );
               })}
