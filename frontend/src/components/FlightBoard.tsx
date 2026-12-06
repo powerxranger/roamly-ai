@@ -8,19 +8,38 @@ import {
   Car,
   Train,
   Route,
-  Compass
+  Compass,
+  Ticket,
+  ArrowUpRight
 } from 'lucide-react';
 import { ParsedFlightInfo } from '../types';
+import { buildFlightLinksForPlan } from '../utils/bookingLinks';
 import { InlineMarkdown, MarkdownRenderer } from './MarkdownRenderer';
 
 interface FlightBoardProps {
   flights: ParsedFlightInfo;
   destination: string;
+  travelDates?: string;
   printMode?: boolean;
 }
 
-export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination, printMode = false }) => {
+export const FlightBoard: React.FC<FlightBoardProps> = ({
+  flights,
+  destination,
+  travelDates,
+  printMode = false,
+}) => {
   const [showRaw, setShowRaw] = useState(false);
+
+  const bookingLinks = React.useMemo(
+    () =>
+      buildFlightLinksForPlan(flights, {
+        origin: flights.origin,
+        destinationTitle: destination,
+        travelDates,
+      }),
+    [flights, destination, travelDates]
+  );
 
   // Ground-only route (road/drive or train without flight duration)
   const isGroundOnly = (flights.primaryMode === 'Road / Drive' ||
@@ -365,6 +384,47 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({ flights, destination, 
             </div>
           </div>
         </div>
+
+        {/* Booking shortcuts */}
+        {bookingLinks.length > 0 && (
+          <div className="mt-4 flex flex-col gap-3 rounded-xl border border-forest/20 bg-forest/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <div className="mt-0.5 rounded-full bg-forest/10 p-2 text-forest">
+                <Ticket className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-forest">
+                  Compare live fares
+                </div>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                  Live fares for {flights.origin || 'your origin'} to {destination}
+                  {travelDates ? ` · ${travelDates}` : ''}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {bookingLinks.map((link, index) => (
+                <a
+                  key={link.id}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={link.label}
+                  aria-label={`${link.label} (opens in a new tab)`}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition ${
+                    index === 0
+                      ? 'border border-terracotta bg-terracotta text-cream hover:bg-[#8F371A]'
+                      : 'border border-forest/25 bg-paper text-forest hover:border-forest/40 hover:bg-forest/5'
+                  }`}
+                >
+                  <span>{link.provider}</span>
+                  <ArrowUpRight aria-hidden="true" className="h-3 w-3 opacity-80" />
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Airport & carrier chips */}
         <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">

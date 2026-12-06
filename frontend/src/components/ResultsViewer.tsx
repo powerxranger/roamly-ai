@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { ActiveTab, TravelSuccessResponse } from '../types';
 import { parseTripResponse } from '../utils/parser';
+import { nightsFromPlan } from '../utils/bookingLinks';
 import { createShareLink } from '../api';
 import { TripHeader } from './TripHeader';
 import { TripOverview } from './TripOverview';
@@ -39,6 +40,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
 
   const parsedPlan = React.useMemo(() => parseTripResponse(query, data, baseQuery), [query, data, baseQuery]);
+  const stayNights = React.useMemo(() => nightsFromPlan(parsedPlan), [parsedPlan]);
 
   const shareHandler = React.useMemo(() => {
     if (!shareEnabled || !data.thread_id) return undefined;
@@ -373,12 +375,16 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
           <FlightBoard
             flights={parsedPlan.flights}
             destination={parsedPlan.destinationTitle}
+            travelDates={parsedPlan.travelDates}
           />
         )}
 
         {activeTab === 'hotels' && (
           <HotelDeck
             hotels={parsedPlan.hotels}
+            destination={parsedPlan.destinationTitle}
+            travelDates={parsedPlan.travelDates}
+            nights={stayNights}
             rawText={data.hotel_results}
           />
         )}

@@ -153,6 +153,7 @@ async def plan_itinerary(state: TripState):
     structured_plan = build_trip_plan(
         destination=destination,
         origin=origin or None,
+        travel_dates=state.get("travel_dates") or intent.get("travel_dates"),
         overview_summary=summary,
         estimated_budget=estimated_budget,
         recommendations=recommendations,

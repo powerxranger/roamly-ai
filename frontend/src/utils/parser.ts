@@ -17,6 +17,7 @@ export function parseTripResponse(
     return {
       destinationTitle: data.plan.destination_title,
       origin: data.plan.origin || data.plan.flights.origin,
+      travelDates: data.plan.travel_dates,
       durationLabel: data.plan.duration_label,
       estimatedBudget: data.plan.estimated_budget,
       overviewSummary: data.plan.overview_summary,

@@ -11,6 +11,7 @@ import {
   Sunrise,
 } from 'lucide-react';
 import { ParsedTripPlan, TravelSuccessResponse } from '../types';
+import { nightsFromPlan } from '../utils/bookingLinks';
 import { InlineMarkdown } from './MarkdownRenderer';
 import { TripHeader } from './TripHeader';
 import { TripOverview } from './TripOverview';
@@ -60,6 +61,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
   });
 
   const firstDay = plan.itineraryDays[0];
+  const stayNights = nightsFromPlan(plan);
 
   return (
     <article className="print-only text-ink">
@@ -217,12 +219,20 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
         <FlightBoard
           flights={plan.flights}
           destination={plan.destinationTitle}
+          travelDates={plan.travelDates}
           printMode
         />
       </section>
 
       <section className="mt-7">
-        <HotelDeck hotels={plan.hotels} rawText={data.hotel_results} printMode />
+        <HotelDeck
+          hotels={plan.hotels}
+          destination={plan.destinationTitle}
+          travelDates={plan.travelDates}
+          nights={stayNights}
+          rawText={data.hotel_results}
+          printMode
+        />
       </section>
 
       <section className="mt-7">

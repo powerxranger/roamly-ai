@@ -269,6 +269,10 @@ class TripPlan(BaseModel):
 
     destination_title: str = Field(..., description="Destination header")
     origin: Optional[str] = Field(default=None, description="Departure origin if specified")
+    travel_dates: Optional[str] = Field(
+        default=None,
+        description="User-specified travel dates or season, e.g. 'Dec 20 to Dec 25' or 'next weekend'",
+    )
     duration_label: str = Field(..., description="Duration label, e.g. '7 Days'")
     estimated_budget: Optional[str] = Field(default=None, description="Total budget estimate")
     overview_summary: str = Field(..., description="Trip overview summary")
