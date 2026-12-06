@@ -11,6 +11,7 @@ import {
 import { ActiveTab, TravelSuccessResponse } from '../types';
 import { parseTripResponse } from '../utils/parser';
 import { TripHeader } from './TripHeader';
+import { InlineMarkdown } from './MarkdownRenderer';
 import { FlightBoard } from './FlightBoard';
 import { HotelDeck } from './HotelDeck';
 import { DailyTimeline } from './DailyTimeline';
@@ -151,7 +152,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
                     {parsedPlan.itineraryDays[0]?.title || 'Day-by-Day Itinerary'}
                   </h4>
                   <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
-                    {parsedPlan.itineraryDays[0]?.morning || parsedPlan.itineraryDays[0]?.rawText.slice(0, 120) || ''}
+                    <InlineMarkdown content={parsedPlan.itineraryDays[0]?.morning || parsedPlan.itineraryDays[0]?.rawText.slice(0, 120) || ''} />
                   </p>
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs font-semibold text-terracotta transition-transform group-hover:translate-x-0.5">
@@ -191,7 +192,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
                       : parsedPlan.flights.duration || 'Transit Information'}
                   </h4>
                   <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
-                    {parsedPlan.flights.modeRecommendation || parsedPlan.flights.airlines?.join(', ') || parsedPlan.flights.seasonTips || ''}
+                    <InlineMarkdown content={parsedPlan.flights.modeRecommendation || parsedPlan.flights.airlines?.join(', ') || parsedPlan.flights.seasonTips || ''} />
                   </p>
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs font-semibold text-terracotta transition-transform group-hover:translate-x-0.5">
@@ -225,7 +226,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
                     {parsedPlan.hotels[0]?.name || 'Accommodations'}
                   </h4>
                   <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
-                    {parsedPlan.hotels[0]?.location || parsedPlan.hotels[0]?.description.slice(0, 120) || ''}
+                    <InlineMarkdown content={parsedPlan.hotels[0]?.location || parsedPlan.hotels[0]?.description.slice(0, 120) || ''} />
                   </p>
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs font-semibold text-terracotta transition-transform group-hover:translate-x-0.5">
@@ -261,7 +262,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
                     {parsedPlan.weather.currentConditions || 'Weather & Packing'}
                   </h4>
                   <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
-                    {parsedPlan.weather.forecastSummary || `${parsedPlan.weather.packingList.length} essential items in packing list`}
+                    <InlineMarkdown content={parsedPlan.weather.forecastSummary || `${parsedPlan.weather.packingList.length} essential items in packing list`} />
                   </p>
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs font-semibold text-terracotta transition-transform group-hover:translate-x-0.5">
@@ -286,7 +287,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({ data, query, baseQ
                       className="flex items-start gap-2.5 rounded-xl border border-line bg-paper p-3.5 text-xs leading-relaxed text-ink/90"
                     >
                       <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-marigold" />
-                      <span>{rec}</span>
+                      <span><InlineMarkdown content={rec} /></span>
                     </div>
                   ))}
                 </div>
