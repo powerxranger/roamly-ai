@@ -1,4 +1,5 @@
 import {
+  DestinationImage,
   HealthResponse,
   SharedTrip,
   StreamEvent,
@@ -134,6 +135,45 @@ export async function checkHealth(): Promise<HealthResponse> {
     throw new ApiError(`Health check failed with HTTP ${response.status}`, response.status);
   }
   return response.json();
+}
+
+/**
+ * Resolve a destination's lead photo. Imagery is best effort: any failure
+ * returns null and the card simply renders without a hero.
+ */
+export async function getDestinationImage(name: string): Promise<DestinationImage | null> {
+  const subject = name.trim();
+  if (!subject) return null;
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${BASE_URL}/api/destination-image?name=${encodeURIComponent(subject)}`
+    );
+  } catch {
+    return null;
+  }
+
+  let data: any;
+  try {
+    data = await response.json();
+  } catch {
+    return null;
+  }
+
+  if (!response.ok || !data?.success || typeof data.image !== 'string' || !data.image) {
+    return null;
+  }
+
+  return {
+    url: data.image,
+    alt: typeof data.alt === 'string' && data.alt.trim() ? data.alt : subject,
+    credit:
+      typeof data.credit === 'string' && data.credit.trim()
+        ? data.credit
+        : 'Wikimedia Commons',
+    creditUrl: typeof data.credit_url === 'string' ? data.credit_url : '',
+  };
 }
 
 export async function planTravel(request: TravelRequest): Promise<TravelSuccessResponse> {

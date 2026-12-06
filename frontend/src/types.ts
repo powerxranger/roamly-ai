@@ -83,6 +83,14 @@ export interface TravelSuccessResponse {
   llm_calls: number;
 }
 
+/** A resolved destination photo plus the metadata needed to attribute it. */
+export interface DestinationImage {
+  url: string;
+  alt: string;
+  credit: string;
+  creditUrl: string;
+}
+
 export interface TravelErrorResponse {
   success: false;
   error: string;

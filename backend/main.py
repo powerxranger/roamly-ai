@@ -16,7 +16,7 @@ from src.clients.checkpointer import (
     init_checkpointer,
     ping_checkpointer,
 )
-from src.clients.destination_images import fetch_destination_image
+from src.clients.destination_images import fetch_destination_image_details
 from src.db.trips import (
     close_trips_db,
     create_guest_user,
@@ -543,8 +543,15 @@ async def travel_planner(
 
 @app.get("/api/destination-image")
 async def destination_image(name: str):
-    """Resolve a destination's lead photo for the sample postcards."""
-    return {"success": True, "image": await fetch_destination_image(name)}
+    """Resolve a destination's lead photo for postcards and plan heroes."""
+    image = await fetch_destination_image_details(name)
+    return {
+        "success": True,
+        "image": image["url"] if image else None,
+        "alt": image["alt"] if image else None,
+        "credit": image["credit"] if image else None,
+        "credit_url": image["credit_url"] if image else None,
+    }
 
 
 # =========================

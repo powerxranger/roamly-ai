@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ParsedTripPlan, TravelSuccessResponse } from '../types';
 import { nightsFromPlan } from '../utils/bookingLinks';
+import { useDestinationImage } from '../hooks/useDestinationImage';
 import { InlineMarkdown } from './MarkdownRenderer';
 import { TripHeader } from './TripHeader';
 import { TripOverview } from './TripOverview';
@@ -62,10 +63,11 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
 
   const firstDay = plan.itineraryDays[0];
   const stayNights = nightsFromPlan(plan);
+  const heroImage = useDestinationImage(plan.destinationTitle);
 
   return (
     <article className="print-only text-ink">
-      <TripHeader plan={plan} rawResponse={data} />
+      <TripHeader plan={plan} rawResponse={data} heroImage={heroImage} />
 
       <div className="mt-5">
         <TripOverview plan={plan} printMode />
