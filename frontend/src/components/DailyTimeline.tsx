@@ -22,10 +22,18 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
 
   const activeDayData = days.find(d => d.dayNumber === selectedDay) || days[0];
 
+  const slotCount = [
+    Boolean(activeDayData?.morning),
+    Boolean(activeDayData?.afternoon),
+    Boolean(activeDayData?.evening),
+  ].filter(Boolean).length;
+  const slotGridClass =
+    slotCount >= 3 ? 'md:grid-cols-3' : slotCount === 2 ? 'md:grid-cols-2' : 'md:grid-cols-1';
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-terracotta">
             Day-by-day journey
           </span>
@@ -40,7 +48,7 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
             onClick={() => setShowRaw(!showRaw)}
             aria-expanded={showRaw}
             aria-controls="full-schedule"
-            className="flex items-center gap-1 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
+            className="flex shrink-0 items-center gap-1 rounded-full border border-line bg-cream px-3 py-1.5 text-xs text-muted transition hover:border-terracotta/30 hover:text-ink"
           >
             <span>{showRaw ? 'Hide raw schedule' : 'View full schedule'}</span>
             {showRaw ? (
@@ -62,6 +70,8 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
                 type="button"
                 onClick={() => setSelectedDay(day.dayNumber)}
                 aria-pressed={isSelected}
+                aria-label={`Day ${day.dayNumber}: ${day.title}`}
+                title={day.title}
                 className={`flex flex-shrink-0 items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold transition-all duration-200 ${
                   isSelected
                     ? 'border-terracotta bg-terracotta text-cream shadow-paper'
@@ -76,6 +86,14 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
         </div>
       )}
 
+      {!activeDayData && (
+        <div className="rounded-2xl border border-dashed border-line bg-cream p-8 text-center">
+          <p className="text-sm text-muted">
+            The day-by-day plan isn&apos;t available for this trip yet.
+          </p>
+        </div>
+      )}
+
       {activeDayData && (
         <div className="relative overflow-hidden rounded-2xl border border-line bg-cream p-6 shadow-paper sm:p-8">
           <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-marigold/10 blur-3xl" />
@@ -84,7 +102,7 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
             <div className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-terracotta">
               <span>Day {activeDayData.dayNumber} schedule</span>
             </div>
-            <h4 className="font-display text-2xl font-semibold tracking-tight text-ink">
+            <h4 className="break-words font-display text-2xl font-semibold tracking-tight text-ink">
               {activeDayData.title}
             </h4>
 
@@ -93,25 +111,26 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
                 {activeDayData.highlights.map((h, i) => (
                   <span
                     key={i}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-terracotta/20 bg-terracotta/5 px-3 py-1 text-xs font-medium text-terracotta"
+                    className="inline-flex max-w-full items-start gap-1.5 rounded-lg border border-terracotta/20 bg-terracotta/5 px-3 py-1.5 text-xs font-medium leading-snug text-terracotta"
                   >
-                    <Compass className="h-3 w-3 text-terracotta" />
-                    <span>{h}</span>
+                    <Compass className="mt-0.5 h-3 w-3 shrink-0 text-terracotta" />
+                    <span className="break-anywhere">{h}</span>
                   </span>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 pt-6 md:grid-cols-3">
-            {activeDayData.morning && (
-              <div className="flex flex-col justify-between rounded-xl border border-line bg-paper p-5">
+          {slotCount > 0 && (
+            <div className={`grid grid-cols-1 gap-4 pt-6 ${slotGridClass}`}>
+              {activeDayData.morning && (
+              <div className="flex min-w-0 flex-col rounded-xl border border-line bg-paper p-5">
                 <div>
                   <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#8A5A00]">
-                    <Sunrise className="h-4 w-4" />
+                    <Sunrise className="h-4 w-4 shrink-0" />
                     <span>Morning</span>
                   </div>
-                  <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">
+                  <p className="break-anywhere text-xs leading-relaxed text-ink/90 sm:text-sm">
                     <InlineMarkdown content={activeDayData.morning} />
                   </p>
                 </div>
@@ -119,13 +138,13 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
             )}
 
             {activeDayData.afternoon && (
-              <div className="flex flex-col justify-between rounded-xl border border-line bg-paper p-5">
+              <div className="flex min-w-0 flex-col rounded-xl border border-line bg-paper p-5">
                 <div>
                   <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-terracotta">
-                    <Sun className="h-4 w-4" />
+                    <Sun className="h-4 w-4 shrink-0" />
                     <span>Afternoon</span>
                   </div>
-                  <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">
+                  <p className="break-anywhere text-xs leading-relaxed text-ink/90 sm:text-sm">
                     <InlineMarkdown content={activeDayData.afternoon} />
                   </p>
                 </div>
@@ -133,21 +152,22 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
             )}
 
             {activeDayData.evening && (
-              <div className="flex flex-col justify-between rounded-xl border border-line bg-paper p-5">
+              <div className="flex min-w-0 flex-col rounded-xl border border-line bg-paper p-5">
                 <div>
                   <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-inkblue">
-                    <Moon className="h-4 w-4" />
+                    <Moon className="h-4 w-4 shrink-0" />
                     <span>Evening & dinner</span>
                   </div>
-                  <p className="text-xs leading-relaxed text-ink/90 sm:text-sm">
+                  <p className="break-anywhere text-xs leading-relaxed text-ink/90 sm:text-sm">
                     <InlineMarkdown content={activeDayData.evening} />
                   </p>
                 </div>
               </div>
             )}
-          </div>
+            </div>
+          )}
 
-          {(!activeDayData.morning && !activeDayData.afternoon) && (
+          {(!activeDayData.morning && !activeDayData.afternoon && !activeDayData.evening) && (
             <div className="mt-6 rounded-xl border border-line bg-paper p-4">
               <MarkdownRenderer content={activeDayData.rawText} compact />
             </div>

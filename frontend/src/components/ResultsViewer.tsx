@@ -182,17 +182,17 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                 className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
               >
                 <div>
-                  <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-terracotta">
+                  <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs font-bold uppercase tracking-wider text-terracotta">
                     <span className="flex items-center gap-1.5">
                       <Calendar className="h-3.5 w-3.5" />
                       <span>Itinerary</span>
                     </span>
                     <span className="font-normal text-muted">{parsedPlan.durationLabel}</span>
                   </div>
-                  <h4 className="font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
+                  <h4 className="break-words font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
                     {parsedPlan.itineraryDays[0]?.title || 'Day-by-Day Itinerary'}
                   </h4>
-                  <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted">
+                  <p className="mt-1 line-clamp-3 break-anywhere text-sm leading-relaxed text-muted">
                     <InlineMarkdown content={parsedPlan.itineraryDays[0]?.morning || parsedPlan.itineraryDays[0]?.rawText.slice(0, 120) || ''} />
                   </p>
                 </div>
@@ -216,7 +216,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                 className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
               >
                 <div>
-                  <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-inkblue">
+                  <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs font-bold uppercase tracking-wider text-inkblue">
                     <span className="flex items-center gap-1.5">
                       <Route className="h-3.5 w-3.5" />
                       <span>{parsedPlan.flights.primaryMode ? `Transit (${parsedPlan.flights.primaryMode})` : 'Transit & Flights'}</span>
@@ -227,12 +227,12 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                       </span>
                     )}
                   </div>
-                  <h4 className="font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
+                  <h4 className="break-words font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
                     {parsedPlan.flights.modeRecommendation
                       ? (parsedPlan.flights.primaryMode ? `Recommended: ${parsedPlan.flights.primaryMode}` : parsedPlan.flights.duration || 'Transit Route')
                       : parsedPlan.flights.duration || 'Transit Information'}
                   </h4>
-                  <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted">
+                  <p className="mt-1 line-clamp-3 break-anywhere text-sm leading-relaxed text-muted">
                     <InlineMarkdown content={parsedPlan.flights.modeRecommendation || parsedPlan.flights.airlines?.join(', ') || parsedPlan.flights.seasonTips || ''} />
                   </p>
                 </div>
@@ -256,17 +256,17 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                 className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
               >
                 <div>
-                  <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#8A5A00]">
+                  <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs font-bold uppercase tracking-wider text-[#8A5A00]">
                     <span className="flex items-center gap-1.5">
                       <Hotel className="h-3.5 w-3.5" />
                       <span>Stays</span>
                     </span>
                     <span className="font-normal text-muted">{parsedPlan.hotels.length} options</span>
                   </div>
-                  <h4 className="font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
+                  <h4 className="break-words font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
                     {parsedPlan.hotels[0]?.name || 'Accommodations'}
                   </h4>
-                  <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted">
+                  <p className="mt-1 line-clamp-3 break-anywhere text-sm leading-relaxed text-muted">
                     <InlineMarkdown content={parsedPlan.hotels[0]?.location || parsedPlan.hotels[0]?.description.slice(0, 120) || ''} />
                   </p>
                 </div>
@@ -290,7 +290,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                 className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
               >
                 <div>
-                  <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#8A5A00]">
+                  <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs font-bold uppercase tracking-wider text-[#8A5A00]">
                     <span className="flex items-center gap-1.5">
                       <CloudSun className="h-3.5 w-3.5" />
                       <span>Climate</span>
@@ -299,10 +299,10 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                       <span className="font-semibold text-[#8A5A00]">{parsedPlan.weather.temperature}</span>
                     )}
                   </div>
-                  <h4 className="font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
+                  <h4 className="break-words font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
                     {parsedPlan.weather.currentConditions || 'Weather & Packing'}
                   </h4>
-                  <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted">
+                  <p className="mt-1 line-clamp-3 break-anywhere text-sm leading-relaxed text-muted">
                     <InlineMarkdown content={parsedPlan.weather.forecastSummary || `${parsedPlan.weather.packingList.length} essential items in packing list`} />
                   </p>
                 </div>
@@ -329,7 +329,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                       className="flex items-start gap-2.5 rounded-xl border border-line bg-paper p-3.5 text-sm leading-relaxed text-ink/90"
                     >
                       <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-marigold" />
-                      <span><InlineMarkdown content={rec} /></span>
+                      <span className="break-anywhere"><InlineMarkdown content={rec} /></span>
                     </div>
                   ))}
                 </div>
@@ -352,10 +352,10 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                       key={i}
                       type="button"
                       onClick={() => onSelectPrompt?.(suggestion)}
-                      className="group flex cursor-pointer items-center gap-2 rounded-full border border-terracotta/20 bg-terracotta/5 px-3.5 py-2 text-left text-sm font-medium text-ink transition-all hover:border-terracotta/40 hover:text-terracotta"
+                      className="group flex cursor-pointer items-start gap-2 rounded-xl border border-terracotta/20 bg-terracotta/5 px-3.5 py-2 text-left text-sm font-medium text-ink transition-all hover:border-terracotta/40 hover:text-terracotta"
                     >
-                      <span>{suggestion}</span>
-                      <ArrowRight className="h-3 w-3 text-terracotta opacity-60 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
+                      <span className="break-anywhere">{suggestion}</span>
+                      <ArrowRight className="mt-0.5 h-3 w-3 shrink-0 text-terracotta opacity-60 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
                     </button>
                   ))}
                 </div>
