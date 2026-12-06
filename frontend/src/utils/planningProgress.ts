@@ -24,7 +24,6 @@ const FLIGHT_SCOUT: StepDefinition = {
   label: 'Flights',
   sublabel: 'Searching routes, airports, and airfares',
   icon: 'flight',
-  technicalRole: 'Remote Tavily MCP',
 };
 
 const HOTEL_SCOUT: StepDefinition = {
@@ -32,7 +31,6 @@ const HOTEL_SCOUT: StepDefinition = {
   label: 'Hotels & Stays',
   sublabel: 'Finding hotels, boutique stays, and nightly rates',
   icon: 'hotel',
-  technicalRole: 'Remote Tavily MCP',
 };
 
 const WEATHER_SCOUT: StepDefinition = {
@@ -40,7 +38,6 @@ const WEATHER_SCOUT: StepDefinition = {
   label: 'Weather & Packing',
   sublabel: 'Checking weather forecast and packing essentials',
   icon: 'weather',
-  technicalRole: 'Local Stdio FastMCP',
 };
 
 const ITINERARY_BUILD: StepDefinition = {
@@ -48,7 +45,6 @@ const ITINERARY_BUILD: StepDefinition = {
   label: 'Itinerary & Trip Plan',
   sublabel: 'Building day-by-day schedules, overview, and estimated budget',
   icon: 'itinerary',
-  technicalRole: 'LangGraph Barrier Fan-In',
 };
 
 // After a stay or transit change the itinerary agent keeps the existing days
@@ -58,7 +54,6 @@ const ITINERARY_REFRESH: StepDefinition = {
   label: 'Trip Plan',
   sublabel: 'Refreshing your plan with the updated details',
   icon: 'itinerary',
-  technicalRole: 'LangGraph Barrier Fan-In',
 };
 
 const ITINERARY_TASK_ID = ITINERARY_BUILD.id;

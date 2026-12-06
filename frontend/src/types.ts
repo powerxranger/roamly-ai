@@ -129,7 +129,6 @@ export interface PlannerTask {
   sublabel: string;
   icon: 'flight' | 'hotel' | 'weather' | 'itinerary';
   status: PlannerTaskStatus;
-  technicalRole: string;
 }
 
 /**
