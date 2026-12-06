@@ -1,5 +1,6 @@
 import {
   HealthResponse,
+  SharedTrip,
   StreamEvent,
   TravelRequest,
   TravelSuccessResponse,
@@ -214,6 +215,55 @@ export async function deleteTrip(threadId: string): Promise<void> {
     }
     throw new ApiError(data?.error || 'Could not delete trip.', response.status);
   }
+}
+
+export async function createShareLink(threadId: string): Promise<string> {
+  const response = await authFetch(
+    `${BASE_URL}/api/trips/${encodeURIComponent(threadId)}/share`,
+    { method: 'POST' }
+  );
+
+  let data: any;
+  try {
+    data = await response.json();
+  } catch {
+    throw new ApiError(`Could not share trip (HTTP ${response.status}).`, response.status);
+  }
+
+  if (!response.ok || !data?.success || !data?.share_token) {
+    throw new ApiError(data?.error || 'Could not share this trip.', response.status);
+  }
+
+  return data.share_token as string;
+}
+
+export async function getSharedTrip(token: string): Promise<SharedTrip | null> {
+  const response = await fetch(
+    `${BASE_URL}/api/share/${encodeURIComponent(token)}`
+  );
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  let data: any;
+  try {
+    data = await response.json();
+  } catch {
+    throw new ApiError(
+      `Could not load shared itinerary (HTTP ${response.status}).`,
+      response.status
+    );
+  }
+
+  if (!response.ok || !data?.success || !data?.trip) {
+    throw new ApiError(
+      data?.error || 'Could not load this shared itinerary.',
+      response.status
+    );
+  }
+
+  return data.trip as SharedTrip;
 }
 
 export async function planTravelStream(

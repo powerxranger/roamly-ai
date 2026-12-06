@@ -86,8 +86,10 @@ class StoreConnection:
 async def connect_sqlite(path: str) -> StoreConnection:
     connection = await aiosqlite.connect(path)
     connection.row_factory = aiosqlite.Row
-    await connection.execute("PRAGMA journal_mode=WAL")
-    await connection.execute("PRAGMA busy_timeout=5000")
+    cursor = await connection.execute("PRAGMA journal_mode=WAL")
+    await cursor.close()
+    cursor = await connection.execute("PRAGMA busy_timeout=5000")
+    await cursor.close()
     return StoreConnection(connection, "sqlite")
 
 

@@ -259,4 +259,19 @@ export interface TripRecord extends TripSummary {
   plan: TravelPlanPayload | null;
 }
 
+export interface SharedTrip {
+  thread_id: string;
+  title: string;
+  destination: string;
+  origin?: string | null;
+  duration_label?: string | null;
+  estimated_budget?: string | null;
+  query?: string | null;
+  answer?: string | null;
+  llm_calls?: number;
+  plan: TravelPlanPayload;
+  created_at: string;
+  updated_at: string;
+}
+
 

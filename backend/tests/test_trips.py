@@ -409,5 +409,11 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(trip["messages"][0]["content"], "Old question")
                 self.assertEqual(trip["messages"][1]["content"], "Old answer")
                 self.assertEqual(trip["messages"][1]["response_type"], "plan")
+
+                guest = await trips_db.create_guest_user()
+                share_token = await trips_db.create_share_link("legacy", guest["id"])
+                self.assertTrue(share_token)
+                shared = await trips_db.get_shared_trip(share_token)
+                self.assertEqual(shared["plan"]["destination_title"], "Kyoto")
             finally:
                 await trips_db.close_trips_db()

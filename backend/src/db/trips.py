@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS trips (
     llm_calls INTEGER NOT NULL DEFAULT 0,
     plan_json TEXT NOT NULL,
     messages_json TEXT NOT NULL DEFAULT '[]',
+    share_token TEXT,
+    shared_at TEXT,
     status TEXT NOT NULL DEFAULT 'completed',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -89,6 +91,16 @@ async def init_trips_db(
                 "ALTER TABLE trips ADD COLUMN IF NOT EXISTS "
                 "messages_json TEXT NOT NULL DEFAULT '[]'"
             )
+            await conn.execute(
+                "ALTER TABLE trips ADD COLUMN IF NOT EXISTS share_token TEXT"
+            )
+            await conn.execute(
+                "ALTER TABLE trips ADD COLUMN IF NOT EXISTS shared_at TEXT"
+            )
+            await conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_trips_share_token "
+                "ON trips (share_token)"
+            )
             await conn.commit()
             _connection = conn
             _write_lock = asyncio.Lock()
@@ -127,11 +139,29 @@ async def _migrate(conn: StoreConnection) -> None:
     await cursor.close()
 
     if "messages_json" not in columns:
-        await conn.execute(
+        cursor = await conn.execute(
             "ALTER TABLE trips ADD COLUMN messages_json TEXT NOT NULL DEFAULT '[]'"
         )
-        await conn.commit()
+        await cursor.close()
         print("[Trips] Migrated store: added conversation transcript column")
+
+    if "share_token" not in columns:
+        cursor = await conn.execute(
+            "ALTER TABLE trips ADD COLUMN share_token TEXT"
+        )
+        await cursor.close()
+        print("[Trips] Migrated store: added share token column")
+
+    if "shared_at" not in columns:
+        cursor = await conn.execute("ALTER TABLE trips ADD COLUMN shared_at TEXT")
+        await cursor.close()
+
+    cursor = await conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_trips_share_token "
+        "ON trips (share_token)"
+    )
+    await cursor.close()
+    await conn.commit()
 
 
 async def close_trips_db() -> None:
@@ -190,13 +220,14 @@ async def create_guest_user() -> dict[str, str]:
         await cursor.close()
         existing_users = int(_row_value(row, "total", 0)) if row else 0
 
-        await conn.execute(
+        cursor = await conn.execute(
             """
             INSERT INTO users (id, is_guest, token_hash, created_at, last_seen_at)
             VALUES (?, 1, ?, ?, ?)
             """,
             (user_id, token_hash, now, now),
         )
+        await cursor.close()
 
         if existing_users == 0:
             cursor = await conn.execute(
@@ -380,6 +411,95 @@ async def get_trip(
     return trip
 
 
+async def create_share_link(thread_id: str, user_id: str) -> str | None:
+    """Create or return a public share token for one of this guest's trips."""
+    conn = _get_connection()
+    if conn is None or not user_id:
+        return None
+
+    async with _get_lock():
+        cursor = await conn.execute(
+            "SELECT plan_json, share_token FROM trips "
+            "WHERE thread_id = ? AND user_id = ?",
+            (thread_id, user_id),
+        )
+        row = await cursor.fetchone()
+        await cursor.close()
+
+        if row is None:
+            return None
+
+        plan = _parse_json(_row_value(row, "plan_json", 0), None)
+        if not plan:
+            return None
+
+        existing = _row_value(row, "share_token", 1)
+        if existing:
+            return str(existing)
+
+        token = secrets.token_urlsafe(24)
+        now = datetime.now(timezone.utc).isoformat()
+        cursor = await conn.execute(
+            "UPDATE trips SET share_token = ?, shared_at = ? "
+            "WHERE thread_id = ? AND user_id = ?",
+            (token, now, thread_id, user_id),
+        )
+        await cursor.close()
+        await conn.commit()
+        return token
+
+
+async def revoke_share_link(thread_id: str, user_id: str) -> bool:
+    """Disable a public share link without deleting the trip."""
+    conn = _get_connection()
+    if conn is None or not user_id:
+        return False
+
+    async with _get_lock():
+        cursor = await conn.execute(
+            "UPDATE trips SET share_token = NULL, shared_at = NULL "
+            "WHERE thread_id = ? AND user_id = ?",
+            (thread_id, user_id),
+        )
+        await conn.commit()
+        removed = cursor.rowcount > 0
+        await cursor.close()
+
+    return removed
+
+
+async def get_shared_trip(token: str) -> dict[str, Any] | None:
+    """Resolve a public share token without exposing the owner or transcript."""
+    conn = _get_connection()
+    if conn is None or not token:
+        return None
+
+    async with _get_lock():
+        cursor = await conn.execute(
+            """
+            SELECT thread_id, title, destination, origin, duration_label,
+                   estimated_budget, query, answer, llm_calls, plan_json,
+                   created_at, updated_at
+            FROM trips
+            WHERE share_token = ?
+            """,
+            (token,),
+        )
+        row = await cursor.fetchone()
+        await cursor.close()
+
+    if row is None:
+        return None
+
+    trip = dict(row)
+    plan = _parse_json(trip.pop("plan_json", None), None)
+    if not plan:
+        return None
+
+    trip["plan"] = plan
+    return trip
+
+
 async def list_thread_ids_without_transcript() -> list[dict[str, Any]]:
     """Rows written before transcripts were persisted (empty transcript)."""
     conn = _get_connection()
@@ -411,10 +531,11 @@ async def update_trip_transcript(
         return
 
     async with _get_lock():
-        await conn.execute(
+        cursor = await conn.execute(
             "UPDATE trips SET messages_json = ? WHERE thread_id = ?",
             (json.dumps(messages, ensure_ascii=False), thread_id),
         )
+        await cursor.close()
         await conn.commit()
 
 
@@ -581,7 +702,7 @@ async def save_trip_from_result(result: dict[str, Any], user_id: str) -> None:
 
             created_at = (existing or {}).get("created_at") or now
 
-            await conn.execute(
+            cursor = await conn.execute(
                 """
                 INSERT INTO trips (
                     thread_id, user_id, query, title, destination, origin,
@@ -622,6 +743,7 @@ async def save_trip_from_result(result: dict[str, Any], user_id: str) -> None:
                     now,
                 ),
             )
+            await cursor.close()
             await conn.commit()
     except Exception as exc:  # history must never fail a travel response
         print(f"[Trips] Failed to persist trip '{thread_id}': {exc}")
