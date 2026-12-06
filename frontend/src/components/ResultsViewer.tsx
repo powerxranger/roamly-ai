@@ -6,7 +6,10 @@ import {
   CloudSun,
   ArrowRight,
   Route,
-  Sliders
+  Sliders,
+  Languages,
+  Wallet,
+  ShieldAlert,
 } from 'lucide-react';
 import { ActiveTab, DestinationImage, TravelSuccessResponse } from '../types';
 import { parseTripResponse } from '../utils/parser';
@@ -19,6 +22,7 @@ import { FlightBoard } from './FlightBoard';
 import { HotelDeck } from './HotelDeck';
 import { DailyTimeline } from './DailyTimeline';
 import { WeatherWidget } from './WeatherWidget';
+import { EssentialsPanel, hasEssentialsContent } from './EssentialsPanel';
 
 interface ResultsViewerProps {
   data: TravelSuccessResponse;
@@ -43,6 +47,11 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
 
   const parsedPlan = React.useMemo(() => parseTripResponse(query, data, baseQuery), [query, data, baseQuery]);
   const stayNights = React.useMemo(() => nightsFromPlan(parsedPlan), [parsedPlan]);
+  const essentials = parsedPlan.essentials;
+  const hasEssentials = React.useMemo(
+    () => hasEssentialsContent(essentials),
+    [essentials],
+  );
 
   const shareHandler = React.useMemo(() => {
     if (!shareEnabled || !data.thread_id) return undefined;
@@ -62,6 +71,11 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
       id: 'itinerary',
       label: 'Day-by-Day',
       icon: <Calendar className="h-4 w-4" />,
+    },
+    {
+      id: 'essentials',
+      label: 'Local Essentials',
+      icon: <Languages className="h-4 w-4" />,
     },
     {
       id: 'flights',
@@ -318,6 +332,88 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
               </div>
             </div>
 
+            {/* Local essentials preview */}
+            {hasEssentials && (
+              <div className="rounded-2xl border border-line bg-cream p-5 shadow-paper">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-terracotta">
+                      <Languages className="h-4 w-4" />
+                      <span>Local essentials</span>
+                    </div>
+                    <h3 className="mt-1 font-display text-xl font-semibold tracking-tight text-ink">
+                      Phrases, cash, souvenirs & emergency contacts
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('essentials')}
+                    className="flex items-center gap-1.5 rounded-full border border-terracotta/20 bg-terracotta/5 px-3.5 py-2 text-xs font-semibold text-terracotta transition hover:border-terracotta/40"
+                  >
+                    <span>Open local guide</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {essentials.phrases.slice(0, 2).map((phrase, index) => (
+                    <div
+                      key={`${phrase.local}-${index}`}
+                      className="rounded-xl border border-line bg-paper p-4"
+                    >
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                        Say it
+                      </div>
+                      <p className="mt-1 font-display text-lg font-semibold text-ink">
+                        {phrase.local}
+                      </p>
+                      <p className="text-xs text-muted">
+                        {phrase.english}
+                        {phrase.pronunciation ? ` · ${phrase.pronunciation}` : ''}
+                      </p>
+                    </div>
+                  ))}
+
+                  {essentials.phrases.length === 0 && essentials.etiquette.length > 0 && (
+                    <div className="rounded-xl border border-line bg-paper p-4">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                        Etiquette
+                      </div>
+                      <p className="mt-1 text-sm text-ink/90">{essentials.etiquette[0]}</p>
+                    </div>
+                  )}
+
+                  {essentials.cash.dailyRange && (
+                    <div className="rounded-xl border border-line bg-paper p-4">
+                      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+                        <Wallet className="h-3 w-3" />
+                        <span>Daily cash</span>
+                      </div>
+                      <p className="mt-1 font-display text-lg font-semibold text-ink">
+                        {essentials.cash.dailyRange}
+                      </p>
+                      {essentials.cash.currency && (
+                        <p className="text-xs text-muted">{essentials.cash.currency}</p>
+                      )}
+                    </div>
+                  )}
+
+                  {essentials.emergency.length > 0 && (
+                    <div className="rounded-xl border border-terracotta/20 bg-terracotta/5 p-4">
+                      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-terracotta">
+                        <ShieldAlert className="h-3 w-3" />
+                        <span>Emergency</span>
+                      </div>
+                      <p className="mt-1 font-display text-lg font-semibold text-ink">
+                        {essentials.emergency[0].number}
+                      </p>
+                      <p className="text-xs text-muted">{essentials.emergency[0].label}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Tips */}
             {parsedPlan.recommendations && parsedPlan.recommendations.length > 0 && (
               <div className="space-y-4 rounded-2xl border border-line bg-cream p-6 shadow-paper">
@@ -371,6 +467,13 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
           <DailyTimeline
             days={parsedPlan.itineraryDays}
             rawText={data.itinerary}
+          />
+        )}
+
+        {activeTab === 'essentials' && (
+          <EssentialsPanel
+            essentials={parsedPlan.essentials}
+            destination={parsedPlan.destinationTitle}
           />
         )}
 

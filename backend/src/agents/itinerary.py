@@ -1,5 +1,7 @@
 """Combines flights, hotels, weather, and live web consensus into a structured itinerary and trip summary."""
 
+import re
+
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from src.agents.prompts import ITINERARY_PROMPT
@@ -10,7 +12,8 @@ from src.config.settings import (
     LLM_THINKING_PLAN,
 )
 from src.graph.state import TripState
-from src.models.trip import Itinerary, ItineraryDay
+from src.mcp_servers.web_search import tavily_mcp_search
+from src.models.trip import Essentials, Itinerary, ItineraryDay
 from src.utils.llm_calls import count_llm_calls
 from src.utils.place import is_place_like, normalize_place
 from src.utils.plan_builder import build_trip_plan
@@ -22,6 +25,53 @@ def _resolve_plan_destination(*candidates: str | None) -> str:
         if is_place_like(candidate):
             return normalize_place(candidate)
     return ""
+
+
+def _essentials_dict(essentials: Essentials | dict | None) -> dict | None:
+    """Return a serializable essentials block, or None when there is nothing to show."""
+    if not essentials:
+        return None
+    raw = essentials.model_dump() if isinstance(essentials, Essentials) else essentials
+    model = Essentials.model_validate(raw)
+    has_content = bool(
+        model.phrases
+        or model.etiquette
+        or model.souvenirs
+        or model.cash.currency
+        or model.cash.daily_range
+        or model.cash.card_acceptance
+        or model.cash.notes
+        or model.emergency
+        or model.emergency_note
+    )
+    return model.model_dump() if has_content else None
+
+
+async def _emergency_search_context(destination: str) -> str:
+    """Fetch live emergency-contact context so the model never invents numbers."""
+    try:
+        results = await tavily_mcp_search(
+            f"official emergency phone numbers {destination} police ambulance fire embassy"
+        )
+        return str(results) if results else ""
+    except Exception as search_err:
+        print(f"[Itinerary] Emergency contact search unavailable ({search_err}).")
+        return ""
+
+
+def _ground_emergency_contacts(contacts, context: str) -> list:
+    """Keep only contacts whose number appears in the live search context."""
+    if not contacts:
+        return []
+    haystack = re.sub(r"[^\d]", "", context or "")
+    if not haystack:
+        return []
+    grounded = []
+    for contact in contacts:
+        digits = re.sub(r"[^\d]", "", contact.number or "")
+        if digits and digits in haystack:
+            grounded.append(contact)
+    return grounded
 
 
 async def plan_itinerary(state: TripState):
@@ -38,6 +88,7 @@ async def plan_itinerary(state: TripState):
     existing_plan = state.get("plan")
     needs_itinerary = intent.get("needs_itinerary", True)
     generated_destination = ""
+    essentials = None
 
     # If the router decided the itinerary is not needed:
     if not needs_itinerary:
@@ -54,6 +105,7 @@ async def plan_itinerary(state: TripState):
         estimated_budget = state.get("estimated_budget") or (existing_plan.get("estimated_budget") if existing_plan else None)
         recommendations = state.get("recommendations") or (existing_plan.get("recommendations", []) if existing_plan else [])
         followup_suggestions = state.get("followup_suggestions") or (existing_plan.get("followup_suggestions", []) if existing_plan else [])
+        essentials = state.get("essentials") or (existing_plan.get("essentials") if existing_plan else None)
         llm_increment = 0
     else:
         requested_duration = intent.get("duration_days")
@@ -76,6 +128,8 @@ async def plan_itinerary(state: TripState):
         elif intent.get("refinement_summary"):
             refinement_context = f"Traveler style, companions, and preferences: '{intent.get('refinement_summary')}'. Tailor daily pace, activities, and dining accordingly."
 
+        emergency_context = await _emergency_search_context(prompt_destination)
+
         try:
             structured_llm = get_structured_llm(
                 Itinerary,
@@ -92,6 +146,7 @@ async def plan_itinerary(state: TripState):
                 hotels=state.get("hotels", "") or "Standard accommodations.",
                 weather=state.get("weather", "") or "Seasonal climate.",
                 refinement_context=refinement_context or "Initial planning.",
+                emergency_context=emergency_context or "No live emergency-contact data was available for this destination.",
             )
 
             result: Itinerary = await structured_llm.ainvoke([
@@ -105,6 +160,16 @@ async def plan_itinerary(state: TripState):
             estimated_budget = result.estimated_budget
             recommendations = result.recommendations
             followup_suggestions = result.followup_suggestions
+            result.essentials.emergency = _ground_emergency_contacts(
+                result.essentials.emergency,
+                emergency_context,
+            )
+            if not result.essentials.emergency:
+                result.essentials.emergency_note = (
+                    "Emergency numbers could not be verified from live sources. "
+                    "Confirm them locally on arrival."
+                )
+            essentials = result.essentials
             generated_destination = result.destination or ""
             llm_increment = 1
 
@@ -116,6 +181,7 @@ async def plan_itinerary(state: TripState):
                 estimated_budget = state.get("estimated_budget")
                 recommendations = state.get("recommendations", [])
                 followup_suggestions = state.get("followup_suggestions", [])
+                essentials = state.get("essentials") or (existing_plan.get("essentials") if existing_plan else None)
                 llm_increment = 0
             else:
                 raise RuntimeError(f"Itinerary failed to generate itinerary for '{prompt_destination}': {e}") from e
@@ -125,6 +191,8 @@ async def plan_itinerary(state: TripState):
         routing_destination,
         flight_destination,
     )
+
+    essentials = _essentials_dict(essentials)
 
     model_dicts = [d.model_dump() for d in days]
 
@@ -163,6 +231,7 @@ async def plan_itinerary(state: TripState):
         weather_data=state.get("weather_data"),
         duration_days=intent.get("duration_days") or (len(days) if days else None),
         followup_suggestions=followup_suggestions,
+        essentials=essentials,
     )
 
     budget_line = f"- Total Estimated Budget: {estimated_budget}\n\n" if estimated_budget else ""
@@ -193,6 +262,7 @@ async def plan_itinerary(state: TripState):
         "estimated_budget": estimated_budget,
         "recommendations": recommendations,
         "followup_suggestions": followup_suggestions,
+        "essentials": structured_plan.get("essentials"),
         "plan": structured_plan,
         "response_type": "plan",
         "messages": [AIMessage(content=formatted_answer)],
