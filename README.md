@@ -119,10 +119,10 @@ The app runs at **http://localhost:5173**. Vite proxies `/api` and `/health` to 
 
 ```bash
 cd backend
-uv run python -m unittest discover -s tests -q
+uv run pytest -q
 ```
 
-48 backend tests cover persistence, trip history, transcripts, model fallback, the Pydantic architecture, destination imagery, and API behavior.
+58 backend tests cover persistence, trip history, transcripts, model fallback, the Pydantic architecture, destination imagery, and API behavior.
 
 GitHub Actions runs the backend suite and the frontend production build on every push to `main` and every pull request.
 
@@ -180,7 +180,7 @@ roamly-ai/
 │   │   ├── clients/            # LLM chain, SQLite checkpointer, images
 │   │   ├── db/                 # trip history + transcript store
 │   │   └── mcp_servers/        # Tavily HTTP and weather stdio servers
-│   └── tests/                  # 48 unit/integration tests
+│   └── tests/                  # 58 unit/integration tests
 ├── frontend/
 │   ├── src/components/         # landing, chat, results, drawers
 │   ├── public/architecture.html
