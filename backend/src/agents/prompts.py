@@ -157,6 +157,7 @@ Return a list of 3 hotels with accurate name, tier ('Luxury', 'Boutique', or 'Va
 ITINERARY_PROMPT = """Create or refine a structured day-by-day travel itinerary and complete trip synthesis for {destination}.
 
 Trip Parameters:
+- Current Request: {query}
 - Departure Origin: {origin}
 - User-Specified Duration: {requested_duration}
 - Duration Context: {duration_context}
@@ -205,6 +206,12 @@ For each day:
    - emergency: 2 to 4 emergency contacts (police, ambulance or fire, and the traveler's embassy or consulate when available). For each: label, number, note (coverage or when to use it), and source (the official page or site the number came from). Use ONLY numbers explicitly present in the Emergency Contact Context. Prefer official government, tourism, or embassy sources. If the context does not contain a usable number, leave emergency empty and explain in emergency_note.
    - emergency_note: one short sentence telling the traveler to confirm the numbers locally on arrival, or, when no numbers were found, that they could not be verified and should be confirmed locally.
    Never invent a phone number.
+10. Choose a visual subject for this update:
+   - image_query: only when this request introduces a specific new place — a day trip, new city, neighbourhood, landmark, market, or food stop. Name that place (e.g. 'Nara', 'Nishiki Market', 'Arashiyama Bamboo Grove'). For a first plan, a duration or budget change, or a general pacing refinement, leave it null.
+   - Never use the trip destination itself as image_query; the destination hero already represents the trip.
+   - image_kind: one of 'destination', 'landmark', 'food', 'market', 'hotel', or 'none'.
+   - Use 'none' and leave image_query null when no specific new place is introduced.
+   - Never put a question, instruction, URL, or full sentence in image_query.
 """
 
 

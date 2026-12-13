@@ -626,6 +626,7 @@ class TestPydanticArchitecture(unittest.TestCase):
 
         prompt = ITINERARY_PROMPT.format(
             destination="Boston",
+            query="Add a day trip to Salem",
             origin="Delhi",
             requested_duration="5 Days",
             duration_context="5 days is recommended.",
@@ -635,6 +636,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             refinement_context="Initial planning.",
             emergency_context="Boston police: 911. Source: boston.gov",
         )
+        self.assertIn("Current Request: Add a day trip to Salem", prompt)
         self.assertIn("Departure Origin: Delhi", prompt)
         self.assertIn("Boston", prompt)
         self.assertIn("Transit Duration and Arrival Pacing", prompt)
@@ -768,6 +770,8 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertEqual(result_existing["plan"]["estimated_budget"], "¥60,000 - ¥90,000")
         self.assertEqual(result_existing["plan"]["overview_summary"], state_existing["summary"])
         self.assertEqual(len(result_existing["plan"]["followup_suggestions"]), 2)
+        self.assertEqual(result_existing["image_query"], None)
+        self.assertEqual(result_existing["image_kind"], "none")
         self.assertEqual(result_existing["llm_calls"], 0)
         self.assertIn("## Trip Summary", result_existing["messages"][0].content)
 
@@ -775,7 +779,11 @@ class TestPydanticArchitecture(unittest.TestCase):
         state_fresh = {
             "destination": "Kyoto",
             "origin": "Tokyo",
-            "intent": {"duration_days": 2, "needs_itinerary": True},
+            "intent": {
+                "duration_days": 2,
+                "needs_itinerary": True,
+                "refinement_summary": "Add a day trip to Nara on Day 2",
+            },
             "flights": "Bullet train from Tokyo (2h 15m).",
             "hotels": "Traditional Ryokan in Gion.",
             "weather": "Pleasant autumn 18°C.",
@@ -783,6 +791,8 @@ class TestPydanticArchitecture(unittest.TestCase):
         }
 
         mock_plan = Itinerary(
+            image_query="Nara",
+            image_kind="destination",
             duration_days=2,
             duration_rationale="2 days allows visiting historic highlights.",
             summary="A memorable 2-day trip to Kyoto featuring bullet train transit and iconic temples.",
@@ -819,6 +829,8 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertEqual(len(result_fresh["itinerary_days"]), 2)
         self.assertEqual(result_fresh["plan"]["destination_title"], "Kyoto")
         self.assertEqual(result_fresh["plan"]["estimated_budget"], "¥35,000 - ¥50,000")
+        self.assertEqual(result_fresh["image_query"], "Nara")
+        self.assertEqual(result_fresh["image_kind"], "destination")
         self.assertEqual(result_fresh["llm_calls"], 1)
         self.assertIn("## Trip Summary", result_fresh["messages"][0].content)
         self.assertIn("¥35,000 - ¥50,000", result_fresh["messages"][0].content)
@@ -979,6 +991,24 @@ class TestPydanticArchitecture(unittest.TestCase):
             image_kind="destination",
         )
         self.assertEqual(place_name.image_query, "Isfahan")
+
+    def test_itinerary_uses_shared_image_intent_validation(self):
+        """Plan edits can name a new place without duplicating Advice validators."""
+        from src.models.trip import Itinerary
+
+        edit = Itinerary(image_query="Nara", image_kind="destination")
+        self.assertEqual(edit.image_query, "Nara")
+        self.assertEqual(edit.image_kind, "destination")
+
+        no_kind = Itinerary(image_query="Nara", image_kind="none")
+        self.assertEqual(no_kind.image_kind, "none")
+        self.assertIsNone(no_kind.image_query)
+
+        question = Itinerary(
+            image_query="Where should I go?",
+            image_kind="destination",
+        )
+        self.assertIsNone(question.image_query)
 
     def test_intent_search_queries(self):
         """Verify Intent accepts and stores pre-generated search queries for research steps."""

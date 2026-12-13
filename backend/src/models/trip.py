@@ -263,6 +263,46 @@ class Essentials(BaseModel):
         return [] if v is None else v
 
 
+ImageKind = Literal["destination", "landmark", "food", "market", "hotel", "none"]
+IMAGE_KINDS = frozenset(get_args(ImageKind))
+
+
+class ImageIntent(BaseModel):
+    """Optional visual subject emitted alongside an answer or plan update."""
+
+    image_query: Optional[str] = Field(
+        default=None,
+        description="A short, concrete visual subject, such as a place, landmark, dish, market, or property (e.g. 'Vada pav', 'Senso-ji', 'Tsukiji Outer Market'). None when the answer has no clear visual subject.",
+    )
+    image_kind: ImageKind = Field(
+        default="none",
+        description="Visual subject category: destination, landmark, food, market, hotel, or none.",
+    )
+
+    @field_validator("image_kind", mode="before")
+    @classmethod
+    def coerce_image_kind(cls, v):
+        kind = str(v or "").strip().lower()
+        return kind if kind in IMAGE_KINDS else "none"
+
+    @field_validator("image_query", mode="before")
+    @classmethod
+    def coerce_image_query(cls, v):
+        if v is None:
+            return None
+
+        text = " ".join(str(v).split())
+        if not text or len(text) > 60 or "?" in text:
+            return None
+        return text
+
+    @model_validator(mode="after")
+    def clear_query_without_kind(self):
+        if self.image_kind == "none":
+            self.image_query = None
+        return self
+
+
 class ItineraryDay(BaseModel):
     """Structured day schedule emitted directly by Itinerary Agent."""
 
@@ -279,7 +319,7 @@ class ItineraryDay(BaseModel):
         return [] if v is None else v
 
 
-class Itinerary(BaseModel):
+class Itinerary(ImageIntent):
     """Wrapper for Itinerary Agent structured output combining daily schedule and executive synthesis."""
 
     destination: Optional[str] = Field(
@@ -362,11 +402,7 @@ class TripPlan(BaseModel):
         return [] if v is None else v
 
 
-ImageKind = Literal["destination", "landmark", "food", "market", "hotel", "none"]
-IMAGE_KINDS = frozenset(get_args(ImageKind))
-
-
-class Advice(BaseModel):
+class Advice(ImageIntent):
     """Structured advice for a travel question."""
 
     answer: str = Field(..., description="Authentic, structured response with specific recommendations and tips in markdown format")
@@ -374,39 +410,8 @@ class Advice(BaseModel):
         default_factory=list,
         description="2 to 3 concise, proactive follow-up prompts written strictly in the traveler's voice as first-person requests (e.g. 'Where can I find authentic street food near Marine Drive?', 'Add an evening street food walk to Day 2')",
     )
-    image_query: Optional[str] = Field(
-        default=None,
-        description="A short, concrete visual subject for this answer, such as a place, landmark, dish, market, or property (e.g. 'Vada pav', 'Senso-ji', 'Tsukiji Outer Market'). None when the answer has no clear visual subject.",
-    )
-    image_kind: ImageKind = Field(
-        default="none",
-        description="Visual subject category: destination, landmark, food, market, hotel, or none.",
-    )
 
     @field_validator("followup_suggestions", mode="before")
     @classmethod
     def coerce_followup_suggestions(cls, v):
         return [] if v is None else v
-
-    @field_validator("image_kind", mode="before")
-    @classmethod
-    def coerce_image_kind(cls, v):
-        kind = str(v or "").strip().lower()
-        return kind if kind in IMAGE_KINDS else "none"
-
-    @field_validator("image_query", mode="before")
-    @classmethod
-    def coerce_image_query(cls, v):
-        if v is None:
-            return None
-
-        text = " ".join(str(v).split())
-        if not text or len(text) > 60 or "?" in text:
-            return None
-        return text
-
-    @model_validator(mode="after")
-    def clear_query_without_kind(self):
-        if self.image_kind == "none":
-            self.image_query = None
-        return self

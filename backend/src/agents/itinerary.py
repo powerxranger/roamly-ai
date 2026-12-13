@@ -89,6 +89,8 @@ async def plan_itinerary(state: TripState):
     needs_itinerary = intent.get("needs_itinerary", True)
     generated_destination = ""
     essentials = None
+    image_query = None
+    image_kind = "none"
 
     # If the router decided the itinerary is not needed:
     if not needs_itinerary:
@@ -139,6 +141,7 @@ async def plan_itinerary(state: TripState):
             )
             prompt = ITINERARY_PROMPT.format(
                 destination=prompt_destination,
+                query=state.get("query", "") or "Initial plan request.",
                 origin=state.get("origin", "") or "Local or unspecified origin",
                 requested_duration=duration_label,
                 duration_context=duration_context,
@@ -171,6 +174,8 @@ async def plan_itinerary(state: TripState):
                 )
             essentials = result.essentials
             generated_destination = result.destination or ""
+            image_query = result.image_query
+            image_kind = result.image_kind
             llm_increment = 1
 
         except Exception as e:
@@ -262,6 +267,8 @@ async def plan_itinerary(state: TripState):
         "estimated_budget": estimated_budget,
         "recommendations": recommendations,
         "followup_suggestions": followup_suggestions,
+        "image_query": image_query,
+        "image_kind": image_kind,
         "essentials": structured_plan.get("essentials"),
         "plan": structured_plan,
         "response_type": "plan",
