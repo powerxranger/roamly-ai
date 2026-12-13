@@ -30,10 +30,10 @@ def _ground_emergency_contacts(contacts, context: str) -> list:
     return grounded
 
 
-async def _search(query: str, label: str) -> str:
+async def _search(query: str, label: str, **options) -> str:
     """Run one live search without letting a failure break the planning run."""
     try:
-        results = await tavily_mcp_search(query)
+        results = await tavily_mcp_search(query, **options)
         return str(results) if results else ""
     except Exception as search_err:
         print(f"[Essentials] {label} search unavailable ({search_err}).")
@@ -58,10 +58,12 @@ async def research_essentials(state: TripState) -> dict:
             f"{destination} travel phrases etiquette souvenirs cash connectivity "
             "transit card SIM safety scams local tips",
             "Practical",
+            search_depth="fast",
         ),
         _search(
             f"official emergency phone numbers {destination} police ambulance fire embassy",
             "Emergency",
+            search_depth="fast",
         ),
     )
 

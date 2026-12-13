@@ -78,10 +78,10 @@ class TestResearchEssentials(unittest.TestCase):
     def test_researches_and_grounds_emergency_contacts(self):
         llm = MagicMock()
         llm.ainvoke = AsyncMock(return_value=_essentials_payload())
-        search_calls: list[str] = []
+        search_calls: list[tuple[str, dict]] = []
 
-        async def fake_search(query: str) -> str:
-            search_calls.append(query)
+        async def fake_search(query: str, **options) -> str:
+            search_calls.append((query, options))
             if "emergency" in query:
                 return "Official Japan police: 110. Fire and ambulance: 119."
             return "Phrases, etiquette, cash, SIM, transit card, safety tips."
@@ -100,6 +100,9 @@ class TestResearchEssentials(unittest.TestCase):
             result = asyncio.run(research_essentials(state))
 
         self.assertEqual(len(search_calls), 2)
+        self.assertTrue(
+            all(options.get("search_depth") == "fast" for _, options in search_calls)
+        )
         data = result["essentials_data"]
         self.assertEqual(data["connectivity"]["transit_card"], "ICOCA card.")
         self.assertEqual([contact["number"] for contact in data["emergency"]], ["110"])
@@ -124,7 +127,7 @@ class TestResearchEssentials(unittest.TestCase):
         llm = MagicMock()
         llm.ainvoke = AsyncMock(return_value=_essentials_payload())
 
-        async def failing_search(query: str) -> str:
+        async def failing_search(query: str, **options) -> str:
             raise RuntimeError("search offline")
 
         state = {"destination": "Kyoto", "intent": {"needs_itinerary": True}}
