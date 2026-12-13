@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Compass } from 'lucide-react';
+import { ArrowRight, Compass, Sparkles } from 'lucide-react';
 import { MessageImageAssignment, TravelSuccessResponse } from '../types';
 import { useDestinationImage } from '../hooks/useDestinationImage';
 import { ResultsViewer } from './ResultsViewer';
@@ -30,6 +30,8 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
     minute: '2-digit',
   });
   const resolvedImage = useDestinationImage(image?.subject);
+  const heroImage = image?.placement === 'hero' ? resolvedImage : null;
+  const inlineImage = image?.placement === 'inline' ? resolvedImage : null;
 
   return (
     <div className="w-full space-y-4">
@@ -47,22 +49,37 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
 
       {/* Structured plan or conversational markdown */}
       {data && data.response_type !== 'conversation' && data.plan ? (
-        <ResultsViewer
-          data={data}
-          query={query}
-          baseQuery={baseQuery}
-          onSelectPrompt={onSelectPrompt}
-          heroImage={resolvedImage}
-        />
+        <div className="space-y-4">
+          {inlineImage && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 px-1 text-[11px] font-bold uppercase tracking-[0.18em] text-terracotta">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>New in this update</span>
+              </div>
+              <PlaceImage
+                image={inlineImage}
+                className="mx-auto aspect-[16/9] w-full max-w-2xl rounded-2xl border border-line shadow-paper"
+              />
+            </div>
+          )}
+
+          <ResultsViewer
+            data={data}
+            query={query}
+            baseQuery={baseQuery}
+            onSelectPrompt={onSelectPrompt}
+            heroImage={heroImage}
+          />
+        </div>
       ) : (
         <div className="space-y-3">
           <div className="rounded-2xl border border-line bg-cream p-6 shadow-paper sm:p-7">
             <MarkdownRenderer content={content} />
           </div>
 
-          {resolvedImage && (
+          {inlineImage && (
             <PlaceImage
-              image={resolvedImage}
+              image={inlineImage}
               className="mx-auto aspect-[16/9] w-full max-w-2xl rounded-2xl border border-line shadow-paper"
             />
           )}

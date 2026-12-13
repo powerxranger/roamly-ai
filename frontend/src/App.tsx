@@ -157,6 +157,8 @@ export const App: React.FC = () => {
               weather_results: '',
               itinerary: '',
               followup_suggestions: plan.followup_suggestions || [],
+              image_query: turn.image_query,
+              image_kind: turn.image_kind,
               llm_calls: turn.llm_calls ?? trip.llm_calls ?? 0,
             }
           : hasConversationImage

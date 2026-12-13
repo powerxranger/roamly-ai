@@ -114,10 +114,13 @@ export type ImageKind =
   | 'hotel'
   | 'none';
 
+export type ImagePlacement = 'hero' | 'inline';
+
 /** The single photo a message may render, chosen from its structured payload. */
 export interface MessageImageAssignment {
   subject: string;
   kind: Exclude<ImageKind, 'none'>;
+  placement: ImagePlacement;
 }
 
 export interface TravelSuccessResponse {

@@ -50,11 +50,13 @@ describe('assignMessageImages', () => {
     expect(assigned.get('plan-tokyo')).toEqual({
       subject: 'Tokyo',
       kind: 'destination',
+      placement: 'hero',
     });
     expect(assigned.has('plan-tokyo-edit')).toBe(false);
     expect(assigned.get('plan-lisbon')).toEqual({
       subject: 'Lisbon',
       kind: 'destination',
+      placement: 'hero',
     });
   });
 
@@ -80,11 +82,57 @@ describe('assignMessageImages', () => {
     expect(assigned.get('food')).toEqual({
       subject: 'Vada pav',
       kind: 'food',
+      placement: 'inline',
     });
     expect(assigned.get('landmark')).toEqual({
       subject: 'Gateway of India',
       kind: 'landmark',
+      placement: 'inline',
     });
+  });
+
+  it('shows an inline postcard when a plan edit introduces a new place', () => {
+    const assigned = assignMessageImages([
+      assistant('plan-tokyo', {
+        response_type: 'plan',
+        destination: 'Tokyo',
+        plan: planPayload('Tokyo'),
+        image_query: 'Tokyo',
+        image_kind: 'destination',
+      }),
+      assistant('plan-nara', {
+        response_type: 'plan',
+        destination: 'Tokyo',
+        plan: planPayload('Tokyo'),
+        image_query: 'Nara',
+        image_kind: 'destination',
+      }),
+      assistant('plan-nara-again', {
+        response_type: 'plan',
+        destination: 'Tokyo',
+        plan: planPayload('Tokyo'),
+        image_query: 'nara',
+        image_kind: 'destination',
+      }),
+    ]);
+
+    // The first plan keeps its destination hero, even if the backend also
+    // returns a topic query for it.
+    expect(assigned.get('plan-tokyo')).toEqual({
+      subject: 'Tokyo',
+      kind: 'destination',
+      placement: 'hero',
+    });
+
+    // The edit's new place becomes an inline postcard.
+    expect(assigned.get('plan-nara')).toEqual({
+      subject: 'Nara',
+      kind: 'destination',
+      placement: 'inline',
+    });
+
+    // Repeating the same place is still suppressed.
+    expect(assigned.has('plan-nara-again')).toBe(false);
   });
 
   it('suppresses repeated subjects and kind-none answers', () => {
