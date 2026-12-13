@@ -478,6 +478,8 @@ async def travel_planner(
                 "weather_results": result.get("weather_results", ""),
                 "itinerary": result["itinerary"],
                 "followup_suggestions": result.get("followup_suggestions", []),
+                "image_query": result.get("image_query"),
+                "image_kind": result.get("image_kind", "none"),
                 "llm_calls": result["llm_calls"],
             }
         )
@@ -543,7 +545,7 @@ async def travel_planner(
 
 @app.get("/api/destination-image")
 async def destination_image(name: str):
-    """Resolve a destination's lead photo for postcards and plan heroes."""
+    """Resolve a place or topic photo for postcards, plan heroes, and answers."""
     image = await fetch_destination_image_details(name)
     return {
         "success": True,

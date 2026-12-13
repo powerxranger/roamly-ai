@@ -922,6 +922,8 @@ class TestPydanticArchitecture(unittest.TestCase):
                 "Where can I find authentic street food near Marine Drive?",
                 "Add an evening food walk to Day 2",
             ],
+            image_query="Pav bhaji",
+            image_kind="food",
         )
         mock_structured_llm.ainvoke = AsyncMock(return_value=mock_response)
 
@@ -933,7 +935,50 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertIn("Sardar Refreshments", result["messages"][0].content)
         self.assertEqual(len(result["followup_suggestions"]), 2)
         self.assertIn("Marine Drive", result["followup_suggestions"][0])
+        self.assertEqual(result["image_query"], "Pav bhaji")
+        self.assertEqual(result["image_kind"], "food")
         self.assertEqual(result["llm_calls"], 1)
+
+    def test_advice_image_fields_are_coerced(self):
+        """Image intent is safe for the UI even when the model is loose."""
+        from src.models.trip import Advice
+
+        supported = Advice(
+            answer="Ramen is a must.",
+            image_query="  Spicy   ramen  ",
+            image_kind="food",
+        )
+        self.assertEqual(supported.image_query, "Spicy ramen")
+        self.assertEqual(supported.image_kind, "food")
+
+        invalid_kind = Advice(
+            answer="Ramen is a must.",
+            image_query="Ramen",
+            image_kind="Dish",
+        )
+        self.assertEqual(invalid_kind.image_kind, "none")
+        self.assertIsNone(invalid_kind.image_query)
+
+        question = Advice(
+            answer="Try the market.",
+            image_query="Where should I eat?",
+            image_kind="food",
+        )
+        self.assertIsNone(question.image_query)
+
+        no_kind = Advice(answer="General advice.", image_query="Ramen")
+        self.assertEqual(no_kind.image_kind, "none")
+        self.assertIsNone(no_kind.image_query)
+
+        unknown_kind = Advice(answer="General advice.", image_kind="nightlife")
+        self.assertEqual(unknown_kind.image_kind, "none")
+
+        place_name = Advice(
+            answer="Isfahan is known for its bridges.",
+            image_query="Isfahan",
+            image_kind="destination",
+        )
+        self.assertEqual(place_name.image_query, "Isfahan")
 
     def test_intent_search_queries(self):
         """Verify Intent accepts and stores pre-generated search queries for research steps."""

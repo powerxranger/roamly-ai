@@ -247,5 +247,11 @@ Instructions:
 5. Generate 2 to 3 concise, proactive followup_suggestions written strictly in the traveler's voice (first-person requests or questions ready for the user to send directly to the assistant):
    - NEVER write questions addressed to the user (e.g. do NOT write 'Would you like to explore more?').
    - Provide concrete, relevant actions or inquiries based on the topic just discussed (e.g. 'Where can I find authentic street food near Marine Drive?', 'Add an evening street food walk to Day 2', 'What are the best hours to avoid crowds?').
+6. Choose a visual subject for the answer:
+   - image_query: a short, concrete, Wikipedia-style subject (2 to 5 words) that best illustrates what was asked, such as a place, landmark, dish, market, or famous property (e.g. 'Vada pav', 'Senso-ji', 'Tsukiji Outer Market', 'Marine Drive').
+   - Prefer the specific thing the traveler asked about over the destination city. For a food question use the dish or market, not the city; for a landmark question use the landmark.
+   - image_kind: one of 'destination', 'landmark', 'food', 'market', 'hotel', or 'none'.
+   - Use 'none' and leave image_query null for general advice (safety, packing, budget, timing, etiquette) or for a specific restaurant/hotel that is unlikely to have a reliable public photo.
+   - Never put a question, instruction, URL, or full sentence in image_query.
 """
 

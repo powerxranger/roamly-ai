@@ -29,6 +29,8 @@ class TripState(TypedDict, total=False):
     estimated_budget: Optional[str]
     recommendations: Optional[list[str]]
     followup_suggestions: Optional[list[str]]
+    image_query: Optional[str]
+    image_kind: Optional[str]
     essentials: Optional[dict[str, Any]]
     plan: Optional[dict[str, Any]]
     history: list[str]
@@ -58,6 +60,8 @@ def initial_state(query: str, user_id: str = "") -> TripState:
         "estimated_budget": "",
         "recommendations": [],
         "followup_suggestions": [],
+        "image_query": None,
+        "image_kind": "none",
         "essentials": None,
         "plan": None,
         "history": [],

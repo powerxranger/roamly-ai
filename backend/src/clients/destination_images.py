@@ -23,6 +23,7 @@ THUMBNAIL_WIDTH = 800
 CREDIT = "Wikimedia Commons"
 
 _THUMB_FILENAME = re.compile(r"^(?:\d+px-)(.+)$")
+_WORD = re.compile(r"[a-z0-9]+")
 
 # Lead images are sometimes flags, maps, or logos. Those are technically the
 # page image but make a destination look broken, so reject them.
@@ -87,49 +88,88 @@ def _is_low_quality(source: str) -> bool:
     return bool(_LOW_QUALITY_FILENAME.search(filename))
 
 
-def _fetch_sync(name: str) -> DestinationImage | None:
-    place = _primary_place(name)
-    if not place:
-        return None
+def _keywords(text: str) -> set[str]:
+    return {word for word in _WORD.findall(text.lower()) if len(word) > 2}
 
-    response = requests.get(
-        WIKI_API_URL,
-        params={
-            "action": "query",
-            "format": "json",
-            "formatversion": 2,
-            "titles": place,
-            "redirects": 1,
-            "prop": "pageimages",
-            "piprop": "thumbnail",
-            "pithumbsize": THUMBNAIL_WIDTH,
-        },
-        headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
-        timeout=REQUEST_TIMEOUT,
-    )
+
+def _wiki_get(params: dict) -> dict:
+    """One Wikipedia query, with the JSON/UA boilerplate in one place."""
+    try:
+        response = requests.get(
+            WIKI_API_URL,
+            params={
+                "action": "query",
+                "format": "json",
+                "formatversion": 2,
+                "prop": "pageimages",
+                "piprop": "thumbnail",
+                "pithumbsize": THUMBNAIL_WIDTH,
+                **params,
+            },
+            headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+            timeout=REQUEST_TIMEOUT,
+        )
+    except requests.RequestException:
+        return {}
 
     if response.status_code != 200:
-        return None
+        return {}
+    return response.json()
 
-    data = response.json()
-    pages = (data.get("query") or {}).get("pages") or []
-    if not pages:
-        return None
 
-    page = pages[0]
+def _page_image(page: dict, fallback_title: str) -> DestinationImage | None:
     source = (page.get("thumbnail") or {}).get("source")
     if not source:
         source = (page.get("original") or {}).get("source")
     if not source or _is_low_quality(source):
         return None
 
-    title = str(page.get("title") or place).strip()
     return {
         "url": _stable_url(source),
-        "alt": title,
+        "alt": str(page.get("title") or fallback_title).strip(),
         "credit": CREDIT,
         "credit_url": _file_page_url(source),
     }
+
+
+def _fetch_sync(name: str) -> DestinationImage | None:
+    place = _primary_place(name)
+    if not place:
+        return None
+
+    exact = _wiki_get({"titles": place, "redirects": 1})
+    pages = (exact.get("query") or {}).get("pages") or []
+    if pages:
+        image = _page_image(pages[0], place)
+        if image:
+            return image
+
+    # Topic queries ("Marine Drive Mumbai", "Tsukiji Outer Market") often do
+    # not match a page title exactly. Fall back to the best search result, but
+    # only when it shares a meaningful word with the request so we never
+    # illustrate ramen with an unrelated village.
+    search = _wiki_get(
+        {
+            "generator": "search",
+            "gsrsearch": place,
+            "gsrnamespace": 0,
+            "gsrlimit": 3,
+        }
+    )
+    pages = (search.get("query") or {}).get("pages") or []
+    wanted = _keywords(place)
+    if not wanted:
+        return None
+
+    for page in pages:
+        title = str(page.get("title") or "")
+        if not (wanted & _keywords(title)):
+            continue
+        image = _page_image(page, place)
+        if image:
+            return image
+
+    return None
 
 
 async def fetch_destination_image_details(name: str) -> DestinationImage | None:
