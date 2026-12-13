@@ -29,9 +29,13 @@ async def _get_search_tool():
     return _search_tool
 
 
-async def tavily_mcp_search(query: str):
-    """Search the web via Tavily MCP."""
+async def tavily_mcp_search(query: str, **options):
+    """Search the web via Tavily MCP, forwarding optional tool settings."""
 
     tool = await _get_search_tool()
+    payload = {
+        "query": query,
+        **{key: value for key, value in options.items() if value is not None},
+    }
 
-    return await tool.ainvoke({"query": query})
+    return await tool.ainvoke(payload)

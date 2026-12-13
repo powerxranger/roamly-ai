@@ -1,0 +1,112 @@
+"""Researches destination essentials in parallel with the other research steps."""
+
+import asyncio
+import re
+from datetime import datetime, timezone
+
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+
+from src.agents.prompts import ESSENTIALS_PROMPT
+from src.clients.llm import get_structured_llm
+from src.config.settings import LLM_MAX_TOKENS_ESSENTIALS
+from src.graph.state import TripState
+from src.mcp_servers.web_search import tavily_mcp_search
+from src.models.trip import Essentials
+from src.utils.llm_calls import count_llm_calls
+
+
+def _ground_emergency_contacts(contacts, context: str) -> list:
+    """Keep only contacts whose number appears in the live search context."""
+    if not contacts:
+        return []
+    haystack = re.sub(r"[^\d]", "", context or "")
+    if not haystack:
+        return []
+    grounded = []
+    for contact in contacts:
+        digits = re.sub(r"[^\d]", "", contact.number or "")
+        if digits and digits in haystack:
+            grounded.append(contact)
+    return grounded
+
+
+async def _search(query: str, label: str, **options) -> str:
+    """Run one live search without letting a failure break the planning run."""
+    try:
+        results = await tavily_mcp_search(query, **options)
+        return str(results) if results else ""
+    except Exception as search_err:
+        print(f"[Essentials] {label} search unavailable ({search_err}).")
+        return ""
+
+
+async def research_essentials(state: TripState) -> dict:
+    """Research phrases, etiquette, cash, connectivity, safety, and emergency contacts."""
+    intent = state.get("intent") or {}
+    intent_type = intent.get("intent_type", "new_trip")
+
+    # Essentials are part of a full plan. Component-only edits keep the existing block.
+    if not intent.get("needs_itinerary", True):
+        return {}
+
+    destination = state.get("destination") or state.get("query", "")
+    origin = state.get("origin") or intent.get("origin") or ""
+    refinement = intent.get("refinement_summary") or "Balanced first-time visitor"
+
+    practical_context, emergency_context = await asyncio.gather(
+        _search(
+            f"{destination} travel phrases etiquette souvenirs cash connectivity "
+            "transit card SIM safety scams local tips",
+            "Practical",
+            search_depth="fast",
+        ),
+        _search(
+            f"official emergency phone numbers {destination} police ambulance fire embassy",
+            "Emergency",
+            search_depth="fast",
+        ),
+    )
+
+    existing = state.get("essentials_data") or (state.get("plan") or {}).get("essentials")
+
+    try:
+        structured_llm = get_structured_llm(
+            Essentials,
+            max_tokens=LLM_MAX_TOKENS_ESSENTIALS,
+        )
+        prompt = ESSENTIALS_PROMPT.format(
+            destination=destination,
+            origin=origin or "Unspecified",
+            refinement_context=refinement,
+            practical_context=practical_context or "No live practical research was available.",
+            emergency_context=emergency_context or "No live emergency-contact research was available.",
+        )
+        result: Essentials = await structured_llm.ainvoke([
+            SystemMessage(
+                content=(
+                    "You are an expert local travel researcher. Produce practical, "
+                    "destination-specific essentials grounded in the live research."
+                )
+            ),
+            HumanMessage(content=prompt),
+        ])
+    except Exception as research_err:
+        print(f"[Essentials] Research failed ({research_err}). Preserving prior essentials if any.")
+        # A failed lookup for a brand-new destination must not leak the previous trip's block.
+        if existing and intent_type != "new_trip":
+            return {"essentials_data": existing}
+        return {"essentials_data": None}
+
+    result.emergency = _ground_emergency_contacts(result.emergency, emergency_context)
+    if not result.emergency:
+        result.emergency_note = (
+            "Emergency numbers could not be verified from live sources. "
+            "Confirm them locally on arrival."
+        )
+    result.researched_on = datetime.now(timezone.utc).date().isoformat()
+
+    return {
+        "essentials_data": result.model_dump(),
+        "messages": [AIMessage(content="Destination essentials researched")],
+        "llm_calls": count_llm_calls(1),
+    }

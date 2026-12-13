@@ -51,10 +51,18 @@ describe('parseTripResponse essentials', () => {
           card_acceptance: 'Cards work in most shops, but many temples and small stalls are cash-only.',
           notes: ['Withdraw from 7-Eleven ATMs.'],
         },
+        connectivity: {
+          sim_and_esim: 'An eSIM works; SIMs are sold at the airport.',
+          plugs_and_voltage: 'Type A/B plugs at 100V.',
+          transit_card: 'ICOCA card.',
+          useful_apps: ['Google Maps', 'Japan Travel'],
+        },
+        safety: ['Ignore touts near busy nightlife districts.'],
         emergency: [
           { label: 'Police', number: '110', source: 'https://www.npa.go.jp' },
         ],
         emergency_note: 'Confirm locally on arrival.',
+        researched_on: '2026-12-13',
       },
     });
 
@@ -71,12 +79,16 @@ describe('parseTripResponse essentials', () => {
     expect(parsed.essentials.souvenirs[0].whereToBuy).toBe('Asakusa');
     expect(parsed.essentials.cash.dailyRange).toBe('¥8,000 - ¥12,000');
     expect(parsed.essentials.cash.notes).toHaveLength(1);
+    expect(parsed.essentials.connectivity.transitCard).toBe('ICOCA card.');
+    expect(parsed.essentials.connectivity.usefulApps).toEqual(['Google Maps', 'Japan Travel']);
+    expect(parsed.essentials.safety).toEqual(['Ignore touts near busy nightlife districts.']);
     expect(parsed.essentials.emergency[0]).toEqual({
       label: 'Police',
       number: '110',
       source: 'https://www.npa.go.jp',
     });
     expect(parsed.essentials.emergencyNote).toBe('Confirm locally on arrival.');
+    expect(parsed.essentials.researchedOn).toBe('2026-12-13');
   });
 
   it('defaults essentials for legacy plans without the field', () => {
@@ -86,6 +98,8 @@ describe('parseTripResponse essentials', () => {
     expect(parsed.essentials.etiquette).toEqual([]);
     expect(parsed.essentials.souvenirs).toEqual([]);
     expect(parsed.essentials.cash.notes).toEqual([]);
+    expect(parsed.essentials.connectivity.usefulApps).toEqual([]);
+    expect(parsed.essentials.safety).toEqual([]);
     expect(parsed.essentials.emergency).toEqual([]);
   });
 });

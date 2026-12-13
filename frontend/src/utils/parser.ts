@@ -100,6 +100,13 @@ export function parseTripResponse(
           cardAcceptance: data.plan.essentials?.cash?.card_acceptance,
           notes: data.plan.essentials?.cash?.notes || [],
         },
+        connectivity: {
+          simAndEsim: data.plan.essentials?.connectivity?.sim_and_esim,
+          plugsAndVoltage: data.plan.essentials?.connectivity?.plugs_and_voltage,
+          transitCard: data.plan.essentials?.connectivity?.transit_card,
+          usefulApps: data.plan.essentials?.connectivity?.useful_apps || [],
+        },
+        safety: data.plan.essentials?.safety || [],
         emergency: (data.plan.essentials?.emergency || []).map((contact) => ({
           label: contact.label,
           number: contact.number,
@@ -107,6 +114,7 @@ export function parseTripResponse(
           source: contact.source,
         })),
         emergencyNote: data.plan.essentials?.emergency_note,
+        researchedOn: data.plan.essentials?.researched_on,
       },
     };
   }
@@ -130,6 +138,8 @@ export function parseTripResponse(
       etiquette: [],
       souvenirs: [],
       cash: { notes: [] },
+      connectivity: { usefulApps: [] },
+      safety: [],
       emergency: [],
     },
   };

@@ -365,6 +365,7 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertIn("flights", uncompiled.nodes)
         self.assertIn("hotels", uncompiled.nodes)
         self.assertIn("weather", uncompiled.nodes)
+        self.assertIn("essentials", uncompiled.nodes)
         self.assertIn("itinerary", uncompiled.nodes)
         self.assertNotIn("final_agent", uncompiled.nodes)
 
@@ -634,14 +635,12 @@ class TestPydanticArchitecture(unittest.TestCase):
             hotels="Downtown stays.",
             weather="Mild autumn weather.",
             refinement_context="Initial planning.",
-            emergency_context="Boston police: 911. Source: boston.gov",
         )
         self.assertIn("Current Request: Add a day trip to Salem", prompt)
         self.assertIn("Departure Origin: Delhi", prompt)
         self.assertIn("Boston", prompt)
         self.assertIn("Transit Duration and Arrival Pacing", prompt)
         self.assertIn("jet lag recovery", prompt)
-        self.assertIn("Emergency Contact Context: Boston police: 911", prompt)
 
     def test_weather_mcp_server_daily_aggregation_for_timeline(self):
         """Verify Weather MCP server aggregates 3-hour raw forecasts into daily timeline forecasts."""
@@ -822,8 +821,7 @@ class TestPydanticArchitecture(unittest.TestCase):
         mock_chain = MagicMock()
         mock_chain.ainvoke = AsyncMock(return_value=mock_plan)
 
-        with patch("src.agents.itinerary.tavily_mcp_search", new=AsyncMock(return_value="Japan police: 110")), \
-             patch("src.agents.itinerary.get_structured_llm", return_value=mock_chain):
+        with patch("src.agents.itinerary.get_structured_llm", return_value=mock_chain):
             result_fresh = asyncio.run(plan_itinerary(state_fresh))
 
         self.assertEqual(len(result_fresh["itinerary_days"]), 2)
@@ -1144,6 +1142,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             yield {"flights": {}}
             yield {"hotels": {}}
             yield {"weather": {}}
+            yield {"essentials": {}}
             yield {"itinerary": {}}
 
         mock_graph.astream = fake_astream
@@ -1188,11 +1187,13 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertIn("flights", nodes_emitted)
         self.assertIn("hotels", nodes_emitted)
         self.assertIn("weather", nodes_emitted)
+        self.assertIn("essentials", nodes_emitted)
         self.assertIn("itinerary", nodes_emitted)
 
         router_event = next(e for e in node_events if e["node"] == "router")
         self.assertEqual(router_event["destination"], "Kyoto")
         self.assertEqual(router_event["origin"], "Tokyo")
+        self.assertIs(router_event["needs_essentials"], True)
 
         self.assertEqual(event_types[-1], "complete")
         complete_event = events[-1]
@@ -1228,6 +1229,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             yield {"flights": None}
             yield {"hotels": {"hotels": "Ryokan details"}}
             yield {"weather": None}
+            yield {"essentials": None}
             yield {"itinerary": {"itinerary_text": "Day 1-3 details"}}
 
         mock_graph.astream = fake_astream
@@ -1262,6 +1264,7 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertIs(router_event["needs_hotels"], True)
         self.assertIs(router_event["needs_weather"], False)
         self.assertIs(router_event["needs_itinerary"], False)
+        self.assertIs(router_event["needs_essentials"], False)
 
         # Skipped steps still announce completion despite their empty update.
         nodes_emitted = [e["node"] for e in events if e["event"] == "node_complete"]
@@ -1273,6 +1276,7 @@ class TestPydanticArchitecture(unittest.TestCase):
                 "flights",
                 "hotels",
                 "weather",
+                "essentials",
                 "itinerary",
             ],
         )

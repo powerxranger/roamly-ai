@@ -40,6 +40,13 @@ const WEATHER_STEP: StepDefinition = {
   icon: 'weather',
 };
 
+const ESSENTIALS_STEP: StepDefinition = {
+  id: 'essentials',
+  label: 'Local Essentials',
+  sublabel: 'Researching phrases, etiquette, cash, connectivity, and safety',
+  icon: 'essentials',
+};
+
 const ITINERARY_BUILD: StepDefinition = {
   id: 'itinerary',
   label: 'Itinerary & Trip Plan',
@@ -116,6 +123,10 @@ function planningTasks(event: StreamEvent): PlannerTask[] {
   }
   if (isActivated(event.needs_weather)) {
     tasks.push({ ...WEATHER_STEP, status: 'in_progress' });
+  }
+  // Essentials run with a full plan; component-only edits keep the existing block.
+  if (isActivated(event.needs_essentials ?? event.needs_itinerary)) {
+    tasks.push({ ...ESSENTIALS_STEP, status: 'in_progress' });
   }
 
   const itinerary = isActivated(event.needs_itinerary) ? ITINERARY_BUILD : ITINERARY_REFRESH;
