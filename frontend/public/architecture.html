@@ -485,7 +485,7 @@
 
       .parallel-grid {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 12px;
       }
 
@@ -597,9 +597,9 @@
         height: 92px;
         border-radius: 50%;
         background: conic-gradient(
-          var(--terracotta) 0 20%,
-          var(--marigold) 20% 80%,
-          var(--inkblue) 80% 100%
+          var(--terracotta) 0 16.67%,
+          var(--marigold) 16.67% 83.33%,
+          var(--inkblue) 83.33% 100%
         );
       }
 
@@ -1496,7 +1496,7 @@
         <p class="lede">
           Roamly turns one travel message into a researched, day-by-day plan.
           Behind the interface is a LangGraph agent pipeline that routes intent,
-          runs three research agents in parallel, and synthesizes a budgeted
+          runs four research agents in parallel, and synthesizes a budgeted
           itinerary.
         </p>
         <div class="meta">
@@ -1510,17 +1510,17 @@
 
         <div class="stat-strip">
           <div class="stat">
-            <span class="num">7</span>
+            <span class="num">8</span>
             <span class="label">Agents</span>
-            <span class="sub">One router, three paths, three research nodes</span>
+            <span class="sub">One router, three paths, four research nodes</span>
           </div>
           <div class="stat">
-            <span class="num">3</span>
+            <span class="num">4</span>
             <span class="label">Parallel steps</span>
-            <span class="sub">Flights, hotels, and weather run together</span>
+            <span class="sub">Flights, hotels, weather, and essentials run together</span>
           </div>
           <div class="stat">
-            <span class="num">5</span>
+            <span class="num">6</span>
             <span class="label">Model calls</span>
             <span class="sub">For one standard plan, not one per chat turn</span>
           </div>
@@ -1622,13 +1622,13 @@
                 </div>
                 <h3>Research &amp; synthesize</h3>
                 <p>
-                  Flights, hotels, and weather fan out in parallel. The itinerary
-                  agent waits at a barrier, then writes the full plan and budget.
+                  Flights, hotels, weather, and essentials fan out in parallel. The
+                  itinerary agent waits at a barrier, then writes the full plan and budget.
                 </p>
                 <div class="flow-pills">
                   <span class="pill">Router</span>
                   <span class="flow-arrow">→</span>
-                  <span class="pill">3 research</span>
+                  <span class="pill">4 research</span>
                   <span class="flow-arrow">→</span>
                   <span class="pill strong">Itinerary</span>
                   <span class="flow-arrow">→</span>
@@ -1657,11 +1657,12 @@
                 <span class="hard-index">Hard problem 01</span>
                 <span class="hard-tag">Concurrency</span>
               </div>
-              <h3>Three agents, one shared state</h3>
+              <h3>Four agents, one shared state</h3>
               <div class="mini-flow" aria-hidden="true">
                 <span class="mini-node">flights</span>
                 <span class="mini-node">hotels</span>
                 <span class="mini-node">weather</span>
+                <span class="mini-node">essentials</span>
                 <span class="mini-arrow">→</span>
                 <span class="mini-node accent">operator.add</span>
                 <span class="mini-arrow">→</span>
@@ -1671,7 +1672,7 @@
                 <div class="hard-block">
                   <span class="hard-label">Problem</span>
                   <p>
-                    Flights, hotels, and weather finish in any order. Each writes
+                    Flights, hotels, weather, and essentials finish in any order. Each writes
                     <span class="mono">messages</span> and
                     <span class="mono">llm_calls</span> into the same
                     <span class="mono">TripState</span>. With a plain field update,
@@ -1685,7 +1686,7 @@
                     Mark both fields with
                     <span class="mono">Annotated[..., operator.add]</span> so
                     LangGraph merges every branch instead of overwriting. A fan-in
-                    barrier then holds the itinerary node until all three research
+                    barrier then holds the itinerary node until all four research
                     nodes finish.
                   </p>
                 </div>
@@ -1789,7 +1790,7 @@
             </div>
 
             <div class="parallel">
-              <span class="parallel-label">Three research agents run at the same time</span>
+              <span class="parallel-label">Four research agents run at the same time</span>
               <div class="parallel-grid">
                 <div class="run-node small">
                   <span class="kicker">Research</span>
@@ -1805,6 +1806,11 @@
                   <span class="kicker">Research</span>
                   <strong>Weather</strong>
                   <small>Current + forecast</small>
+                </div>
+                <div class="run-node small">
+                  <span class="kicker">Research</span>
+                  <strong>Essentials</strong>
+                  <small>Phrases, cash, safety</small>
                 </div>
               </div>
             </div>
@@ -1854,6 +1860,11 @@
                   <span class="bar-value">15s</span>
                 </div>
                 <div class="bar-row">
+                  <span class="bar-label">Essentials</span>
+                  <div class="bar-track"><div class="bar" style="width: 17%"></div></div>
+                  <span class="bar-value">15s</span>
+                </div>
+                <div class="bar-row">
                   <span class="bar-label">Itinerary</span>
                   <div class="bar-track"><div class="bar hot" style="width: 100%"></div></div>
                   <span class="bar-value">90s</span>
@@ -1867,19 +1878,19 @@
             </div>
 
             <div class="insight-card">
-              <h3>Five calls, one plan</h3>
+              <h3>Six calls, one plan</h3>
               <p>A standard plan does not call a model once per token or per page.</p>
               <div class="call-viz">
                 <div
                   class="donut"
                   role="img"
-                  aria-label="Call mix: 1 routing call, 3 research calls, 1 synthesis call"
+                  aria-label="Call mix: 1 routing call, 4 research calls, 1 synthesis call"
                 >
-                  <span class="donut-num">5<small>calls</small></span>
+                  <span class="donut-num">6<small>calls</small></span>
                 </div>
                 <div class="legend">
                   <span><i class="swatch route" aria-hidden="true"></i>Routing · 1</span>
-                  <span><i class="swatch research" aria-hidden="true"></i>Research · 3</span>
+                  <span><i class="swatch research" aria-hidden="true"></i>Research · 4</span>
                   <span><i class="swatch synth" aria-hidden="true"></i>Synthesis · 1</span>
                 </div>
               </div>
@@ -1892,12 +1903,14 @@
                 <span class="plus">+</span>
                 <span class="call-chip"><b>04</b> Weather</span>
                 <span class="plus">+</span>
-                <span class="call-chip"><b>05</b> Itinerary</span>
+                <span class="call-chip"><b>05</b> Essentials</span>
+                <span class="plus">+</span>
+                <span class="call-chip"><b>06</b> Itinerary</span>
               </div>
               <ul class="list">
                 <li><strong>Semantic routing</strong> avoids fragile keyword lists and handles paraphrases.</li>
                 <li><strong>Parallel branches</strong> cut wall-clock time instead of stacking research calls.</li>
-                <li><strong>One barrier</strong> keeps synthesis deterministic: all three research fields exist before the itinerary starts.</li>
+                <li><strong>One barrier</strong> keeps synthesis deterministic: all four research fields exist before the itinerary starts.</li>
               </ul>
             </div>
           </div>
@@ -1958,6 +1971,12 @@
               <a class="agent-source" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/weather.py" target="_blank" rel="noopener noreferrer">weather.py ↗</a>
             </div>
             <div class="agent-row">
+              <strong>Essentials</strong>
+              <span class="role">Research</span>
+              <span class="agent-job">Finds phrases, etiquette, cash, connectivity, safety, and sourced emergency contacts.</span>
+              <a class="agent-source" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/essentials.py" target="_blank" rel="noopener noreferrer">essentials.py ↗</a>
+            </div>
+            <div class="agent-row">
               <strong>Itinerary</strong>
               <span class="role">Synthesis</span>
               <span class="agent-job">Waits for all research, then writes the plan, budget, and packing notes.</span>
@@ -1969,7 +1988,7 @@
 
           <ul class="principles">
             <li><strong>Typed state over prose scraping.</strong> Structured fields, additive reducers, one shared TripState.</li>
-            <li><strong>Parallel research, one barrier.</strong> Three branches run together; the itinerary waits for all of them.</li>
+            <li><strong>Parallel research, one barrier.</strong> Four branches run together; the itinerary waits for all of them.</li>
             <li><strong>One primary, one fallback.</strong> DeepSeek first; Gemini handles 429s and timeouts.</li>
             <li><strong>Postgres in production, SQLite locally.</strong> One repository and connection seam for both engines.</li>
           </ul>

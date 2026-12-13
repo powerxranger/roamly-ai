@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  CalendarDays,
   Coins,
   Gift,
   Info,
@@ -7,8 +8,13 @@ import {
   MapPin,
   MessageCircle,
   Phone,
+  Plug,
   ShieldAlert,
+  ShieldCheck,
+  Smartphone,
+  Train,
   Wallet,
+  Wifi,
 } from 'lucide-react';
 import { ParsedEssentials } from '../types';
 import { InlineMarkdown } from './MarkdownRenderer';
@@ -32,6 +38,13 @@ export function hasEssentialsContent(essentials: ParsedEssentials): boolean {
         essentials.cash.cardAcceptance ||
         essentials.cash.notes.length,
     ) ||
+    Boolean(
+      essentials.connectivity.simAndEsim ||
+        essentials.connectivity.plugsAndVoltage ||
+        essentials.connectivity.transitCard ||
+        essentials.connectivity.usefulApps.length,
+    ) ||
+    essentials.safety.length > 0 ||
     essentials.emergency.length > 0
   );
 }
@@ -41,7 +54,24 @@ export const EssentialsPanel: React.FC<EssentialsPanelProps> = ({
   destination,
   printMode = false,
 }) => {
-  const { phrases, etiquette, souvenirs, cash, emergency, emergencyNote } = essentials;
+  const {
+    phrases,
+    etiquette,
+    souvenirs,
+    cash,
+    connectivity,
+    safety,
+    emergency,
+    emergencyNote,
+    researchedOn,
+  } = essentials;
+
+  const hasConnectivity = Boolean(
+    connectivity.simAndEsim ||
+      connectivity.plugsAndVoltage ||
+      connectivity.transitCard ||
+      connectivity.usefulApps.length,
+  );
 
   if (!hasEssentialsContent(essentials)) {
     return (
@@ -52,7 +82,8 @@ export const EssentialsPanel: React.FC<EssentialsPanelProps> = ({
         </div>
         <p className="mt-3 text-sm text-muted">
           Local essentials were not generated for this plan. Ask follow-up questions in the chat
-          to get phrases, etiquette, souvenirs, or cash guidance for {destination}.
+          to get phrases, etiquette, souvenirs, cash, connectivity, or safety guidance for{' '}
+          {destination}.
         </p>
       </div>
     );
@@ -60,17 +91,25 @@ export const EssentialsPanel: React.FC<EssentialsPanelProps> = ({
 
   return (
     <div className="space-y-5">
-      <div>
-        <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-terracotta">
-          Local know-how
-        </span>
-        <h3 className="font-display text-2xl font-semibold tracking-tight text-ink">
-          Destination essentials for {destination}
-        </h3>
-        <p className="mt-1 text-sm text-muted">
-          The practical bits a first-time visitor needs: how to say it, what to buy, how much cash
-          to carry, and who to call.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-terracotta">
+            Local know-how
+          </span>
+          <h3 className="font-display text-2xl font-semibold tracking-tight text-ink">
+            Destination essentials for {destination}
+          </h3>
+          <p className="mt-1 text-sm text-muted">
+            The practical bits a first-time visitor needs: how to say it, what to buy, how much cash
+            to carry, how to get connected, and who to call.
+          </p>
+        </div>
+        {researchedOn && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-muted">
+            <CalendarDays className="h-3 w-3" />
+            Researched {researchedOn}
+          </span>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -170,6 +209,97 @@ export const EssentialsPanel: React.FC<EssentialsPanelProps> = ({
                 </ul>
               )}
             </div>
+          </div>
+        )}
+
+        {/* Connectivity */}
+        {hasConnectivity && (
+          <div className={cardClass}>
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-terracotta">
+              <Wifi className="h-4 w-4" />
+              <span>Connectivity & getting around</span>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {connectivity.simAndEsim && (
+                <div className="flex items-start gap-2.5 text-sm text-ink/90">
+                  <Smartphone className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted" />
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                      SIM / eSIM
+                    </div>
+                    <p className="mt-0.5">
+                      <InlineMarkdown content={connectivity.simAndEsim} />
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {connectivity.plugsAndVoltage && (
+                <div className="flex items-start gap-2.5 text-sm text-ink/90">
+                  <Plug className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted" />
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                      Plugs & voltage
+                    </div>
+                    <p className="mt-0.5">
+                      <InlineMarkdown content={connectivity.plugsAndVoltage} />
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {connectivity.transitCard && (
+                <div className="flex items-start gap-2.5 text-sm text-ink/90">
+                  <Train className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted" />
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                      Transit card
+                    </div>
+                    <p className="mt-0.5">
+                      <InlineMarkdown content={connectivity.transitCard} />
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {connectivity.usefulApps.length > 0 && (
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                    Useful apps
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {connectivity.usefulApps.map((app, index) => (
+                      <span
+                        key={`${app}-${index}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-line bg-paper px-2.5 py-1 text-xs font-medium text-ink/90"
+                      >
+                        <Smartphone className="h-3 w-3 text-muted" />
+                        {app}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Safety */}
+        {safety.length > 0 && (
+          <div className={cardClass}>
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-terracotta">
+              <ShieldCheck className="h-4 w-4" />
+              <span>Safety & scams</span>
+            </div>
+            <ul className="mt-4 space-y-3">
+              {safety.map((tip, index) => (
+                <li key={`${tip}-${index}`} className="flex items-start gap-2.5 text-sm text-ink/90">
+                  <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-marigold" />
+                  <span><InlineMarkdown content={tip} /></span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 

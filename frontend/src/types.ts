@@ -33,6 +33,13 @@ export interface CashGuidancePayload {
   notes?: string[];
 }
 
+export interface ConnectivityGuidancePayload {
+  sim_and_esim?: string;
+  plugs_and_voltage?: string;
+  transit_card?: string;
+  useful_apps?: string[];
+}
+
 export interface EmergencyContactPayload {
   label: string;
   number: string;
@@ -46,8 +53,11 @@ export interface EssentialsPayload {
   etiquette?: string[];
   souvenirs?: SouvenirPayload[];
   cash?: CashGuidancePayload;
+  connectivity?: ConnectivityGuidancePayload;
+  safety?: string[];
   emergency?: EmergencyContactPayload[];
   emergency_note?: string;
+  researched_on?: string;
 }
 
 export interface TravelPlanPayload {
@@ -172,6 +182,7 @@ export interface StreamEvent {
   needs_hotels?: boolean;
   needs_weather?: boolean;
   needs_itinerary?: boolean;
+  needs_essentials?: boolean;
   destination?: string;
   origin?: string;
   result?: TravelSuccessResponse;
@@ -201,7 +212,7 @@ export interface PlannerTask {
   id: string;
   label: string;
   sublabel: string;
-  icon: 'flight' | 'hotel' | 'weather' | 'itinerary';
+  icon: 'flight' | 'hotel' | 'weather' | 'essentials' | 'itinerary';
   status: PlannerTaskStatus;
 }
 
@@ -301,6 +312,13 @@ export interface ParsedCashGuidance {
   notes: string[];
 }
 
+export interface ParsedConnectivity {
+  simAndEsim?: string;
+  plugsAndVoltage?: string;
+  transitCard?: string;
+  usefulApps: string[];
+}
+
 export interface ParsedEmergencyContact {
   label: string;
   number: string;
@@ -314,8 +332,11 @@ export interface ParsedEssentials {
   etiquette: string[];
   souvenirs: ParsedSouvenir[];
   cash: ParsedCashGuidance;
+  connectivity: ParsedConnectivity;
+  safety: string[];
   emergency: ParsedEmergencyContact[];
   emergencyNote?: string;
+  researchedOn?: string;
 }
 
 export interface ParsedTripPlan {

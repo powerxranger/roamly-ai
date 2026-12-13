@@ -4,6 +4,7 @@ from functools import lru_cache
 from langgraph.graph import END, START, StateGraph
 
 from src.agents.advice import answer_question
+from src.agents.essentials import research_essentials
 from src.agents.flights import find_flights
 from src.agents.hotels import find_hotels
 from src.agents.itinerary import plan_itinerary
@@ -69,6 +70,7 @@ def build_graph() -> StateGraph:
     graph.add_node("flights", find_flights)
     graph.add_node("hotels", find_hotels)
     graph.add_node("weather", check_weather)
+    graph.add_node("essentials", research_essentials)
     graph.add_node("itinerary", plan_itinerary)
 
     # 2. START always activates the router first
@@ -96,11 +98,13 @@ def build_graph() -> StateGraph:
     graph.add_edge("research", "flights")
     graph.add_edge("research", "hotels")
     graph.add_edge("research", "weather")
+    graph.add_edge("research", "essentials")
 
     # 7. Barrier: wait for every research step before the itinerary
     graph.add_edge("flights", "itinerary")
     graph.add_edge("hotels", "itinerary")
     graph.add_edge("weather", "itinerary")
+    graph.add_edge("essentials", "itinerary")
 
     # 8. The itinerary finishes the run
     graph.add_edge("itinerary", END)

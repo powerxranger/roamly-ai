@@ -164,7 +164,6 @@ Trip Parameters:
 - Transit Context: {flights}
 - Accommodation Context: {hotels}
 - Climate Forecast: {weather}
-- Emergency Contact Context: {emergency_context}
 
 Traveler Style & Refinement Context:
 {refinement_context}
@@ -197,21 +196,40 @@ For each day:
    - For short domestic or regional journeys (short flight or ground transit under 4-5 hours, e.g. San Francisco to Boston or Delhi to Jaipur): Day 1 can accommodate afternoon check-in followed by light neighborhood exploration, with full activities beginning that evening or Day 2.
    - For local trips or when origin is the same as destination: Sightseeing can begin on Day 1 morning.
    - If Transit Context includes ground transfers from an arrival airport to destination (multi-modal route), design Day 1 to realistically reflect arrival transfer timing before sightseeing.
-9. Set essentials with destination-specific practical know-how for {destination}:
-   - country_code: ISO 3166-1 alpha-2 code for the primary country (e.g. 'JP', 'FR', 'IN'). Return one valid code only.
-   - phrases: 6 to 8 essential phrases a first-time visitor will actually use. For each: local (in the local script), english, pronunciation (simple phonetic spelling for an English speaker), and usage (one short note on when to use it). Include a greeting, thank you, please or excuse me, 'How much is this?', 'Where is the restroom?', 'I don't understand', and 'Help'.
-   - etiquette: 3 to 4 short, destination-specific etiquette or tipping rules. One plain sentence each, no markdown.
-   - souvenirs: 3 to 4 local specialties worth buying. For each: item, where_to_buy (a neighborhood, market, or shop type), and note (why it is special or an approximate price).
-   - cash: currency (name and code), daily_range (typical cash needed per person per day, as a range in the local currency), card_acceptance (one sentence on where cards work and where cash is still needed), and notes (2 to 3 short ATM, tipping, or cash-safety notes).
-   - emergency: 2 to 4 emergency contacts (police, ambulance or fire, and the traveler's embassy or consulate when available). For each: label, number, note (coverage or when to use it), and source (the official page or site the number came from). Use ONLY numbers explicitly present in the Emergency Contact Context. Prefer official government, tourism, or embassy sources. If the context does not contain a usable number, leave emergency empty and explain in emergency_note.
-   - emergency_note: one short sentence telling the traveler to confirm the numbers locally on arrival, or, when no numbers were found, that they could not be verified and should be confirmed locally.
-   Never invent a phone number.
-10. Choose a visual subject for this update:
+9. Choose a visual subject for this update:
    - image_query: only when this request introduces a specific new place — a day trip, new city, neighbourhood, landmark, market, or food stop. Name that place (e.g. 'Nara', 'Nishiki Market', 'Arashiyama Bamboo Grove'). For a first plan, a duration or budget change, or a general pacing refinement, leave it null.
    - Never use the trip destination itself as image_query; the destination hero already represents the trip.
    - image_kind: one of 'destination', 'landmark', 'food', 'market', 'hotel', or 'none'.
    - Use 'none' and leave image_query null when no specific new place is introduced.
    - Never put a question, instruction, URL, or full sentence in image_query.
+"""
+
+
+ESSENTIALS_PROMPT = """Research the practical, on-the-ground essentials for a traveler visiting {destination}.
+
+Trip Context:
+- Departure Origin: {origin}
+- Traveler Style & Preferences: {refinement_context}
+
+Live Practical Research:
+{practical_context}
+
+Live Emergency Contact Research:
+{emergency_context}
+
+Instructions:
+1. country_code: ISO 3166-1 alpha-2 code for the primary country (e.g. 'JP', 'FR', 'IN'). Return one valid code only.
+2. phrases: 6 to 8 essential phrases a first-time visitor will actually use. For each: local (in the local script), english, pronunciation (simple phonetic spelling for an English speaker), and usage (one short note on when to use it). Include a greeting, thank you, please or excuse me, 'How much is this?', 'Where is the restroom?', 'I don't understand', and 'Help'.
+3. etiquette: 3 to 4 short, destination-specific etiquette or tipping rules. One plain sentence each, no markdown.
+4. souvenirs: 3 to 4 local specialties worth buying. For each: item, where_to_buy (a neighborhood, market, or shop type), and note (why it is special or an approximate price).
+5. cash: currency (name and code), daily_range (typical cash needed per person per day, as a range in the local currency), card_acceptance (one sentence on where cards work and where cash is still needed), and notes (2 to 3 short ATM, tipping, or cash-safety notes).
+6. connectivity: sim_and_esim (where to buy a local SIM or whether an eSIM works), plugs_and_voltage (plug type, voltage, and adapter advice), transit_card (the local transit card or pass worth buying), and useful_apps (2 to 4 local transport, translation, or payment apps).
+7. safety: 3 to 4 short, practical safety notes. Cover common scams, areas to be careful in at night, tap-water safety, or pharmacy/health basics when relevant. One plain sentence each, no markdown.
+8. emergency: 2 to 4 emergency contacts (police, ambulance or fire, and the traveler's embassy or consulate when available). For each: label, number, note (coverage or when to use it), and source (the official page or site the number came from). Use ONLY numbers explicitly present in the Live Emergency Contact Research. Prefer official government, tourism, or embassy sources. If the research does not contain a usable number, leave emergency empty and explain in emergency_note.
+9. emergency_note: one short sentence telling the traveler to confirm the numbers locally on arrival, or, when no numbers were found, that they could not be verified and should be confirmed locally.
+10. researched_on: leave this empty; the system stamps the live-research date.
+
+Never invent a phone number. Stay specific to {destination} and avoid generic advice that would fit any city.
 """
 
 

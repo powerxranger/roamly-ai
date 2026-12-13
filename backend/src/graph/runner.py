@@ -115,6 +115,7 @@ def _build_input(
             # Imagery is per-answer, never carried over from a previous turn.
             "image_query": None,
             "image_kind": "none",
+            "essentials_data": existing_state.get("essentials_data"),
             "essentials": existing_state.get("essentials"),
             "plan": existing_state.get("plan"),
             "history": history,
@@ -241,13 +242,15 @@ async def stream_travel_agent(
                     "needs_hotels": bool(intent.get("needs_hotels", True)),
                     "needs_weather": bool(intent.get("needs_weather", True)),
                     "needs_itinerary": bool(intent.get("needs_itinerary", True)),
+                    # Essentials run with the full plan, not on component-only edits.
+                    "needs_essentials": bool(intent.get("needs_essentials", intent.get("needs_itinerary", True))),
                 }
             elif node_name == "research":
                 yield {
                     "event": "node_complete",
                     "node": "research",
                 }
-            elif node_name in ("flights", "hotels", "weather"):
+            elif node_name in ("flights", "hotels", "weather", "essentials"):
                 yield {
                     "event": "node_complete",
                     "node": node_name,

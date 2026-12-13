@@ -191,6 +191,8 @@ describe('buildPlanBookingLinks', () => {
       etiquette: [],
       souvenirs: [],
       cash: { notes: [] },
+      connectivity: { usefulApps: [] },
+      safety: [],
       emergency: [],
     },
   } satisfies ParsedTripPlan;

@@ -1,45 +1,194 @@
-"""Tests for destination essentials and live emergency grounding."""
+"""Tests for the parallel essentials research step."""
 
 import asyncio
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from src.agents.itinerary import _essentials_dict, plan_itinerary
+from src.agents.essentials import research_essentials
+from src.agents.itinerary import plan_itinerary
 from src.models.trip import Essentials, Itinerary
 from src.utils.plan_builder import build_trip_plan
 
 
-class TestEssentialsModel(unittest.TestCase):
-    def test_model_accepts_grounded_emergency_contacts(self):
-        essentials = Essentials(
-            country_code="fr",
-            emergency=[
-                {
-                    "label": "Police",
-                    "number": "17",
-                    "source": "https://www.service-public.fr",
-                }
-            ],
-            emergency_note="Confirm locally on arrival.",
-        )
+def _essentials_payload() -> Essentials:
+    return Essentials(
+        country_code="jp",
+        phrases=[
+            {
+                "local": "こんにちは",
+                "english": "Hello",
+                "pronunciation": "kon-nee-chee-wah",
+            }
+        ],
+        etiquette=["Do not tip."],
+        souvenirs=[{"item": "Tenugui", "where_to_buy": "Asakusa"}],
+        cash={"currency": "Japanese yen (JPY)", "daily_range": "¥8,000 - ¥15,000"},
+        connectivity={
+            "sim_and_esim": "An eSIM works; SIMs are sold at the airport.",
+            "plugs_and_voltage": "Type A/B plugs at 100V.",
+            "transit_card": "ICOCA card.",
+            "useful_apps": ["Google Maps", "Japan Travel"],
+        },
+        safety=["Ignore touts near busy nightlife districts."],
+        emergency=[
+            {
+                "label": "Police",
+                "number": "110",
+                "source": "https://www.npa.go.jp",
+            },
+            {
+                "label": "Ungrounded",
+                "number": "999",
+                "source": "https://example.com",
+            },
+        ],
+        emergency_note="",
+    )
 
-        self.assertEqual(essentials.country_code, "FR")
-        self.assertEqual(essentials.emergency[0].number, "17")
-        self.assertEqual(essentials.emergency[0].source, "https://www.service-public.fr")
+
+class TestEssentialsModel(unittest.TestCase):
+    def test_new_fields_are_typed(self):
+        model = _essentials_payload()
+
+        self.assertEqual(model.country_code, "JP")
+        self.assertEqual(model.connectivity.transit_card, "ICOCA card.")
+        self.assertEqual(model.connectivity.useful_apps, ["Google Maps", "Japan Travel"])
+        self.assertEqual(len(model.safety), 1)
 
     def test_none_lists_are_coerced(self):
-        essentials = Essentials(phrases=None, etiquette=None, souvenirs=None, emergency=None)
+        model = Essentials(
+            connectivity={"useful_apps": None},
+            safety=None,
+            emergency=None,
+        )
 
-        self.assertEqual(essentials.phrases, [])
-        self.assertEqual(essentials.etiquette, [])
-        self.assertEqual(essentials.souvenirs, [])
-        self.assertEqual(essentials.emergency, [])
+        self.assertEqual(model.connectivity.useful_apps, [])
+        self.assertEqual(model.safety, [])
+        self.assertEqual(model.emergency, [])
 
-    def test_itinerary_model_defaults_essentials(self):
-        itinerary = Itinerary()
+    def test_null_guidance_objects_are_coerced(self):
+        model = Essentials(cash=None, connectivity=None)
 
-        self.assertEqual(itinerary.essentials.country_code, "")
-        self.assertEqual(itinerary.essentials.emergency, [])
+        self.assertEqual(model.connectivity.useful_apps, [])
+        self.assertEqual(model.cash.notes, [])
+
+
+class TestResearchEssentials(unittest.TestCase):
+    def test_researches_and_grounds_emergency_contacts(self):
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=_essentials_payload())
+        search_calls: list[str] = []
+
+        async def fake_search(query: str) -> str:
+            search_calls.append(query)
+            if "emergency" in query:
+                return "Official Japan police: 110. Fire and ambulance: 119."
+            return "Phrases, etiquette, cash, SIM, transit card, safety tips."
+
+        state = {
+            "destination": "Kyoto",
+            "origin": "Delhi",
+            "intent": {
+                "needs_itinerary": True,
+                "refinement_summary": "Temples and food",
+            },
+        }
+
+        with patch("src.agents.essentials.tavily_mcp_search", new=fake_search), \
+             patch("src.agents.essentials.get_structured_llm", return_value=llm):
+            result = asyncio.run(research_essentials(state))
+
+        self.assertEqual(len(search_calls), 2)
+        data = result["essentials_data"]
+        self.assertEqual(data["connectivity"]["transit_card"], "ICOCA card.")
+        self.assertEqual([contact["number"] for contact in data["emergency"]], ["110"])
+        self.assertEqual(
+            data["researched_on"],
+            datetime.now(timezone.utc).date().isoformat(),
+        )
+        self.assertEqual(result["llm_calls"], 1)
+
+    def test_skips_component_only_edits(self):
+        state = {"destination": "Kyoto", "intent": {"needs_itinerary": False}}
+
+        with patch("src.agents.essentials.tavily_mcp_search", new=AsyncMock()) as search, \
+             patch("src.agents.essentials.get_structured_llm") as llm:
+            result = asyncio.run(research_essentials(state))
+
+        self.assertEqual(result, {})
+        search.assert_not_awaited()
+        llm.assert_not_called()
+
+    def test_survives_search_failure(self):
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=_essentials_payload())
+
+        async def failing_search(query: str) -> str:
+            raise RuntimeError("search offline")
+
+        state = {"destination": "Kyoto", "intent": {"needs_itinerary": True}}
+
+        with patch("src.agents.essentials.tavily_mcp_search", new=failing_search), \
+             patch("src.agents.essentials.get_structured_llm", return_value=llm):
+            result = asyncio.run(research_essentials(state))
+
+        self.assertEqual(result["essentials_data"]["emergency"], [])
+        self.assertIn(
+            "could not be verified",
+            result["essentials_data"]["emergency_note"],
+        )
+
+    def test_preserves_existing_essentials_when_llm_fails(self):
+        existing = {
+            "phrases": [{"local": "こんにちは", "english": "Hello"}],
+            "connectivity": {"transit_card": "ICOCA"},
+        }
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(side_effect=RuntimeError("LLM offline"))
+
+        state = {
+            "destination": "Kyoto",
+            "intent": {"intent_type": "edit_itinerary", "needs_itinerary": True},
+            "plan": {"essentials": existing},
+        }
+
+        with patch("src.agents.essentials.tavily_mcp_search", new=AsyncMock(return_value="")), \
+             patch("src.agents.essentials.get_structured_llm", return_value=llm):
+            result = asyncio.run(research_essentials(state))
+
+        self.assertEqual(result["essentials_data"], existing)
+
+    def test_returns_empty_when_llm_fails_without_existing(self):
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(side_effect=RuntimeError("LLM offline"))
+
+        state = {
+            "destination": "Kyoto",
+            "intent": {"intent_type": "new_trip", "needs_itinerary": True},
+        }
+
+        with patch("src.agents.essentials.tavily_mcp_search", new=AsyncMock(return_value="")), \
+             patch("src.agents.essentials.get_structured_llm", return_value=llm):
+            result = asyncio.run(research_essentials(state))
+
+        self.assertEqual(result, {"essentials_data": None})
+
+    def test_new_trip_failure_does_not_reuse_old_essentials(self):
+        old = {"phrases": [{"local": "Bonjour", "english": "Hello"}]}
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(side_effect=RuntimeError("LLM offline"))
+        state = {
+            "destination": "Kyoto",
+            "intent": {"intent_type": "new_trip", "needs_itinerary": True},
+            "essentials_data": old,
+        }
+
+        with patch("src.agents.essentials.tavily_mcp_search", new=AsyncMock(return_value="")), \
+             patch("src.agents.essentials.get_structured_llm", return_value=llm):
+            result = asyncio.run(research_essentials(state))
+
+        self.assertIsNone(result["essentials_data"])
 
 
 class TestEssentialsAssembly(unittest.TestCase):
@@ -50,12 +199,8 @@ class TestEssentialsAssembly(unittest.TestCase):
             essentials={
                 "country_code": "JP",
                 "phrases": [{"local": "ありがとう", "english": "Thank you"}],
-                "etiquette": ["Do not tip."],
-                "souvenirs": [{"item": "Tenugui", "where_to_buy": "Asakusa"}],
-                "cash": {
-                    "currency": "Japanese yen (JPY)",
-                    "daily_range": "¥8,000 - ¥12,000",
-                },
+                "connectivity": {"transit_card": "Suica"},
+                "safety": ["Carry cash for small shops."],
                 "emergency": [
                     {
                         "label": "Police",
@@ -63,17 +208,13 @@ class TestEssentialsAssembly(unittest.TestCase):
                         "source": "https://www.npa.go.jp",
                     }
                 ],
-                "emergency_note": "Confirm locally on arrival.",
+                "researched_on": "2026-12-13",
             },
         )
 
-        self.assertEqual(plan["essentials"]["country_code"], "JP")
-        self.assertEqual(plan["essentials"]["phrases"][0]["english"], "Thank you")
-        self.assertEqual(plan["essentials"]["emergency"][0]["number"], "110")
-        self.assertEqual(
-            plan["essentials"]["emergency"][0]["source"],
-            "https://www.npa.go.jp",
-        )
+        self.assertEqual(plan["essentials"]["connectivity"]["transit_card"], "Suica")
+        self.assertEqual(plan["essentials"]["safety"], ["Carry cash for small shops."])
+        self.assertEqual(plan["essentials"]["researched_on"], "2026-12-13")
 
     def test_old_plan_without_essentials_stays_valid(self):
         plan = build_trip_plan(
@@ -83,127 +224,40 @@ class TestEssentialsAssembly(unittest.TestCase):
 
         self.assertIsNone(plan["essentials"])
 
-    def test_essentials_dict_returns_none_when_empty(self):
-        self.assertIsNone(_essentials_dict(None))
-        self.assertIsNone(_essentials_dict(Essentials()))
 
-    def test_essentials_dict_keeps_emergency_only_payloads(self):
-        payload = _essentials_dict(
-            Essentials(
-                emergency=[{"label": "Police", "number": "110"}],
-                emergency_note="Confirm locally.",
-            )
-        )
-
-        self.assertEqual(payload["emergency"][0]["number"], "110")
-
-
-class TestEmergencyGrounding(unittest.TestCase):
-    def test_itinerary_prompt_receives_live_emergency_context(self):
-        generated = Itinerary(
+class TestItineraryUsesEssentials(unittest.TestCase):
+    def test_itinerary_attaches_essentials_from_state(self):
+        mock_plan = Itinerary(
             destination="Kyoto",
             summary="A two-day Kyoto plan.",
-            essentials=Essentials(
-                country_code="JP",
-                emergency=[
-                    {
-                        "label": "Police",
-                        "number": "110",
-                        "source": "https://www.npa.go.jp",
-                    }
-                ],
-                emergency_note="Confirm locally on arrival.",
-            ),
             days=[],
         )
         chain = MagicMock()
-        chain.ainvoke = AsyncMock(return_value=generated)
-        search = AsyncMock(return_value="Official Japan police: 110. Fire and ambulance: 119.")
-
+        chain.ainvoke = AsyncMock(return_value=mock_plan)
+        essentials = {
+            "country_code": "JP",
+            "phrases": [{"local": "こんにちは", "english": "Hello"}],
+            "connectivity": {"transit_card": "ICOCA"},
+            "safety": ["Carry cash."],
+            "emergency": [{"label": "Police", "number": "110"}],
+        }
         state = {
             "destination": "Kyoto",
-            "origin": "Tokyo",
             "intent": {"needs_itinerary": True, "duration_days": 2},
+            "essentials_data": essentials,
             "llm_calls": 0,
         }
 
-        with patch("src.agents.itinerary.tavily_mcp_search", new=search), \
-             patch("src.agents.itinerary.get_structured_llm", return_value=chain):
+        with patch("src.agents.itinerary.get_structured_llm", return_value=chain):
             result = asyncio.run(plan_itinerary(state))
 
-        search.assert_awaited_once()
-        prompt = chain.ainvoke.await_args.args[0][1].content
-        self.assertIn("Official Japan police: 110", prompt)
-        self.assertEqual(result["essentials"]["emergency"][0]["number"], "110")
+        self.assertEqual(result["plan"]["essentials"]["phrases"][0]["english"], "Hello")
         self.assertEqual(
-            result["essentials"]["emergency"][0]["source"],
-            "https://www.npa.go.jp",
+            result["plan"]["essentials"]["connectivity"]["transit_card"],
+            "ICOCA",
         )
+        self.assertEqual(result["plan"]["essentials"]["safety"], ["Carry cash."])
 
-    def test_ungrounded_emergency_numbers_are_dropped(self):
-        generated = Itinerary(
-            destination="Kyoto",
-            summary="A two-day Kyoto plan.",
-            essentials=Essentials(
-                emergency=[
-                    {
-                        "label": "Police",
-                        "number": "999",
-                        "source": "https://example.com",
-                    }
-                ],
-                emergency_note="",
-            ),
-            days=[],
-        )
-        chain = MagicMock()
-        chain.ainvoke = AsyncMock(return_value=generated)
-        search = AsyncMock(return_value="Official Japan police: 110. Fire and ambulance: 119.")
-
-        state = {
-            "destination": "Kyoto",
-            "intent": {"needs_itinerary": True},
-            "llm_calls": 0,
-        }
-
-        with patch("src.agents.itinerary.tavily_mcp_search", new=search), \
-             patch("src.agents.itinerary.get_structured_llm", return_value=chain):
-            result = asyncio.run(plan_itinerary(state))
-
-        self.assertEqual(result["essentials"]["emergency"], [])
-        self.assertIn("could not be verified", result["essentials"]["emergency_note"])
-
-    def test_itinerary_survives_search_failure_and_keeps_model_fallback(self):
-        generated = Itinerary(
-            destination="Kyoto",
-            summary="A two-day Kyoto plan.",
-            essentials=Essentials(
-                emergency=[],
-                emergency_note="Emergency numbers could not be verified; confirm locally.",
-            ),
-            days=[],
-        )
-        chain = MagicMock()
-        chain.ainvoke = AsyncMock(return_value=generated)
-        search = AsyncMock(side_effect=RuntimeError("search offline"))
-
-        state = {
-            "destination": "Kyoto",
-            "intent": {"needs_itinerary": True},
-            "llm_calls": 0,
-        }
-
-        with patch("src.agents.itinerary.tavily_mcp_search", new=search), \
-             patch("src.agents.itinerary.get_structured_llm", return_value=chain):
-            result = asyncio.run(plan_itinerary(state))
-
-        prompt = chain.ainvoke.await_args.args[0][1].content
-        self.assertIn("No live emergency-contact data", prompt)
-        self.assertEqual(result["essentials"]["emergency"], [])
-        self.assertIn("Confirm them locally", result["essentials"]["emergency_note"])
-
-
-class TestEssentialsPreservation(unittest.TestCase):
     def test_component_update_preserves_essentials(self):
         state = {
             "destination": "Kyoto",
@@ -221,11 +275,9 @@ class TestEssentialsPreservation(unittest.TestCase):
                 "essentials": {
                     "country_code": "JP",
                     "phrases": [{"local": "こんにちは", "english": "Hello"}],
-                    "etiquette": ["Bow slightly when greeting."],
-                    "souvenirs": [],
-                    "cash": {"currency": "Japanese yen (JPY)"},
+                    "connectivity": {"transit_card": "ICOCA"},
+                    "safety": ["Carry cash."],
                     "emergency": [{"label": "Police", "number": "110"}],
-                    "emergency_note": "Confirm locally.",
                 },
             },
             "llm_calls": 0,
@@ -234,8 +286,11 @@ class TestEssentialsPreservation(unittest.TestCase):
         result = asyncio.run(plan_itinerary(state))
 
         self.assertEqual(result["llm_calls"], 0)
-        self.assertEqual(result["essentials"]["phrases"][0]["english"], "Hello")
-        self.assertEqual(result["essentials"]["emergency"][0]["number"], "110")
+        self.assertEqual(result["plan"]["essentials"]["phrases"][0]["english"], "Hello")
+        self.assertEqual(
+            result["plan"]["essentials"]["connectivity"]["transit_card"],
+            "ICOCA",
+        )
 
 
 if __name__ == "__main__":

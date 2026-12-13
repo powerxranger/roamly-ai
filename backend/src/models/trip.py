@@ -229,6 +229,20 @@ class CashGuidance(BaseModel):
         return [] if v is None else v
 
 
+class ConnectivityGuidance(BaseModel):
+    """Practical connectivity and local-transport guidance."""
+
+    sim_and_esim: Optional[str] = Field(default=None, description="Where to buy a local SIM or whether an eSIM works")
+    plugs_and_voltage: Optional[str] = Field(default=None, description="Plug type, voltage, and adapter advice")
+    transit_card: Optional[str] = Field(default=None, description="Local transit card or pass worth buying")
+    useful_apps: Optional[list[str]] = Field(default_factory=list, description="Useful local transport, translation, or payment apps")
+
+    @field_validator("useful_apps", mode="before")
+    @classmethod
+    def coerce_apps(cls, v):
+        return [] if v is None else v
+
+
 class EmergencyContact(BaseModel):
     """An emergency contact grounded in live search results."""
 
@@ -249,15 +263,23 @@ class Essentials(BaseModel):
     etiquette: Optional[list[str]] = Field(default_factory=list, description="3 to 4 destination-specific etiquette or tipping tips")
     souvenirs: Optional[list[Souvenir]] = Field(default_factory=list, description="3 to 4 local souvenirs worth buying")
     cash: CashGuidance = Field(default_factory=CashGuidance, description="Cash and payment guidance")
+    connectivity: ConnectivityGuidance = Field(default_factory=ConnectivityGuidance, description="SIM, plugs, transit cards, and useful apps")
+    safety: Optional[list[str]] = Field(default_factory=list, description="3 to 4 practical safety and scam-awareness notes")
     emergency: Optional[list[EmergencyContact]] = Field(default_factory=list, description="Emergency contacts grounded in live search results")
     emergency_note: str = Field(default="", description="One-line note telling the traveler to verify the numbers locally")
+    researched_on: str = Field(default="", description="ISO date the live research was refreshed")
 
     @field_validator("country_code", mode="before")
     @classmethod
     def coerce_country_code(cls, v):
         return "" if v is None else str(v).strip().upper()
 
-    @field_validator("phrases", "etiquette", "souvenirs", "emergency", mode="before")
+    @field_validator("cash", "connectivity", mode="before")
+    @classmethod
+    def coerce_guidance_objects(cls, v):
+        return {} if v is None else v
+
+    @field_validator("phrases", "etiquette", "souvenirs", "safety", "emergency", mode="before")
     @classmethod
     def coerce_essentials_lists(cls, v):
         return [] if v is None else v
@@ -334,10 +356,6 @@ class Itinerary(ImageIntent):
     followup_suggestions: Optional[list[str]] = Field(
         default_factory=list,
         description="3 concrete, destination-specific follow-up prompts written strictly in the traveler's voice as first-person requests (e.g. 'What are the best street food spots in Old Delhi?', 'Add a day trip to Nara for temples and deer park', 'Switch to boutique stays under $150/night')",
-    )
-    essentials: Essentials = Field(
-        default_factory=Essentials,
-        description="Destination phrases, etiquette, souvenirs, and cash guidance",
     )
     days: Optional[list[ItineraryDay]] = Field(default_factory=list, description="Ordered daily schedule")
 

@@ -24,7 +24,7 @@ Planning a trip usually means juggling browser tabs: flights in one, hotels in a
 
 > *"Plan a 7-day trip to Tokyo and Kyoto in late spring for two people, mid-range budget, interested in food, temples, and cherry blossoms."*
 
-A semantic router decides what kind of request it is, then either asks a clarifying question, answers from local context, or sends three research steps out in parallel. The result streams back as a structured plan with transit, hotels, weather, a day-by-day itinerary, and follow-up suggestions.
+A semantic router decides what kind of request it is, then either asks a clarifying question, answers from local context, or sends four research steps out in parallel. The result streams back as a structured plan with transit, hotels, weather, destination essentials, a day-by-day itinerary, and follow-up suggestions.
 
 **Architecture page:** run the app and open **`/architecture.html`** for the full system map (also embedded below).
 
@@ -50,7 +50,7 @@ A semantic router decides what kind of request it is, then either asks a clarify
 ## ✨ What makes it interesting
 
 - **Semantic routing, not keyword matching.** A structured LLM call classifies intent and picks one of three execution paths.
-- **Parallel research with a barrier.** The flights, hotels, and weather steps run concurrently; the itinerary step waits for all three before synthesizing.
+- **Parallel research with a barrier.** The flights, hotels, weather, and essentials steps run concurrently; the itinerary step waits for all four before synthesizing.
 - **Typed state end to end.** Pydantic models replace regex scraping, so every agent reads and writes the same validated shape.
 - **MCP at the edges.** Tavily is called over streamable HTTP; weather runs against a local FastMCP stdio server.
 - **Provider fallback with hard timeouts.** DeepSeek Flash is primary; Gemini Flash is the emergency fallback. A slow provider cannot hang the request indefinitely.
@@ -69,9 +69,9 @@ A semantic router decides what kind of request it is, then either asks a clarify
 | --- | --- | --- | --- |
 | **Quick reply** | Off-topic, prompt injection, vague region, missing origin | `router → quick_reply → END` | 2 LLM calls |
 | **Advice** | Food, neighborhoods, follow-up Q&A | `router → advice → END` | 2 LLM calls |
-| **Planning** | New trip or a focused edit | `router → research → [flights, hotels, weather] → itinerary → END` | 5 LLM calls |
+| **Planning** | New trip or a focused edit | `router → research → [flights, hotels, weather, essentials] → itinerary → END` | 6 LLM calls |
 
-The three research steps only depend on the initial intent, which is why they can fan out. The itinerary step is the barrier: it combines all three streams into the final `TripPlan`, budget, and next-step suggestions.
+The four research steps only depend on the initial intent, which is why they can fan out. The itinerary step is the barrier: it combines all four streams into the final `TripPlan`, budget, and next-step suggestions.
 
 ### Steps
 
@@ -83,6 +83,7 @@ The three research steps only depend on the initial intent, which is why they ca
 | **Flights & transit** | Compares air, rail, and road options with fares and terminals |
 | **Hotels** | Three stays across luxury, boutique, and value tiers |
 | **Weather** | Primary-city extraction, OpenWeather forecast, packing notes |
+| **Essentials** | Live-search phrases, etiquette, souvenirs, cash, connectivity, safety, and sourced emergency contacts |
 | **Itinerary** | Combines the research steps into the full structured plan |
 
 ---
@@ -143,7 +144,7 @@ cd backend
 uv run pytest -q
 ```
 
-78 backend tests cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, health readiness, and API behavior. Three of them run against a real Postgres service in CI.
+126 backend tests cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, destination essentials, health readiness, and API behavior. Three of them run against a real Postgres service in CI.
 
 GitHub Actions runs the backend suite and the frontend production build on every push to `main` and every pull request.
 
@@ -211,12 +212,12 @@ roamly-ai/
 ├── backend/
 │   ├── main.py                 # FastAPI app, SSE endpoint, guest auth
 │   ├── src/
-│   │   ├── agents/             # router, quick reply, advice, research, itinerary
+│   │   ├── agents/             # router, quick reply, advice, flights, hotels, weather, essentials, itinerary
 │   │   ├── graph/              # graph wiring, shared state, runner
 │   │   ├── clients/            # LLM chain, SQLite/Postgres checkpointer, images
 │   │   ├── db/                 # trip history + transcript store, DB adapter
 │   │   └── mcp_servers/        # Tavily HTTP and weather stdio servers
-│   └── tests/                  # 78 unit/integration tests
+│   └── tests/                  # 126 unit/integration tests
 ├── frontend/
 │   ├── src/components/         # landing, chat, results, drawers
 │   ├── public/architecture.html
