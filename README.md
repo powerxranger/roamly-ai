@@ -145,7 +145,7 @@ cd backend
 uv run pytest -q
 ```
 
-154 backend tests (150 locally on SQLite; 4 run against Postgres in CI) cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, destination essentials, MCP sessions, failure fallbacks, advice destination guards, health readiness, and API behavior.
+156 backend tests (152 locally on SQLite; 4 run against Postgres in CI) cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, destination essentials, MCP sessions, failure fallbacks, advice destination guards, health readiness, and API behavior.
 
 GitHub Actions runs the backend suite and the frontend production build on every push to `main` and every pull request.
 
@@ -219,7 +219,7 @@ roamly-ai/
 │   │   ├── clients/            # LLM chain, SQLite/Postgres checkpointer, images
 │   │   ├── db/                 # trip history + transcript store, DB adapter
 │   │   └── mcp_servers/        # Tavily HTTP and weather stdio servers
-│   └── tests/                  # 154 unit/integration tests
+│   └── tests/                  # 156 unit/integration tests
 ├── frontend/
 │   ├── src/components/         # landing, chat, results, drawers
 │   ├── public/architecture.html

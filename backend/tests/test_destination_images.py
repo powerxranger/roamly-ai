@@ -1,12 +1,14 @@
 """Tests for destination image URL resolution (no network calls)."""
 
 import unittest
+from unittest.mock import patch
 
 from src.clients.destination_images import (
     _file_page_url,
     _is_low_quality,
     _keywords,
     _page_image,
+    _page_image_fallback,
     _primary_place,
     _stable_url,
 )
@@ -89,6 +91,53 @@ class DestinationImageTests(unittest.TestCase):
         self.assertIsNotNone(image)
         assert image is not None
         self.assertEqual(image["alt"], "Tsukiji fish market")
+
+    def test_page_image_fallback_skips_flags_maps_and_uses_article_photo(self):
+        data = {
+            "query": {
+                "pages": [
+                    {
+                        "title": "Maldives",
+                        "images": [
+                            {"title": "File:Flag of Maldives.svg"},
+                            {"title": "File:Maldives location map.svg"},
+                            {"title": "File:Addu City, Maldives (Unsplash UWCIzF2gkdg).jpg"},
+                        ],
+                    }
+                ]
+            }
+        }
+        with patch(
+            "src.clients.destination_images._wiki_get", return_value=data
+        ) as wiki_get:
+            image = _page_image_fallback("Maldives")
+
+        wiki_get.assert_called_once()
+        self.assertIsNotNone(image)
+        assert image is not None
+        self.assertIn("Special:FilePath/Addu_City", image["url"])
+        self.assertTrue(image["url"].endswith("?width=800"))
+        self.assertNotIn("Conf", image["url"].replace("FilePath", ""))
+        self.assertEqual(image["alt"], "Maldives")
+        self.assertEqual(image["credit"], "Wikimedia Commons")
+        self.assertIn("File:Addu_City", image["credit_url"])
+
+    def test_page_image_fallback_returns_none_when_only_low_quality_images(self):
+        data = {
+            "query": {
+                "pages": [
+                    {
+                        "title": "Example",
+                        "images": [
+                            {"title": "File:Flag of Example.svg"},
+                            {"title": "File:Example logo.png"},
+                        ],
+                    }
+                ]
+            }
+        }
+        with patch("src.clients.destination_images._wiki_get", return_value=data):
+            self.assertIsNone(_page_image_fallback("Example"))
 
 
 if __name__ == "__main__":
