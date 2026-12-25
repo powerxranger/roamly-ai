@@ -14,8 +14,9 @@ The backend service for **Roamly AI**, an agentic travel planning application po
   - **Two parallel planning lanes**: `trip_branch` is a subgraph that fans out to flights, hotels, and weather, waits for those three, then builds the itinerary. `essentials` starts in the same parent superstep and runs alongside the whole trip_branch lane. `finalize` joins both lanes and attaches the essentials block to the `TripPlan`.
   - **Streaming progress**: SSE emits `node_start` and `node_complete` events from LangGraph's `updates` and `debug` streams (including nodes inside the `trip_branch` subgraph).
 - **Hybrid MCP (Model Context Protocol)**:
-  - **Remote Streamable HTTP MCP**: Tavily search for real-time transit and accommodation research.
-  - **Local Stdio FastMCP**: In-house FastMCP server (`src/mcp_servers/weather_server.py`) delivering structured multi-day forecasts and atmospheric observations via OpenWeather API.
+  - **Remote Streamable HTTP MCP**: Tavily search for real-time transit and accommodation research, using one persistent streamable-HTTP MCP session for the life of the process.
+  - **Local Stdio FastMCP**: In-house FastMCP server (`src/mcp_servers/weather_server.py`) delivering structured multi-day forecasts and atmospheric observations via OpenWeather API, with one persistent stdio session.
+  - **Persistent sessions** (`src/mcp_servers/persistent.py`): avoid creating a new MCP session per tool call; sessions reconnect once if dropped and close at shutdown.
 - **Multi-Provider LLM Engine** (`src/clients/llm.py`):
   - **Shared priority chain for all calls** (planning, router, quick reply, advice): DeepSeek `deepseek-flash` → Gemini `gemini-3.6-flash`.
   - The paid DeepSeek key receives every call first; Gemini is the sole emergency fallback and only runs when DeepSeek fails.

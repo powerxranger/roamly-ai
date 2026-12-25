@@ -102,6 +102,12 @@ async def lifespan(app: FastAPI):
 
     await close_trips_db()
     await close_checkpointer()
+    try:
+        from src.warmup import close_runtime
+
+        await close_runtime()
+    except Exception as exc:
+        print(f"[Warmup] Runtime shutdown skipped: {exc}")
 
 
 app = FastAPI(
