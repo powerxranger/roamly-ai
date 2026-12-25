@@ -217,6 +217,10 @@ async def stream_travel_agent(
 
     existing_state = await _load_existing_state(graph, config)
     initial_llm_calls = existing_state.get("llm_calls", 0) if existing_state else 0
+    has_existing_essentials = bool(
+        existing_state.get("essentials_data")
+        or (existing_state.get("plan") or {}).get("essentials")
+    )
 
     input_data = _build_input(user_input, existing_state, user_id)
 
@@ -230,10 +234,12 @@ async def stream_travel_agent(
             if node_name == "router":
                 node_update = node_update or {}
                 intent = node_update.get("intent") or {}
+                intent_type = intent.get("intent_type", "new_trip")
+                needs_itinerary = bool(intent.get("needs_itinerary", True))
                 yield {
                     "event": "node_complete",
                     "node": "router",
-                    "intent_type": intent.get("intent_type", "new_trip"),
+                    "intent_type": intent_type,
                     "destination": node_update.get("destination", ""),
                     "origin": node_update.get("origin", ""),
                     # Same activation flags the research steps read, so clients
@@ -241,9 +247,17 @@ async def stream_travel_agent(
                     "needs_flights": bool(intent.get("needs_flights", True)),
                     "needs_hotels": bool(intent.get("needs_hotels", True)),
                     "needs_weather": bool(intent.get("needs_weather", True)),
-                    "needs_itinerary": bool(intent.get("needs_itinerary", True)),
-                    # Essentials run with the full plan, not on component-only edits.
-                    "needs_essentials": bool(intent.get("needs_essentials", intent.get("needs_itinerary", True))),
+                    "needs_itinerary": needs_itinerary,
+                    # Essentials run for a fresh plan, or for a legacy edit
+                    # that has no established block yet. Itinerary edits and
+                    # component changes reuse the existing block.
+                    "needs_essentials": bool(
+                        intent.get(
+                            "needs_essentials",
+                            needs_itinerary
+                            and (intent_type == "new_trip" or not has_existing_essentials),
+                        )
+                    ),
                 }
             elif node_name == "research":
                 yield {

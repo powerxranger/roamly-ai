@@ -170,6 +170,29 @@ describe('planning pipeline', () => {
     expect(statuses(essentialsDone)).toEqual(['essentials:completed', 'itinerary:in_progress']);
   });
 
+  it('shows only the itinerary for a refinement that reuses existing essentials', () => {
+    const progress = run(
+      routerEvent({
+        intent_type: 'edit_itinerary',
+        needs_flights: false,
+        needs_hotels: false,
+        needs_weather: false,
+        needs_itinerary: true,
+        needs_essentials: false,
+      }),
+      nodeEvent('research'),
+      nodeEvent('flights'),
+      nodeEvent('hotels'),
+      nodeEvent('weather')
+    );
+
+    expect(statuses(progress)).toEqual(['itinerary:in_progress']);
+    expect(progress.tasks[0].label).toBe('Itinerary & Trip Plan');
+
+    const planned = applyStreamEvent(progress, nodeEvent('itinerary'));
+    expect(statuses(planned)).toEqual(['itinerary:completed']);
+  });
+
   it('shows only the hotel step and a plan refresh after a stay change', () => {
     const progress = run(
       routerEvent({

@@ -1282,6 +1282,77 @@ class TestPydanticArchitecture(unittest.TestCase):
         )
         self.assertEqual(events[-1]["event"], "complete")
 
+    def test_stream_router_event_skips_essentials_on_itinerary_edit_with_existing_block(self):
+        """Itinerary edits reuse the established essentials instead of re-running them."""
+        import asyncio
+        from unittest.mock import AsyncMock, MagicMock, patch
+        from langchain_core.messages import AIMessage
+        from src.graph.runner import stream_travel_agent
+
+        mock_graph = MagicMock()
+
+        async def fake_astream(*args, **kwargs):
+            yield {
+                "router": {
+                    "destination": "Kyoto",
+                    "origin": "Tokyo",
+                    "intent": {
+                        "intent_type": "edit_itinerary",
+                        "needs_flights": False,
+                        "needs_hotels": False,
+                        "needs_weather": False,
+                        "needs_itinerary": True,
+                    },
+                }
+            }
+            yield {"research": {}}
+            yield {"flights": None}
+            yield {"hotels": None}
+            yield {"weather": None}
+            yield {"essentials": None}
+            yield {"itinerary": {"itinerary_text": "Updated plan."}}
+
+        mock_graph.astream = fake_astream
+
+        mock_snapshot = MagicMock()
+        mock_snapshot.values = {
+            "destination": "Kyoto",
+            "origin": "Tokyo",
+            "messages": [AIMessage(content="Kyoto plan updated.")],
+            "llm_calls": 2,
+            "response_type": "plan",
+        }
+        mock_graph.aget_state = AsyncMock(return_value=mock_snapshot)
+
+        async def collect_events():
+            return [
+                event
+                async for event in stream_travel_agent(
+                    "Add a day trip to Nara on Day 3",
+                    thread_id="test_stream_edit",
+                    user_id="test-user",
+                )
+            ]
+
+        with patch("src.graph.runner._require_api_key"), \
+             patch("src.graph.runner.get_travel_graph", return_value=mock_graph), \
+             patch(
+                 "src.graph.runner._load_existing_state",
+                 new=AsyncMock(
+                     return_value={
+                         "user_id": "test-user",
+                         "essentials_data": {"phrases": []},
+                         "llm_calls": 0,
+                     }
+                 ),
+             ):
+            events = asyncio.run(collect_events())
+
+        router_event = next(e for e in events if e.get("node") == "router")
+        self.assertEqual(router_event["intent_type"], "edit_itinerary")
+        self.assertIs(router_event["needs_itinerary"], True)
+        self.assertIs(router_event["needs_essentials"], False)
+
     def test_build_input_accepts_legacy_state_keys(self):
         """Verify threads saved before the rename keep their trip context."""
         from src.graph.runner import _build_input, _merge_legacy_channels
