@@ -9,28 +9,28 @@ interface SamplePromptsProps {
 const SAMPLE_PROMPTS = [
   {
     title: 'Paris Romantic Escape',
-    query: '5-day Paris trip from New York in April for two, $2,800 total: boutique hotel, cafés, museums, Seine cruise.',
+    query: "My partner and I are flying from New York to Paris for 5 days in April with about $2,800 total — we'd love a boutique hotel, good cafés, museums, and a Seine cruise.",
     emoji: '🗼',
     tag: 'Romantic',
     image: '/postcards/paris.jpg',
   },
   {
     title: 'Thailand Island Escape',
-    query: '10-day Thailand trip from Sydney in February for two, $2,000 total: Bangkok, Phuket, Koh Lanta, street food.',
+    query: "I'm a solo backpacker heading from Sydney to Thailand for 10 days in February on a budget — Bangkok, Phuket, and Koh Lanta for beaches, street food, and island hopping.",
     emoji: '🏝️',
     tag: 'Coastal',
     image: '/postcards/thailand.jpg',
   },
   {
     title: 'Japan Cherry Blossoms',
-    query: '7-day Tokyo & Kyoto trip from Singapore in late March for two, mid-range: food, temples, cherry blossoms, trains.',
+    query: "We're a family of four flying from Singapore to Tokyo and Kyoto for 7 days in late March, mid-range — we'd like temples, cherry blossoms, local food, and trains between cities.",
     emoji: '🌸',
     tag: 'Spring',
     image: '/postcards/japan.jpg',
   },
   {
     title: 'Rajasthan Heritage Trail',
-    query: '7-day Rajasthan trip from Delhi in November for two, mid-range: Jaipur, Jodhpur, Udaipur, heritage hotels, forts.',
+    query: "My partner and I want 7 days in Rajasthan from Delhi in November, mid-range — heritage hotels, forts, local food, and trains between Jaipur, Jodhpur, and Udaipur.",
     emoji: '🏰',
     tag: 'Heritage & Rail',
     image: '/postcards/rajasthan.jpg',
