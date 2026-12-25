@@ -11,7 +11,7 @@ const SAMPLE_PROMPTS = [
     title: 'Paris in Spring',
     query: "My partner and I are flying from New York to Paris for 5 days in April with about $2,800 total — we'd love a boutique hotel, good cafés, museums, and a Seine cruise.",
     emoji: '🗼',
-    tag: 'Romantic',
+    tag: 'Spring',
     image: '/postcards/paris.jpg',
   },
   {
@@ -25,7 +25,7 @@ const SAMPLE_PROMPTS = [
     title: 'Japan Cherry Blossoms',
     query: "We're a family of four flying from Singapore to Tokyo and Kyoto for 7 days in late March, mid-range — we'd like temples, cherry blossoms, local food, and trains between cities.",
     emoji: '🌸',
-    tag: 'Spring',
+    tag: 'Family',
     image: '/postcards/japan.jpg',
   },
   {
