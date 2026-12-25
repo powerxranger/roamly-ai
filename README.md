@@ -52,7 +52,7 @@ A semantic router decides what kind of request it is, then either asks a clarify
 - **Semantic routing, not keyword matching.** A structured LLM call classifies intent and picks one of three execution paths.
 - **Two parallel planning lanes.** Essentials starts at the same time as the research agents and runs through the whole pipeline. The trip-plan branch runs flights, hotels, and weather in parallel, then the itinerary. A finalize step joins both lanes and attaches essentials. Itinerary edits reuse the established essentials.
 - **Typed state end to end.** Pydantic models replace regex scraping, so every agent reads and writes the same validated shape.
-- **MCP at the edges.** Tavily is called over streamable HTTP; weather runs against a local FastMCP stdio server.
+- **MCP at the edges.** Tavily is called over streamable HTTP; weather runs against a local FastMCP stdio server. Each server keeps one persistent MCP session open so tool calls skip the per-call session handshake overhead.
 - **Provider fallback with hard timeouts.** DeepSeek Flash is primary; Gemini Flash is the emergency fallback. A slow provider cannot hang the request indefinitely.
 - **Durable, browser-scoped state.** LangGraph checkpoints and saved trips use SQLite locally and Postgres in production. No sign-in: a bearer guest token ties trips to the device, and cross-profile thread access is rejected.
 - **Streaming UX.** Server-Sent Events report each node as it starts and completes, so the UI can show the pipeline moving instead of a blank spinner.
@@ -145,7 +145,7 @@ cd backend
 uv run pytest -q
 ```
 
-140 backend tests (136 locally on SQLite; 4 run against Postgres in CI) cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, destination essentials, health readiness, and API behavior.
+143 backend tests (139 locally on SQLite; 4 run against Postgres in CI) cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, destination essentials, MCP sessions, health readiness, and API behavior.
 
 GitHub Actions runs the backend suite and the frontend production build on every push to `main` and every pull request.
 
@@ -219,7 +219,7 @@ roamly-ai/
 │   │   ├── clients/            # LLM chain, SQLite/Postgres checkpointer, images
 │   │   ├── db/                 # trip history + transcript store, DB adapter
 │   │   └── mcp_servers/        # Tavily HTTP and weather stdio servers
-│   └── tests/                  # 140 unit/integration tests
+│   └── tests/                  # 143 unit/integration tests
 ├── frontend/
 │   ├── src/components/         # landing, chat, results, drawers
 │   ├── public/architecture.html

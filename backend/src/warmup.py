@@ -51,3 +51,19 @@ async def warm_runtime() -> None:
         if isinstance(result, Exception):
             print(f"[Warmup] Step skipped: {result}")
     print(f"[Warmup] Runtime ready in {time.perf_counter() - started:.2f}s")
+
+
+async def close_runtime() -> None:
+    """Close persistent MCP sessions at application shutdown."""
+    try:
+        from src.mcp_servers.web_search import close_search_tools
+
+        await close_search_tools()
+    except Exception as exc:
+        print(f"[Warmup] Tavily session close skipped: {exc}")
+    try:
+        from src.mcp_servers.weather_tools import close_weather_tools
+
+        await close_weather_tools()
+    except Exception as exc:
+        print(f"[Warmup] Weather session close skipped: {exc}")
