@@ -4,7 +4,7 @@ import asyncio
 import re
 from datetime import datetime, timezone
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 
 from src.agents.prompts import ESSENTIALS_PROMPT
 from src.clients.llm import get_structured_llm
@@ -111,6 +111,5 @@ async def research_essentials(state: TripState) -> dict:
 
     return {
         "essentials_data": result.model_dump(),
-        "messages": [AIMessage(content="Destination essentials researched")],
         "llm_calls": count_llm_calls(1),
     }

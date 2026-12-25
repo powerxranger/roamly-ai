@@ -38,6 +38,77 @@ class TripState(TypedDict, total=False):
     response_type: Optional[str]
 
 
+class PlanBranchState(TypedDict, total=False):
+    """State for the trip-plan branch subgraph.
+
+    Mirrors TripState minus the essentials channels: essentials runs as a
+    sibling lane in the parent graph, so keeping those keys out of the branch
+    lets the two concurrent lanes write independently before finalize joins
+    them.
+    """
+
+    messages: Annotated[list[AnyMessage], operator.add]
+    query: str
+    user_id: str
+    destination: str
+    origin: str
+    travel_dates: Optional[str]
+    intent: Optional[dict[str, Any]]
+    flights: str
+    hotels: str
+    weather: str
+    itinerary_text: str
+    llm_calls: Annotated[int, operator.add]
+    flight_data: Optional[dict[str, Any]]
+    hotel_data: Optional[list[dict[str, Any]]]
+    itinerary_days: Optional[list[dict[str, Any]]]
+    weather_data: Optional[dict[str, Any]]
+    summary: Optional[str]
+    estimated_budget: Optional[str]
+    recommendations: Optional[list[str]]
+    followup_suggestions: Optional[list[str]]
+    image_query: Optional[str]
+    image_kind: Optional[str]
+    essentials: Optional[dict[str, Any]]
+    plan: Optional[dict[str, Any]]
+    history: list[str]
+    response_type: Optional[str]
+
+
+class PlanBranchInput(TypedDict, total=False):
+    """Input passed from the parent graph into the trip-plan branch.
+
+    Messages and LLM-call counters are intentionally excluded so the branch
+    starts those accumulators fresh; otherwise returning the branch state would
+    double-count the parent's conversation history and call totals.
+    """
+
+    query: str
+    user_id: str
+    destination: str
+    origin: str
+    travel_dates: Optional[str]
+    intent: Optional[dict[str, Any]]
+    flights: str
+    hotels: str
+    weather: str
+    itinerary_text: str
+    flight_data: Optional[dict[str, Any]]
+    hotel_data: Optional[list[dict[str, Any]]]
+    weather_data: Optional[dict[str, Any]]
+    itinerary_days: Optional[list[dict[str, Any]]]
+    summary: Optional[str]
+    estimated_budget: Optional[str]
+    recommendations: Optional[list[str]]
+    followup_suggestions: Optional[list[str]]
+    image_query: Optional[str]
+    image_kind: Optional[str]
+    essentials: Optional[dict[str, Any]]
+    plan: Optional[dict[str, Any]]
+    history: list[str]
+    response_type: Optional[str]
+
+
 def initial_state(query: str, user_id: str = "") -> TripState:
     """Build the empty state the graph starts from."""
     return {

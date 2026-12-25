@@ -230,10 +230,18 @@ async def stream_travel_agent(
     }
 
     async for chunk in graph.astream(
-        input_data, config=config, stream_mode=["updates", "debug"]
+        input_data,
+        config=config,
+        stream_mode=["updates", "debug"],
+        subgraphs=True,
     ):
         if isinstance(chunk, tuple):
-            mode, payload = chunk
+            if len(chunk) == 3:
+                _namespace, mode, payload = chunk
+            elif len(chunk) == 2:
+                mode, payload = chunk
+            else:
+                continue
             if mode == "debug":
                 if isinstance(payload, dict) and payload.get("type") == "task":
                     node_name = (payload.get("payload") or {}).get("name")
@@ -275,17 +283,12 @@ async def stream_travel_agent(
                         )
                     ),
                 }
-            elif node_name == "research":
-                yield {
-                    "event": "node_complete",
-                    "node": "research",
-                }
-            elif node_name in ("flights", "hotels", "weather"):
+            elif node_name in ("flights", "hotels", "weather", "essentials"):
                 yield {
                     "event": "node_complete",
                     "node": node_name,
                 }
-            elif node_name in ("synthesize", "quick_reply", "advice"):
+            elif node_name in ("itinerary", "quick_reply", "advice"):
                 yield {
                     "event": "node_complete",
                     "node": node_name,
