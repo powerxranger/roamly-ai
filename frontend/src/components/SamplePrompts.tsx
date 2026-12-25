@@ -29,16 +29,13 @@ const SAMPLE_PROMPTS = [
     image: '/postcards/japan.jpg',
   },
   {
-    title: 'Rajasthan Heritage Trail',
-    query: "My partner and I want 7 days in Rajasthan from Delhi in November, mid-range — heritage hotels, forts, local food, and trains between Jaipur, Jodhpur, and Udaipur.",
+    title: 'Jaipur Weekend Escape',
+    query: "My sister and I are escaping Delhi for a 3-day weekend in Jaipur this November — mid-range heritage hotel, forts, bazaars, and local food.",
     emoji: '🏰',
-    tag: 'Heritage & Rail',
+    tag: 'Weekend',
     image: '/postcards/rajasthan.jpg',
   },
 ];
-
-const QUICK_WEEKEND_PROMPT =
-  'Weekend getaway from Mumbai to Goa in December — beaches, seafood, shacks, and a little nightlife.';
 
 export const SamplePrompts: React.FC<SamplePromptsProps> = ({ onSelectPrompt, disabled }) => {
   const [failed, setFailed] = useState<Record<string, boolean>>({});
@@ -112,22 +109,6 @@ export const SamplePrompts: React.FC<SamplePromptsProps> = ({ onSelectPrompt, di
             </button>
           );
         })}
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-line bg-cream/60 px-3 py-2.5">
-        <span className="rounded-full bg-marigold/15 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.16em] text-terracotta">
-          Quick weekend
-        </span>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => onSelectPrompt(QUICK_WEEKEND_PROMPT)}
-          aria-label={`Try a quick weekend trip: ${QUICK_WEEKEND_PROMPT}`}
-          className="group inline-flex min-w-0 flex-1 items-center gap-1.5 text-left text-[11px] font-medium leading-relaxed text-ink transition hover:text-terracotta disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <span className="break-words">{QUICK_WEEKEND_PROMPT}</span>
-          <ArrowRight className="h-3 w-3 shrink-0 transition-transform group-hover:translate-x-0.5" />
-        </button>
       </div>
 
       <p className="mt-2.5 px-1 text-[10px] text-muted">
