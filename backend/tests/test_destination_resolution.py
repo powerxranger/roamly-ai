@@ -274,7 +274,7 @@ class PlannerDestinationTests(unittest.TestCase):
             "destination": "Where is the best Vada Pav",
             "origin": "Delhi",
             "query": "Take me there from Delhi",
-            "intent": {"needs_itinerary": True},
+            "intent": {"needs_itinerary": True, "duration_days": 3},
             "flight_data": {"destination": "Mumbai"},
             "llm_calls": 0,
         }
