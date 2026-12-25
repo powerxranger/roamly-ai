@@ -202,7 +202,7 @@ describe('planning pipeline', () => {
     const routing = run(startEvent('router'), startEvent('flights'));
     expect(routing).toEqual({ phase: 'routing', tasks: [] });
 
-    const planning = run(initialPlanning(), startEvent('research'), startEvent('check_quota'));
+    const planning = run(initialPlanning(), startEvent('trip_branch'), startEvent('planning_quota'));
     expect(statuses(planning)).toEqual([
       'flights:pending',
       'hotels:pending',

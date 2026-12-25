@@ -34,8 +34,8 @@ PLANNING_INTENTS = {
 }
 
 
-async def check_quota(state: TripState) -> dict:
-    """Charge the expensive path only, after the router has classified intent."""
+async def enforce_planning_quota(state: TripState) -> dict:
+    """Charge the expensive planning path only, after the router classified intent."""
     intent = state.get("intent") or {}
     if intent.get("intent_type") in PLANNING_INTENTS:
         await charge_plan_quota(state.get("user_id", ""))
@@ -105,7 +105,7 @@ def build_graph() -> StateGraph:
 
     # 1. Register all nodes
     graph.add_node("router", classify_intent)
-    graph.add_node("check_quota", check_quota)
+    graph.add_node("planning_quota", enforce_planning_quota)
     graph.add_node("quick_reply", quick_reply)
     graph.add_node("advice", answer_question)
     graph.add_node("trip_branch", build_trip_branch().compile())
@@ -116,10 +116,10 @@ def build_graph() -> StateGraph:
     graph.add_edge(START, "router")
 
     # 3. Charge the planning quota only after intent is known, then route.
-    graph.add_edge("router", "check_quota")
+    graph.add_edge("router", "planning_quota")
 
     # 4. Route to a quick reply, advice, or both planning lanes at once.
-    graph.add_conditional_edges("check_quota", choose_path)
+    graph.add_conditional_edges("planning_quota", choose_path)
 
     # 5. Quick reply and advice finish directly at END
     graph.add_edge("quick_reply", END)

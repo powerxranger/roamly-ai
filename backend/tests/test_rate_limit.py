@@ -142,17 +142,17 @@ class PlanningQuotaTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("daily planning budget", caught.exception.message)
 
     async def test_chat_intents_do_not_charge_the_planning_quota(self):
-        from src.graph.workflow import check_quota
+        from src.graph.workflow import enforce_planning_quota
 
         with patch(
             "src.graph.workflow.charge_plan_quota", new=AsyncMock()
         ) as enforce:
-            await check_quota(
+            await enforce_planning_quota(
                 {"intent": {"intent_type": "question"}, "user_id": "u"}
             )
             enforce.assert_not_awaited()
 
-            await check_quota(
+            await enforce_planning_quota(
                 {"intent": {"intent_type": "new_trip"}, "user_id": "u"}
             )
             enforce.assert_awaited_once_with("u")
