@@ -123,6 +123,25 @@ async def classify_intent(state: TripState) -> dict:
         existing_origin,
     )
 
+    # Never let planning proceed without a duration: the itinerary agent must
+    # use a traveler-chosen or derivable length, not a default 5/7-day guess.
+    if intent.intent_type == "new_trip" and not intent.duration_days:
+        place = final_destination or "your trip"
+        intent_dict.update(
+            {
+                "intent_type": "needs_details",
+                "needs_flights": False,
+                "needs_hotels": False,
+                "needs_weather": False,
+                "needs_itinerary": False,
+                "duration_days": None,
+                "reply_message": (
+                    f"Happy to help you plan {place}! How many days are you "
+                    "thinking of staying?"
+                ),
+            }
+        )
+
     return {
         "intent": intent_dict,
         "destination": final_destination,

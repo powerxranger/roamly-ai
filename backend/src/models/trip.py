@@ -35,7 +35,7 @@ class Intent(BaseModel):
     )
     duration_days: Optional[int] = Field(
         default=None,
-        description="Explicit duration in days if specified or implied by the user (e.g. 3 for 'weekend', 10 for '10 days'). None if unspecified by the user.",
+        description="Trip duration in days, set ONLY when explicitly stated or implied (e.g. 3 for 'weekend', 7 for 'a week', 10 for '10 days') or computable as inclusive days from a concrete date range (e.g. 'April 10-16' -> 7). None when duration is missing or only a vague month/season is given.",
     )
     travel_dates: Optional[str] = Field(
         default=None,
