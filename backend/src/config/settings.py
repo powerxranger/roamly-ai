@@ -52,12 +52,15 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
 # provider that is rate limited, overloaded, or silently hanging blocks the
 # fallback chain and the user waits a minute or more for nothing.
 LLM_REQUEST_TIMEOUT = float(os.getenv("LLM_REQUEST_TIMEOUT", "15"))
-# Itinerary synthesis can include extended thinking and up to 8,000 output
-# tokens, so it gets a separate quality-first timeout.
+# Itinerary synthesis can emit up to 8,000 output tokens, so it gets a
+# separate quality-first timeout.
 LLM_REQUEST_TIMEOUT_PLAN = float(os.getenv("LLM_REQUEST_TIMEOUT_PLAN", "90"))
-# Extended reasoning is reserved for complex itinerary synthesis; routing and
-# short conversational responses stay on the faster non-thinking path.
-LLM_THINKING_PLAN = os.getenv("LLM_THINKING_PLAN", "true").lower() in {
+
+# DeepSeek extended reasoning for itinerary synthesis is opt-in and off by
+# default. A/B testing showed thinking off cut itinerary generation ~66% and
+# total request time ~46% with comparable plan quality; enable for quality-first
+# deployments.
+LLM_THINKING_PLAN = os.getenv("LLM_THINKING_PLAN", "false").lower() in {
     "1",
     "true",
     "yes",
