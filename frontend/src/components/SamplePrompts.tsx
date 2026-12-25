@@ -8,14 +8,14 @@ interface SamplePromptsProps {
 
 const SAMPLE_PROMPTS = [
   {
-    title: 'Paris Romantic Escape',
+    title: 'Paris in Spring',
     query: "My partner and I are flying from New York to Paris for 5 days in April with about $2,800 total — we'd love a boutique hotel, good cafés, museums, and a Seine cruise.",
     emoji: '🗼',
     tag: 'Romantic',
     image: '/postcards/paris.jpg',
   },
   {
-    title: 'Thailand Island Escape',
+    title: 'Thailand Island Hop',
     query: "I'm a solo backpacker heading from Sydney to Thailand for 10 days in February on a budget — Bangkok, Phuket, and Koh Lanta for beaches, street food, and island hopping.",
     emoji: '🏝️',
     tag: 'Coastal',
@@ -29,8 +29,8 @@ const SAMPLE_PROMPTS = [
     image: '/postcards/japan.jpg',
   },
   {
-    title: 'Jaipur Weekend Escape',
-    query: "My sister and I are escaping Delhi for a 3-day weekend in Jaipur this November — mid-range heritage hotel, forts, bazaars, and local food.",
+    title: 'Jaipur Long Weekend',
+    query: "My sister and I are escaping Delhi for a 3-day weekend in Jaipur in November — mid-range heritage hotel, forts, bazaars, and local food.",
     emoji: '🏰',
     tag: 'Weekend',
     image: '/postcards/rajasthan.jpg',
