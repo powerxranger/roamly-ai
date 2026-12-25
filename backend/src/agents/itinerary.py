@@ -120,7 +120,7 @@ async def plan_itinerary(state: TripState):
             llm_increment = 1
 
         except Exception as e:
-            if existing_model:
+            if existing_model and intent_type != "new_trip":
                 days = [ItineraryDay(**d) for d in existing_model]
                 rationale = "Retained established itinerary schedule."
                 summary = state.get("summary", "")

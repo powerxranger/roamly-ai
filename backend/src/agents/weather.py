@@ -46,6 +46,7 @@ def _parse_weather_data(raw: Any) -> dict:
 
 async def check_weather(state: TripState):
     intent = state.get("intent") or {}
+    intent_type = intent.get("intent_type", "new_trip")
     existing_model = state.get("weather_data")
 
     # Skip when the router decided climate intel is not needed
@@ -120,7 +121,7 @@ async def check_weather(state: TripState):
             weather_data = str(weather_search_results) if weather_search_results else f"Seasonal climate and forecast for {city}."
             weather_source = "live_search"
         except Exception as e:
-            if existing_model:
+            if existing_model and intent_type != "new_trip":
                 weather_plan = Weather(**existing_model)
                 model_dict = weather_plan.model_dump()
                 return {
@@ -150,7 +151,7 @@ async def check_weather(state: TripState):
         weather_plan.source = weather_source
 
     except Exception as e:
-        if existing_model:
+        if existing_model and intent_type != "new_trip":
             weather_plan = Weather(**existing_model)
         else:
             raise RuntimeError(f"Weather failed to structure weather plan for '{city}': {e}") from e
