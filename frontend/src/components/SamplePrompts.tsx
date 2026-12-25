@@ -8,31 +8,31 @@ interface SamplePromptsProps {
 
 const SAMPLE_PROMPTS = [
   {
-    title: 'Paris Romantic Escape',
-    query: 'Plan a 5-day romantic trip to Paris from New York in April for a couple, mid-range budget around $2,800, boutique hotel, cafés, museums, and a Seine evening cruise.',
+    title: 'Paris in Spring',
+    query: "My partner and I are flying from New York to Paris for 5 days in April with about $2,800 total — we'd love a boutique hotel, good cafés, museums, and a Seine cruise.",
     emoji: '🗼',
     tag: 'Romantic',
     image: '/postcards/paris.jpg',
   },
   {
-    title: 'Thailand Island Escape',
-    query: 'Plan a 10-day Thailand trip from Sydney in February for two people, mid-range budget around $2,000, Bangkok, Phuket, and Koh Lanta, with beaches, street food, and island hopping.',
+    title: 'Thailand Island Hop',
+    query: "I'm a solo backpacker heading from Sydney to Thailand for 10 days in February on a budget — Bangkok, Phuket, and Koh Lanta for beaches, street food, and island hopping.",
     emoji: '🏝️',
     tag: 'Coastal',
     image: '/postcards/thailand.jpg',
   },
   {
     title: 'Japan Cherry Blossoms',
-    query: 'Plan a 7-day trip to Tokyo and Kyoto from Singapore in late March for two people, mid-range budget, interested in food, temples, and cherry blossoms. Prefer trains between cities.',
+    query: "We're a family of four flying from Singapore to Tokyo and Kyoto for 7 days in late March, mid-range — we'd like temples, cherry blossoms, local food, and trains between cities.",
     emoji: '🌸',
     tag: 'Spring',
     image: '/postcards/japan.jpg',
   },
   {
-    title: 'Rajasthan Heritage Trail',
-    query: 'Plan a 7-day trip to Rajasthan from Delhi in November for two people, mid-range budget, interested in heritage hotels, forts, and local food. Prefer trains and road travel between Jaipur, Jodhpur, and Udaipur.',
+    title: 'Jaipur Long Weekend',
+    query: "My sister and I are escaping Delhi for a 3-day weekend in Jaipur in November — mid-range heritage hotel, forts, bazaars, and local food.",
     emoji: '🏰',
-    tag: 'Heritage & Rail',
+    tag: 'Weekend',
     image: '/postcards/rajasthan.jpg',
   },
 ];
