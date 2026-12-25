@@ -64,6 +64,7 @@ const ITINERARY_REFRESH: StepDefinition = {
 };
 
 const ITINERARY_STEP_ID = ITINERARY_BUILD.id;
+const ESSENTIALS_STEP_ID = ESSENTIALS_STEP.id;
 
 const STATUS_LINES: Record<PlanningPhase, string> = {
   routing: 'Understanding your request...',
@@ -91,10 +92,14 @@ function withStatus(task: PlannerTask, status: PlannerTaskStatus): PlannerTask {
   return { ...task, status };
 }
 
-/** The itinerary step is a barrier: it starts once every research step ended. */
+/** The itinerary depends on flights, hotels, and weather only. Essentials run
+ *  alongside it and join at the end, so they do not hold the itinerary back. */
 function releaseItinerary(tasks: PlannerTask[]): PlannerTask[] {
   const stillResearching = tasks.some(
-    (task) => task.id !== ITINERARY_STEP_ID && task.status !== 'completed'
+    (task) =>
+      task.id !== ITINERARY_STEP_ID &&
+      task.id !== ESSENTIALS_STEP_ID &&
+      task.status !== 'completed'
   );
   if (stillResearching) return tasks;
 

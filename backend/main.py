@@ -81,6 +81,15 @@ async def lifespan(app: FastAPI):
 
     get_travel_graph.cache_clear()
 
+    # Initialize clients, graph, and MCP handles before serving traffic so the
+    # first user request does not pay the cold-process setup cost.
+    try:
+        from src.warmup import warm_runtime
+
+        await warm_runtime()
+    except Exception as exc:
+        print(f"[Warmup] Runtime warm-up skipped ({exc}).")
+
     # Recover transcripts for trips saved before they were persisted.
     try:
         from src.db.backfill import backfill_trip_transcripts

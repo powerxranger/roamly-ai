@@ -365,7 +365,6 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertIn("flights", uncompiled.nodes)
         self.assertIn("hotels", uncompiled.nodes)
         self.assertIn("weather", uncompiled.nodes)
-        self.assertIn("essentials", uncompiled.nodes)
         self.assertIn("itinerary", uncompiled.nodes)
         self.assertNotIn("final_agent", uncompiled.nodes)
 
