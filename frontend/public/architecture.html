@@ -1677,17 +1677,20 @@
                   <p>
                     The trip-plan branch (flights, hotels, weather → itinerary)
                     and essentials run as sibling lanes from the same superstep.
-                    Both write <span class="mono">messages</span> and
-                    <span class="mono">llm_calls</span> into the same
-                    <span class="mono">TripState</span>. With a plain field update,
-                    the last branch wins: transcripts lose entries and the call
-                    count becomes nondeterministic.
+                    The branch writes its research fields,
+                    <span class="mono">messages</span>, and
+                    <span class="mono">llm_calls</span>; essentials writes
+                    <span class="mono">essentials_data</span> and
+                    <span class="mono">llm_calls</span>. With plain field updates,
+                    concurrent writes collide: transcripts lose entries and the
+                    call count becomes nondeterministic.
                   </p>
                 </div>
                 <div class="hard-block">
                   <span class="hard-label">Fix</span>
                   <p>
-                    Mark both fields with
+                    Mark <span class="mono">messages</span> and
+                    <span class="mono">llm_calls</span> with
                     <span class="mono">Annotated[..., operator.add]</span> so
                     LangGraph merges every lane instead of overwriting. The
                     trip-plan lane is a subgraph with its own input schema, so

@@ -10,8 +10,9 @@ The backend service for **Roamly AI**, an agentic travel planning application po
   - **Routing**: `router` classifies each message into one of three paths:
     - **Quick reply** (`router -> quick_reply -> END`): off-topic queries, missing origins, or ambiguous requests.
     - **Advice** (`router -> advice -> END`): context-grounded follow-ups (local food, hidden spots) in one hop without rebuilding the itinerary.
-    - **Planning** (`router -> research -> [flights, hotels, weather] -> itinerary -> END`).
-  - **Barrier**: `itinerary` waits for the parallel research steps, then builds the daily schedule and compiles the structured `TripPlan` directly to `END`.
+    - **Planning** (`router → plan_start → (trip_plan: [flights, hotels, weather] → itinerary) ∥ essentials → finalize → END`).
+  - **Two parallel planning lanes**: `trip_plan` is a subgraph that fans out to flights, hotels, and weather, waits for those three, then builds the itinerary. `essentials` starts in the same parent superstep and runs alongside the whole trip-plan branch. `finalize` joins both lanes and attaches the essentials block to the `TripPlan`.
+  - **Streaming progress**: SSE emits `node_start` and `node_complete` events from LangGraph's `updates` and `debug` streams (including nodes inside the `trip_plan` subgraph).
 - **Hybrid MCP (Model Context Protocol)**:
   - **Remote Streamable HTTP MCP**: Tavily search for real-time transit and accommodation research.
   - **Local Stdio FastMCP**: In-house FastMCP server (`src/mcp_servers/weather_server.py`) delivering structured multi-day forecasts and atmospheric observations via OpenWeather API.
@@ -23,7 +24,7 @@ The backend service for **Roamly AI**, an agentic travel planning application po
   - Quality-first itinerary synthesis uses DeepSeek extended thinking and a 90-second timeout. Other agents keep thinking disabled and use the 15-second default timeout.
 - **Zero Hardcoding & Pre-Formulated Queries**:
   - Clean Pydantic domain models without regex, string slicing, or static heuristics.
-  - Search queries pre-formulated during routing to minimize latency and token spend (5 LLM calls per full plan).
+  - Search queries pre-formulated during routing to minimize latency and token spend (6 LLM calls per full new-trip plan: router, flights, hotels, weather, essentials, itinerary).
 - **Thread Persistence**: Durable SQLite checkpointer (`AsyncSqliteSaver`) preserving state across conversational turns and restarts, stored at `backend/data/roamly.sqlite` (override with `CHECKPOINT_DB_PATH`). Falls back to in-memory state in tests or if the store cannot be opened.
 - **Trip History**: Finished plans are saved to `backend/data/trips.sqlite` (`TRIPS_DB_PATH`) and exposed through `GET /api/trips`, `GET /api/trips/{thread_id}`, and `DELETE /api/trips/{thread_id}`. The frontend's "My Trips" drawer reopens them into the chat.
 - **Device Profiles**: `POST /api/guest` issues a high-entropy bearer token whose hash is stored in `users`. The browser keeps the raw token in `localStorage` and sends it as `Authorization: Bearer`. Travel and history endpoints require it and scope every query to that profile; the first profile claims trips created before profiles existed. Clear browser data or switch devices and you start a fresh profile.

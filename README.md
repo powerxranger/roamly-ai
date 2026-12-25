@@ -1,6 +1,6 @@
 # Roamly AI ✈️
 
-**Describe a trip in plain English. Roamly researches flights, stays, and weather in parallel, then builds a complete day-by-day plan.**
+**Describe a trip in plain English. Roamly researches flights, stays, weather, and local essentials in parallel with building a complete day-by-day plan.**
 
 **Live demo →** [roamly-frontend-eight.vercel.app](https://roamly-frontend-eight.vercel.app/)
 
@@ -55,7 +55,7 @@ A semantic router decides what kind of request it is, then either asks a clarify
 - **MCP at the edges.** Tavily is called over streamable HTTP; weather runs against a local FastMCP stdio server.
 - **Provider fallback with hard timeouts.** DeepSeek Flash is primary; Gemini Flash is the emergency fallback. A slow provider cannot hang the request indefinitely.
 - **Durable, browser-scoped state.** LangGraph checkpoints and saved trips use SQLite locally and Postgres in production. No sign-in: a bearer guest token ties trips to the device, and cross-profile thread access is rejected.
-- **Streaming UX.** Server-Sent Events report each node as it completes, so the UI can show the pipeline moving instead of a blank spinner.
+- **Streaming UX.** Server-Sent Events report each node as it starts and completes, so the UI can show the pipeline moving instead of a blank spinner.
 - **Share-ready output.** Copy the full plan, or print a clean multi-page PDF containing every section, not just the active tab.
 - **One-click booking shortcuts.** Every plan includes live, pre-filled search links for Google Flights, Skyscanner, Kayak, Booking.com, and Airbnb, using the route, IATA codes, stay length, and travel dates when available.
 - **Shareable itineraries.** Create an unguessable, read-only public link to a finished plan. Viewers get the full results UI and Save as PDF, without editing or seeing the owner profile.
@@ -84,7 +84,8 @@ Essentials depends only on the destination and preferences, so it starts immedia
 | **Hotels** | Three stays across luxury, boutique, and value tiers |
 | **Weather** | Primary-city extraction, OpenWeather forecast, packing notes |
 | **Essentials** | Live-search phrases, etiquette, souvenirs, cash, connectivity, safety, and sourced emergency contacts |
-| **Itinerary** | Combines the research steps into the full structured plan |
+| **Itinerary** | Combines flights, hotels, and weather into the day-by-day plan, budget, and tips while essentials runs alongside |
+| **Finalize** | Joins both planning lanes and attaches the essentials block to the finished `TripPlan` |
 
 ---
 
@@ -144,7 +145,7 @@ cd backend
 uv run pytest -q
 ```
 
-136 backend tests cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, destination essentials, health readiness, and API behavior. Three of them run against a real Postgres service in CI.
+140 backend tests (136 locally on SQLite; 4 run against Postgres in CI) cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, destination essentials, health readiness, and API behavior.
 
 GitHub Actions runs the backend suite and the frontend production build on every push to `main` and every pull request.
 
@@ -212,12 +213,13 @@ roamly-ai/
 ├── backend/
 │   ├── main.py                 # FastAPI app, SSE endpoint, guest auth
 │   ├── src/
+│   │   ├── warmup.py           # Startup pre-warm for clients, graph, and MCP tools
 │   │   ├── agents/             # router, quick reply, advice, flights, hotels, weather, essentials, itinerary
 │   │   ├── graph/              # graph wiring, shared state, runner
 │   │   ├── clients/            # LLM chain, SQLite/Postgres checkpointer, images
 │   │   ├── db/                 # trip history + transcript store, DB adapter
 │   │   └── mcp_servers/        # Tavily HTTP and weather stdio servers
-│   └── tests/                  # 136 unit/integration tests
+│   └── tests/                  # 140 unit/integration tests
 ├── frontend/
 │   ├── src/components/         # landing, chat, results, drawers
 │   ├── public/architecture.html
