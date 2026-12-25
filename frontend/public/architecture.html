@@ -1495,9 +1495,10 @@
         <h1>Built like a planner,<br /><em>not a chatbot.</em></h1>
         <p class="lede">
           Roamly turns one travel message into a researched, day-by-day plan.
-          Behind the interface is a LangGraph agent pipeline that routes intent,
-          runs four research agents in parallel, and synthesizes a budgeted
-          itinerary.
+          Behind the interface is a LangGraph pipeline that routes intent,
+          starts two planning lanes in parallel — flights, hotels, and weather
+          flowing into the itinerary while essentials runs alongside the whole
+          branch — and joins them into a budgeted trip.
         </p>
         <div class="meta">
           <span class="chip">LangGraph</span>
@@ -1512,12 +1513,12 @@
           <div class="stat">
             <span class="num">8</span>
             <span class="label">Agents</span>
-            <span class="sub">One router, three paths, four research nodes</span>
+            <span class="sub">One router, three paths, four research agents</span>
           </div>
           <div class="stat">
             <span class="num">4</span>
-            <span class="label">Parallel steps</span>
-            <span class="sub">Flights, hotels, weather, and essentials run together</span>
+            <span class="label">Concurrent agents</span>
+            <span class="sub">Flights, hotels, weather, and essentials all start together</span>
           </div>
           <div class="stat">
             <span class="num">6</span>
@@ -1540,8 +1541,9 @@
               <h2>How a request flows</h2>
               <p class="section-note">
                 Every message is routed to one of three paths. Only the planning
-                path fans out to research, waits at a barrier, then synthesizes
-                the trip.
+                path launches two lanes together: flights, hotels, and weather
+                flow into the itinerary while essentials runs alongside the
+                whole branch, then a finalize step joins them.
               </p>
             </div>
           </div>
@@ -1622,17 +1624,18 @@
                 </div>
                 <h3>Research &amp; synthesize</h3>
                 <p>
-                  Flights, hotels, weather, and essentials fan out in parallel. The
-                  itinerary agent waits at a barrier, then writes the full plan and budget.
+                  Two lanes start together. Flights, hotels, and weather feed the
+                  itinerary; essentials runs alongside the whole branch. Finalize
+                  joins both lanes and attaches essentials to the plan.
                 </p>
                 <div class="flow-pills">
                   <span class="pill">Router</span>
                   <span class="flow-arrow">→</span>
-                  <span class="pill">4 research</span>
+                  <span class="pill">2 lanes</span>
                   <span class="flow-arrow">→</span>
-                  <span class="pill strong">Itinerary</span>
+                  <span class="pill strong">Itinerary ∥ Essentials</span>
                   <span class="flow-arrow">→</span>
-                  <span class="pill">Plan</span>
+                  <span class="pill">Finalize</span>
                 </div>
               </article>
             </div>
@@ -1657,7 +1660,7 @@
                 <span class="hard-index">Hard problem 01</span>
                 <span class="hard-tag">Concurrency</span>
               </div>
-              <h3>Four agents, one shared state</h3>
+              <h3>Two lanes, one shared state</h3>
               <div class="mini-flow" aria-hidden="true">
                 <span class="mini-node">flights</span>
                 <span class="mini-node">hotels</span>
@@ -1672,8 +1675,9 @@
                 <div class="hard-block">
                   <span class="hard-label">Problem</span>
                   <p>
-                    Flights, hotels, weather, and essentials finish in any order. Each writes
-                    <span class="mono">messages</span> and
+                    The trip-plan branch (flights, hotels, weather → itinerary)
+                    and essentials run as sibling lanes from the same superstep.
+                    Both write <span class="mono">messages</span> and
                     <span class="mono">llm_calls</span> into the same
                     <span class="mono">TripState</span>. With a plain field update,
                     the last branch wins: transcripts lose entries and the call
@@ -1685,18 +1689,21 @@
                   <p>
                     Mark both fields with
                     <span class="mono">Annotated[..., operator.add]</span> so
-                    LangGraph merges every branch instead of overwriting. A fan-in
-                    barrier then holds the itinerary node until all four research
-                    nodes finish.
+                    LangGraph merges every lane instead of overwriting. The
+                    trip-plan lane is a subgraph with its own input schema, so
+                    its messages and call counters start fresh and merge back
+                    once. A finalize join waits for both lanes and attaches
+                    essentials.
                   </p>
                 </div>
                 <div class="hard-block">
                   <span class="hard-label">Result</span>
                   <p>
-                    Every branch contributes once, and the itinerary always starts
-                    from a complete, typed state. The graph structure and routing
-                    are covered by tests, so a missing node or a wrong path fails
-                    before deployment.
+                    Flights, hotels, weather, and essentials start together; the
+                    itinerary waits only for flights, hotels, and weather while
+                    essentials continues alongside it. Finalize attaches
+                    essentials once both lanes finish, and the graph shape is
+                    covered by tests.
                   </p>
                 </div>
               </div>
@@ -1774,7 +1781,7 @@
             <details class="detail">
               <summary>
                 <span class="detail-title">Inside a planning run</span>
-                <span class="detail-meta">fan-out · barrier · charts</span>
+                <span class="detail-meta">two lanes · join · charts</span>
                 <span class="detail-chev" aria-hidden="true">+</span>
               </summary>
               <div class="detail-body">
@@ -1786,46 +1793,46 @@
             </div>
 
             <div class="run-connector" aria-hidden="true">
-              <span>fan-out</span>
+              <span>start both lanes</span>
             </div>
 
             <div class="parallel">
-              <span class="parallel-label">Four research agents run at the same time</span>
+              <span class="parallel-label">Flights, hotels, weather, and essentials start together; essentials keeps running alongside the whole branch</span>
               <div class="parallel-grid">
                 <div class="run-node small">
-                  <span class="kicker">Research</span>
+                  <span class="kicker">Trip-plan lane</span>
                   <strong>Flights &amp; transit</strong>
                   <small>Air, rail, road</small>
                 </div>
                 <div class="run-node small">
-                  <span class="kicker">Research</span>
+                  <span class="kicker">Trip-plan lane</span>
                   <strong>Hotels</strong>
                   <small>Three price tiers</small>
                 </div>
                 <div class="run-node small">
-                  <span class="kicker">Research</span>
+                  <span class="kicker">Trip-plan lane</span>
                   <strong>Weather</strong>
                   <small>Current + forecast</small>
                 </div>
                 <div class="run-node small">
-                  <span class="kicker">Research</span>
+                  <span class="kicker">Parallel lane</span>
                   <strong>Essentials</strong>
-                  <small>Phrases, cash, safety</small>
+                  <small>Runs through itinerary synthesis</small>
                 </div>
               </div>
             </div>
 
             <div class="run-connector" aria-hidden="true">
-              <span>fan-in barrier</span>
+              <span>itinerary waits only for flights, hotels, weather</span>
             </div>
 
             <div class="run-node accent">
-              <span class="kicker">2 · synthesize</span>
+              <span class="kicker">Synthesize · parallel with essentials</span>
               <strong>Itinerary</strong>
               <small>Day-by-day plan, budget, packing notes</small>
             </div>
 
-            <div class="run-connector" aria-hidden="true"><span>SSE stream</span></div>
+            <div class="run-connector" aria-hidden="true"><span>finalize joins both lanes · SSE stream</span></div>
 
             <div class="run-node">
               <span class="kicker">3 · respond</span>
@@ -1872,8 +1879,9 @@
               </div>
               <p class="chart-caption">
                 Per-agent token caps and timeouts keep the small nodes fast. The
-                itinerary gets a separate budget because it merges every research
-                result into one plan.
+                itinerary gets a separate budget because it merges flights,
+                hotels, and weather into one plan while essentials runs
+                alongside and joins at finalize.
               </p>
             </div>
 
@@ -1909,8 +1917,8 @@
               </div>
               <ul class="list">
                 <li><strong>Semantic routing</strong> avoids fragile keyword lists and handles paraphrases.</li>
-                <li><strong>Parallel branches</strong> cut wall-clock time instead of stacking research calls.</li>
-                <li><strong>One barrier</strong> keeps synthesis deterministic: all four research fields exist before the itinerary starts.</li>
+                <li><strong>Parallel lanes</strong> cut wall-clock time: essentials starts with research and continues through itinerary synthesis.</li>
+                <li><strong>One join</strong> keeps assembly deterministic: itinerary waits only for flights, hotels, and weather, then finalize attaches essentials after both lanes finish.</li>
               </ul>
             </div>
           </div>
@@ -1920,11 +1928,11 @@
             <details class="detail">
               <summary>
                 <span class="detail-title">Agents, reliability &amp; deployment</span>
-                <span class="detail-meta">7 nodes · failure modes · hosting</span>
+                <span class="detail-meta">8 agents · failure modes · hosting</span>
                 <span class="detail-chev" aria-hidden="true">+</span>
               </summary>
               <div class="detail-body">
-          <h3 class="subhead">The seven nodes</h3>
+          <h3 class="subhead">The eight agents</h3>
 
           <div class="agent-table">
             <div class="agent-row head" aria-hidden="true">
@@ -1972,14 +1980,14 @@
             </div>
             <div class="agent-row">
               <strong>Essentials</strong>
-              <span class="role">Research</span>
-              <span class="agent-job">Finds phrases, etiquette, cash, connectivity, safety, and sourced emergency contacts.</span>
+              <span class="role">Parallel lane</span>
+              <span class="agent-job">Runs alongside the whole planning branch: phrases, etiquette, cash, connectivity, safety, and sourced emergency contacts.</span>
               <a class="agent-source" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/essentials.py" target="_blank" rel="noopener noreferrer">essentials.py ↗</a>
             </div>
             <div class="agent-row">
               <strong>Itinerary</strong>
               <span class="role">Synthesis</span>
-              <span class="agent-job">Waits for all research, then writes the plan, budget, and packing notes.</span>
+              <span class="agent-job">Waits for flights, hotels, and weather, then writes the plan, budget, and packing notes while essentials continues.</span>
               <a class="agent-source" href="https://github.com/powerxranger/roamly-ai/blob/main/backend/src/agents/itinerary.py" target="_blank" rel="noopener noreferrer">itinerary.py ↗</a>
             </div>
           </div>
@@ -1988,7 +1996,7 @@
 
           <ul class="principles">
             <li><strong>Typed state over prose scraping.</strong> Structured fields, additive reducers, one shared TripState.</li>
-            <li><strong>Parallel research, one barrier.</strong> Four branches run together; the itinerary waits for all of them.</li>
+            <li><strong>Two parallel lanes.</strong> Research (flights, hotels, weather → itinerary) and essentials start together; finalize joins both.</li>
             <li><strong>One primary, one fallback.</strong> DeepSeek first; Gemini handles 429s and timeouts.</li>
             <li><strong>Postgres in production, SQLite locally.</strong> One repository and connection seam for both engines.</li>
           </ul>
