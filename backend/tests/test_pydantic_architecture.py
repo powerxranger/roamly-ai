@@ -343,7 +343,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             "destination": "Tokyo",
             "query": "Plan a 7-day trip to Tokyo",
         }
-        self.assertEqual(choose_path(initial_state), "plan")
+        self.assertEqual(choose_path(initial_state), ["trip_branch", "essentials"])
 
         # Planning: itinerary edit -> launch both planning lanes
         modify_state = {
@@ -351,7 +351,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             "destination": "Mumbai",
             "query": "Add a day trip to Alibaug on Day 3",
         }
-        self.assertEqual(choose_path(modify_state), "plan")
+        self.assertEqual(choose_path(modify_state), ["trip_branch", "essentials"])
 
     def test_graph_structure_and_compilation(self):
         """Verify that the StateGraph compiles cleanly with dynamic conditional routing and checkpointer."""
@@ -361,10 +361,11 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertIn("router", uncompiled.nodes)
         self.assertIn("quick_reply", uncompiled.nodes)
         self.assertIn("advice", uncompiled.nodes)
-        self.assertIn("plan_start", uncompiled.nodes)
-        self.assertIn("trip_plan", uncompiled.nodes)
+        self.assertIn("trip_branch", uncompiled.nodes)
         self.assertIn("essentials", uncompiled.nodes)
         self.assertIn("finalize", uncompiled.nodes)
+        self.assertNotIn("plan_start", uncompiled.nodes)
+        self.assertNotIn("trip_plan", uncompiled.nodes)
         self.assertNotIn("synthesize", uncompiled.nodes)
         self.assertNotIn("final_agent", uncompiled.nodes)
 
