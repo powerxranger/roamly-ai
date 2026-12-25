@@ -94,53 +94,35 @@ function withStatus(task: PlannerTask, status: PlannerTaskStatus): PlannerTask {
   return { ...task, status };
 }
 
-/** The itinerary depends on flights, hotels, and weather only. Essentials run
- *  alongside it and join at the end, so they do not hold the itinerary back. */
-function releaseItinerary(tasks: PlannerTask[]): PlannerTask[] {
-  const stillResearching = tasks.some(
-    (task) =>
-      task.id !== ITINERARY_STEP_ID &&
-      task.id !== ESSENTIALS_STEP_ID &&
-      task.status !== 'completed'
-  );
-  if (stillResearching) return tasks;
-
-  return tasks.map((task) =>
-    task.id === ITINERARY_STEP_ID && task.status === 'pending'
-      ? withStatus(task, 'in_progress')
-      : task
-  );
-}
-
 /**
  * Steps of the planning pipeline, limited to the research steps the router
  * activated. A missing flag (for example from an older backend) is read as
- * "runs", which is the default the backend steps use; a step that is actually
- * skipped reports completion straight away.
+ * "runs", which is the default the backend steps use. Every step starts as
+ * pending; the backend's node_start events mark steps in_progress.
  */
 function planningTasks(event: StreamEvent): PlannerTask[] {
   const isActivated = (flag: boolean | undefined) => flag ?? true;
 
   const tasks: PlannerTask[] = [];
   if (isActivated(event.needs_flights)) {
-    tasks.push({ ...FLIGHTS_STEP, status: 'in_progress' });
+    tasks.push({ ...FLIGHTS_STEP, status: 'pending' });
   }
   if (isActivated(event.needs_hotels)) {
-    tasks.push({ ...HOTELS_STEP, status: 'in_progress' });
+    tasks.push({ ...HOTELS_STEP, status: 'pending' });
   }
   if (isActivated(event.needs_weather)) {
-    tasks.push({ ...WEATHER_STEP, status: 'in_progress' });
+    tasks.push({ ...WEATHER_STEP, status: 'pending' });
   }
   // Essentials run with a fresh plan; itinerary and component edits keep the
   // existing block, which the backend reports as needs_essentials=false.
   if (isActivated(event.needs_essentials ?? event.needs_itinerary)) {
-    tasks.push({ ...ESSENTIALS_STEP, status: 'in_progress' });
+    tasks.push({ ...ESSENTIALS_STEP, status: 'pending' });
   }
 
   const itinerary = isActivated(event.needs_itinerary) ? ITINERARY_BUILD : ITINERARY_REFRESH;
   tasks.push({
     ...itinerary,
-    status: tasks.length > 0 ? 'pending' : 'in_progress',
+    status: 'pending',
   });
 
   return tasks;
@@ -179,6 +161,31 @@ export function interruptProgress(progress: PlanningProgress): PlanningProgress 
   };
 }
 
+/** Task ids started or completed by a backend node. */
+function taskIdsForNode(node: string | undefined): string[] {
+  if (!node) return [];
+  if (node === SYNTHESIS_NODE) return [ITINERARY_STEP_ID, ESSENTIALS_STEP_ID];
+  return [node];
+}
+
+function updateTaskStatuses(
+  progress: PlanningProgress,
+  node: string | undefined,
+  status: PlannerTaskStatus
+): PlanningProgress {
+  const ids = taskIdsForNode(node);
+  if (!ids.some((id) => progress.tasks.some((task) => task.id === id))) {
+    return progress;
+  }
+
+  return {
+    ...progress,
+    tasks: progress.tasks.map((task) =>
+      ids.includes(task.id) && task.status !== status ? withStatus(task, status) : task
+    ),
+  };
+}
+
 /** Advances progress by one event from the backend stream. */
 export function applyStreamEvent(
   progress: PlanningProgress,
@@ -186,29 +193,21 @@ export function applyStreamEvent(
 ): PlanningProgress {
   if (event.event === 'complete') return completeProgress(progress);
   if (event.event === 'error') return interruptProgress(progress);
-  if (event.event !== 'node_complete') return progress;
+  if (event.event !== 'node_start' && event.event !== 'node_complete') return progress;
 
   const node = event.node;
 
-  // The router event is the first one, and the only one that decides the path.
+  if (event.event === 'node_start') {
+    // The router's completion event creates the planning tasks; starts before
+    // that (including the router itself) have nothing to update yet.
+    if (progress.phase !== 'planning') return progress;
+    return updateTaskStatuses(progress, node, 'in_progress');
+  }
+
+  // The router completion event is the first one that decides the path.
   if (node === 'router') return route(event);
 
   if (progress.phase !== 'planning') return progress;
 
-  if (node === SYNTHESIS_NODE) {
-    return {
-      ...progress,
-      tasks: progress.tasks.map((task) =>
-        task.id === ITINERARY_STEP_ID ? withStatus(task, 'completed') : task
-      ),
-    };
-  }
-
-  // A research step has the same id as the backend node that finishes it.
-  if (!progress.tasks.some((task) => task.id === node)) return progress;
-
-  const tasks = progress.tasks.map((task) =>
-    task.id === node ? withStatus(task, 'completed') : task
-  );
-  return { ...progress, tasks: releaseItinerary(tasks) };
+  return updateTaskStatuses(progress, node, 'completed');
 }

@@ -16,6 +16,11 @@ const routerEvent = (fields: Partial<StreamEvent> = {}): StreamEvent => ({
   ...fields,
 });
 
+const startEvent = (node: string): StreamEvent => ({
+  event: 'node_start',
+  node,
+});
+
 const nodeEvent = (node: string): StreamEvent => ({
   event: 'node_complete',
   node,
@@ -95,90 +100,99 @@ describe('general questions', () => {
 });
 
 describe('planning pipeline', () => {
-  it('lists the activated research steps and holds the itinerary behind the fan-in', () => {
+  it('lists the activated steps as pending until the backend starts them', () => {
     const progress = run(initialPlanning());
 
     expect(statuses(progress)).toEqual([
-      'flights:in_progress',
-      'hotels:in_progress',
-      'weather:in_progress',
-      'essentials:in_progress',
+      'flights:pending',
+      'hotels:pending',
+      'weather:pending',
+      'essentials:pending',
       'itinerary:pending',
     ]);
     expect(progress.tasks[3].label).toBe('Local Essentials');
     expect(progress.tasks[4].label).toBe('Itinerary & Trip Plan');
   });
 
-  it('starts the itinerary once flights, hotels, and weather finish', () => {
-    const progress = run(initialPlanning(), nodeEvent('flights'), nodeEvent('weather'));
-
-    expect(progress.tasks[4].status).toBe('pending');
-
-    const hotelsDone = applyStreamEvent(progress, nodeEvent('hotels'));
-    expect(hotelsDone.tasks[3].status).toBe('in_progress');
-    expect(hotelsDone.tasks[4].status).toBe('in_progress');
-
-    const planned = applyStreamEvent(hotelsDone, nodeEvent('synthesize'));
-    expect(planned.tasks.map((task) => task.status)).toEqual([
-      'completed',
-      'completed',
-      'completed',
-      'in_progress',
-      'completed',
-    ]);
-
-    const finished = applyStreamEvent(planned, nodeEvent('essentials'));
-    expect(finished.tasks.every((task) => task.status === 'completed')).toBe(true);
-  });
-
-  it('frees the itinerary regardless of the order the research steps finish in', () => {
+  it('follows backend node_start and node_complete events for the research steps', () => {
     const progress = run(
       initialPlanning(),
-      nodeEvent('weather'),
-      nodeEvent('hotels'),
-      nodeEvent('flights'),
-      nodeEvent('essentials')
+      startEvent('flights'),
+      startEvent('hotels'),
+      startEvent('weather')
     );
 
     expect(statuses(progress)).toEqual([
+      'flights:in_progress',
+      'hotels:in_progress',
+      'weather:in_progress',
+      'essentials:pending',
+      'itinerary:pending',
+    ]);
+
+    const hotelsDone = applyStreamEvent(progress, nodeEvent('hotels'));
+    expect(statuses(hotelsDone)).toEqual([
+      'flights:in_progress',
+      'hotels:completed',
+      'weather:in_progress',
+      'essentials:pending',
+      'itinerary:pending',
+    ]);
+  });
+
+  it('starts essentials and itinerary together when synthesize starts', () => {
+    const progress = run(
+      initialPlanning(),
+      startEvent('flights'),
+      startEvent('hotels'),
+      startEvent('weather'),
+      nodeEvent('flights'),
+      nodeEvent('hotels'),
+      nodeEvent('weather')
+    );
+
+    expect(statuses(progress)).toEqual([
+      'flights:completed',
+      'hotels:completed',
+      'weather:completed',
+      'essentials:pending',
+      'itinerary:pending',
+    ]);
+
+    const synthesizing = applyStreamEvent(progress, startEvent('synthesize'));
+    expect(statuses(synthesizing)).toEqual([
+      'flights:completed',
+      'hotels:completed',
+      'weather:completed',
+      'essentials:in_progress',
+      'itinerary:in_progress',
+    ]);
+
+    const finished = applyStreamEvent(synthesizing, nodeEvent('synthesize'));
+    expect(statuses(finished)).toEqual([
       'flights:completed',
       'hotels:completed',
       'weather:completed',
       'essentials:completed',
-      'itinerary:in_progress',
-    ]);
-  });
-
-  it('starts the itinerary while essentials are still running', () => {
-    const progress = run(
-      initialPlanning(),
-      nodeEvent('weather'),
-      nodeEvent('hotels'),
-      nodeEvent('flights')
-    );
-
-    expect(statuses(progress)).toEqual([
-      'flights:completed',
-      'hotels:completed',
-      'weather:completed',
-      'essentials:in_progress',
-      'itinerary:in_progress',
-    ]);
-
-    const itineraryDone = applyStreamEvent(progress, nodeEvent('synthesize'));
-    expect(statuses(itineraryDone)).toEqual([
-      'flights:completed',
-      'hotels:completed',
-      'weather:completed',
-      'essentials:in_progress',
       'itinerary:completed',
     ]);
-
-    const essentialsDone = applyStreamEvent(itineraryDone, nodeEvent('essentials'));
-    expect(essentialsDone.tasks.every((task) => task.status === 'completed')).toBe(true);
   });
 
-  it('shows essentials and the itinerary for a refinement', () => {
+  it('ignores node_start events before routing and for internal nodes', () => {
+    const routing = run(startEvent('router'), startEvent('flights'));
+    expect(routing).toEqual({ phase: 'routing', tasks: [] });
+
+    const planning = run(initialPlanning(), startEvent('research'), startEvent('check_quota'));
+    expect(statuses(planning)).toEqual([
+      'flights:pending',
+      'hotels:pending',
+      'weather:pending',
+      'essentials:pending',
+      'itinerary:pending',
+    ]);
+  });
+
+  it('shows essentials and the itinerary for a legacy refinement in one node', () => {
     const progress = run(
       routerEvent({
         intent_type: 'edit_itinerary',
@@ -187,17 +201,21 @@ describe('planning pipeline', () => {
         needs_weather: false,
         needs_itinerary: true,
       }),
-      nodeEvent('research'),
-      nodeEvent('flights'),
-      nodeEvent('hotels'),
-      nodeEvent('weather')
+      startEvent('flights'),
+      nodeEvent('flights')
     );
 
-    expect(statuses(progress)).toEqual(['essentials:in_progress', 'itinerary:pending']);
+    expect(statuses(progress)).toEqual(['essentials:pending', 'itinerary:pending']);
     expect(progress.tasks[0].label).toBe('Local Essentials');
 
-    const essentialsDone = applyStreamEvent(progress, nodeEvent('essentials'));
-    expect(statuses(essentialsDone)).toEqual(['essentials:completed', 'itinerary:in_progress']);
+    const synthesizing = applyStreamEvent(progress, startEvent('synthesize'));
+    expect(statuses(synthesizing)).toEqual([
+      'essentials:in_progress',
+      'itinerary:in_progress',
+    ]);
+
+    const finished = applyStreamEvent(synthesizing, nodeEvent('synthesize'));
+    expect(statuses(finished)).toEqual(['essentials:completed', 'itinerary:completed']);
   });
 
   it('shows only the itinerary for a refinement that reuses existing essentials', () => {
@@ -209,17 +227,16 @@ describe('planning pipeline', () => {
         needs_weather: false,
         needs_itinerary: true,
         needs_essentials: false,
-      }),
-      nodeEvent('research'),
-      nodeEvent('flights'),
-      nodeEvent('hotels'),
-      nodeEvent('weather')
+      })
     );
 
-    expect(statuses(progress)).toEqual(['itinerary:in_progress']);
+    expect(statuses(progress)).toEqual(['itinerary:pending']);
     expect(progress.tasks[0].label).toBe('Itinerary & Trip Plan');
 
-    const planned = applyStreamEvent(progress, nodeEvent('synthesize'));
+    const synthesizing = applyStreamEvent(progress, startEvent('synthesize'));
+    expect(statuses(synthesizing)).toEqual(['itinerary:in_progress']);
+
+    const planned = applyStreamEvent(synthesizing, nodeEvent('synthesize'));
     expect(statuses(planned)).toEqual(['itinerary:completed']);
   });
 
@@ -232,17 +249,25 @@ describe('planning pipeline', () => {
         needs_weather: false,
         needs_itinerary: false,
       }),
+      startEvent('flights'),
+      startEvent('weather'),
       nodeEvent('flights'),
       nodeEvent('weather')
     );
 
-    expect(statuses(progress)).toEqual(['hotels:in_progress', 'itinerary:pending']);
+    expect(statuses(progress)).toEqual(['hotels:pending', 'itinerary:pending']);
     expect(progress.tasks[1].label).toBe('Trip Plan');
 
-    const hotelsDone = applyStreamEvent(progress, nodeEvent('hotels'));
-    expect(statuses(hotelsDone)).toEqual(['hotels:completed', 'itinerary:in_progress']);
+    const hotelsRunning = applyStreamEvent(progress, startEvent('hotels'));
+    expect(statuses(hotelsRunning)).toEqual(['hotels:in_progress', 'itinerary:pending']);
 
-    const planned = applyStreamEvent(hotelsDone, nodeEvent('synthesize'));
+    const hotelsDone = applyStreamEvent(hotelsRunning, nodeEvent('hotels'));
+    expect(statuses(hotelsDone)).toEqual(['hotels:completed', 'itinerary:pending']);
+
+    const synthesizing = applyStreamEvent(hotelsDone, startEvent('synthesize'));
+    expect(statuses(synthesizing)).toEqual(['hotels:completed', 'itinerary:in_progress']);
+
+    const planned = applyStreamEvent(synthesizing, nodeEvent('synthesize'));
     expect(planned.tasks[1].status).toBe('completed');
   });
 
@@ -257,7 +282,10 @@ describe('planning pipeline', () => {
       })
     );
 
-    expect(statuses(progress)).toEqual(['flights:in_progress', 'itinerary:pending']);
+    expect(statuses(progress)).toEqual(['flights:pending', 'itinerary:pending']);
+
+    const running = applyStreamEvent(progress, startEvent('flights'));
+    expect(statuses(running)).toEqual(['flights:in_progress', 'itinerary:pending']);
   });
 
   it('keeps a single plan refresh when no research step is activated', () => {
@@ -271,15 +299,18 @@ describe('planning pipeline', () => {
       })
     );
 
-    expect(statuses(progress)).toEqual(['itinerary:in_progress']);
+    expect(statuses(progress)).toEqual(['itinerary:pending']);
     expect(progress.tasks[0].label).toBe('Trip Plan');
+
+    const running = applyStreamEvent(progress, startEvent('synthesize'));
+    expect(statuses(running)).toEqual(['itinerary:in_progress']);
   });
 
   it('assumes the research steps run when an older backend sends no flags', () => {
     const progress = run(routerEvent({ intent_type: 'new_trip' }));
 
     expect(progress.tasks).toHaveLength(5);
-    expect(progress.tasks[0].status).toBe('in_progress');
+    expect(progress.tasks[0].status).toBe('pending');
     expect(progress.tasks[4].status).toBe('pending');
   });
 
@@ -292,7 +323,7 @@ describe('planning pipeline', () => {
 });
 
 describe('run settlement', () => {
-  it('marks the running step as failed when the stream errors', () => {
+  it('marks the running steps as failed when the stream errors', () => {
     const progress = run(
       routerEvent({
         intent_type: 'new_trip',
@@ -301,13 +332,15 @@ describe('run settlement', () => {
         needs_weather: false,
         needs_itinerary: true,
       }),
+      startEvent('flights'),
+      startEvent('synthesize'),
       { event: 'error', error: 'quota exceeded' }
     );
 
     expect(statuses(progress)).toEqual([
       'flights:failed',
       'essentials:failed',
-      'itinerary:pending',
+      'itinerary:failed',
     ]);
     expect(statuses(interruptProgress(progress))).toEqual(statuses(progress));
   });
@@ -330,7 +363,8 @@ describe('reducer purity', () => {
     const progress = run(initialPlanning());
     const snapshot = JSON.stringify(progress);
 
-    applyStreamEvent(progress, nodeEvent('flights'));
+    applyStreamEvent(progress, startEvent('flights'));
+    applyStreamEvent(progress, startEvent('synthesize'));
     applyStreamEvent(progress, nodeEvent('synthesize'));
 
     expect(JSON.stringify(progress)).toBe(snapshot);

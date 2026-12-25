@@ -229,8 +229,24 @@ async def stream_travel_agent(
         "thread_id": thread_id,
     }
 
-    async for chunk in graph.astream(input_data, config=config, stream_mode="updates"):
-        for node_name, node_update in chunk.items():
+    async for chunk in graph.astream(
+        input_data, config=config, stream_mode=["updates", "debug"]
+    ):
+        if isinstance(chunk, tuple):
+            mode, payload = chunk
+            if mode == "debug":
+                if isinstance(payload, dict) and payload.get("type") == "task":
+                    node_name = (payload.get("payload") or {}).get("name")
+                    if node_name:
+                        yield {"event": "node_start", "node": node_name}
+                continue
+            if mode != "updates":
+                continue
+        else:
+            # Plain update chunks keep older mocked/custom graphs working.
+            payload = chunk
+
+        for node_name, node_update in payload.items():
             if node_name == "router":
                 node_update = node_update or {}
                 intent = node_update.get("intent") or {}
