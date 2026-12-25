@@ -2,8 +2,8 @@
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from src.agents.prompts import ADVICE_PROMPT
-from src.clients.llm import get_structured_llm
+from src.agents.prompts import ADVICE_PROMPT, NO_DESTINATION_ADVICE_PROMPT
+from src.clients.llm import get_llm, get_structured_llm
 from src.config.settings import LLM_MAX_TOKENS_ADVICE
 from src.graph.state import TripState
 from src.mcp_servers.web_search import tavily_mcp_search
@@ -36,11 +36,44 @@ def _format_itinerary_summary(state: TripState) -> str:
 
 async def answer_question(state: TripState) -> dict:
     query = state.get("query", "")
-    destination = state.get("destination") or "the destination"
+    destination = (state.get("destination") or "").strip()
+
+    # Without an established destination, searching the literal phrase
+    # "the destination" returns a random city and the model treats it as the
+    # trip context. Answer in plain text instead: general advice for generic
+    # questions, or a clarification request when the question assumes a place.
+    if not destination:
+        try:
+            prompt = NO_DESTINATION_ADVICE_PROMPT.format(query=query)
+            llm = get_llm(max_tokens=LLM_MAX_TOKENS_ADVICE)
+            response = await llm.ainvoke([
+                SystemMessage(
+                    content=(
+                        "You are Roamly's travel assistant. No destination is set "
+                        "yet; never guess or invent a city or country."
+                    )
+                ),
+                HumanMessage(content=prompt),
+            ])
+            content = (
+                response.content if hasattr(response, "content") else str(response)
+            )
+        except Exception as e:
+            raise RuntimeError(f"Advice failed to answer '{query}': {e}") from e
+
+        return {
+            "messages": [AIMessage(content=content)],
+            "response_type": "conversation",
+            "followup_suggestions": [],
+            "image_query": None,
+            "image_kind": "none",
+            "llm_calls": count_llm_calls(),
+        }
+
     origin = state.get("origin") or "Unspecified"
     itinerary_context = _format_itinerary_summary(state)
 
-    # Targeted real-time web search for authentic local recommendations
+    # Targeted real-time web search for authentic local recommendations.
     search_context = ""
     try:
         search_query = f"{destination} {query} recommendations authentic top spots"

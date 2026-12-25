@@ -262,6 +262,7 @@ Real-Time Web Search Context:
 {search_context}
 
 Instructions:
+0. No-destination rule (when Destination is unspecified): Never guess or name a city or country the traveler did not establish, and do not treat search results as a trip context (there is none). If the question assumes a destination (for example "the destination", or local markets/food/sights there), briefly explain that no destination is set yet and ask which city or region they want recommendations for. If the question is general travel advice, answer generically without place-specific claims.
 1. Provide a direct, structured, and engaging answer in markdown format. Focus specifically on what was asked (e.g. food spots, sights, neighborhoods, cultural tips).
 2. For recommendations (food, restaurants, attractions, shopping), highlight 3 to 5 top authentic spots:
    - Spot Name & Neighborhood / Location
@@ -280,3 +281,15 @@ Instructions:
    - Never put a question, instruction, URL, or full sentence in image_query.
 """
 
+
+NO_DESTINATION_ADVICE_PROMPT = """The traveler has not set a destination for this trip yet.
+
+Traveler's Question:
+{query}
+
+Rules:
+1. Never guess or name a city or country the traveler has not chosen.
+2. If the question assumes a destination (for example "the destination", or local markets, food, sights, or neighborhoods there), briefly explain that no destination is set yet and ask which city or region they want recommendations for.
+3. If the question is general travel advice (tips, packing, budgeting, timing, safety), answer helpfully and generically in concise markdown. Do not mention any specific place.
+4. Do not add open-ended questions in the middle of the answer; a single closing question asking for their destination is fine when needed.
+"""
