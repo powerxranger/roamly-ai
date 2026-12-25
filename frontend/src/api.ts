@@ -127,13 +127,24 @@ async function authFetch(
   return response;
 }
 
-export async function checkHealth(): Promise<HealthResponse> {
+export async function checkHealth(timeoutMs = 10000): Promise<HealthResponse> {
   const url = `${BASE_URL}/health`;
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new ApiError(`Health check failed with HTTP ${response.status}`, response.status);
+  // A cold-started host can leave the request hanging behind its proxy; time
+  // it out so the UI can retry and surface the waiting state instead.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    if (!response.ok) {
+      throw new ApiError(`Health check failed with HTTP ${response.status}`, response.status);
+    }
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
   }
-  return response.json();
 }
 
 /**

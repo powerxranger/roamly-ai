@@ -51,9 +51,13 @@ export const App: React.FC = () => {
     }
   });
   const [isTripsOpen, setIsTripsOpen] = useState(false);
+  const [healthNonce, setHealthNonce] = useState(0);
+
+  const backendReady = isOnline === true;
 
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const hydratedRef = useRef(false);
+  const hydrationFailedRef = useRef(false);
   const activeRequestRef = useRef<AbortController | null>(null);
 
   // Stop a stream that is still filling the previous conversation. Without
@@ -221,45 +225,84 @@ export const App: React.FC = () => {
     hydratedRef.current = true;
 
     if (threadId) {
-      void loadTrip(threadId).catch(() => {
-        // Ignore: the thread may not have a finished plan yet.
-      });
+      hydrationFailedRef.current = true;
+      void loadTrip(threadId)
+        .then(() => {
+          hydrationFailedRef.current = false;
+        })
+        .catch(() => {
+          // Retried once health confirms the backend is awake.
+        });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Create the browser-scoped guest profile before the first protected call.
+  // A returning visitor may load the page while the backend is cold-starting.
+  // Restore their saved trip as soon as health confirms the API is reachable.
   useEffect(() => {
+    if (isOnline !== true || !hydrationFailedRef.current || !threadId) return;
+    hydrationFailedRef.current = false;
+    void loadTrip(threadId).catch(() => {
+      hydrationFailedRef.current = true;
+    });
+  }, [isOnline, threadId, loadTrip]);
+
+  const checkBackend = React.useCallback(async (): Promise<boolean> => {
+    try {
+      const health = await checkHealth();
+      const ready = health.ready && health.status === 'ok';
+      setIsOnline(ready);
+      return ready;
+    } catch {
+      setIsOnline(false);
+      return false;
+    }
+  }, []);
+
+  // Wake the backend and keep its status fresh. While it is cold-starting,
+  // retry quickly (2s -> 5s) so sending unlocks as soon as it is reachable.
+  useEffect(() => {
+    let cancelled = false;
+    let timer: number | undefined;
+    let delay = 2000;
+    let inFlight = false;
+
+    const poll = async () => {
+      if (cancelled || inFlight) return;
+      inFlight = true;
+      const ready = await checkBackend();
+      inFlight = false;
+      if (cancelled) return;
+
+      delay = ready ? 60000 : Math.min(delay * 2, 5000);
+      timer = window.setTimeout(poll, delay);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      window.clearTimeout(timer);
+      delay = 2000;
+      void poll();
+    };
+
+    void poll();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [checkBackend, healthNonce]);
+
+  // Mint the guest profile only once the API is up, so the first send does
+  // not spend extra seconds on cold-start failures.
+  useEffect(() => {
+    if (isOnline !== true) return;
     void ensureGuestToken().catch(() => {
       // Requests retry / surface an error when the user acts.
     });
-  }, []);
-
-  // Poll backend health on initial load and every 60s
-  useEffect(() => {
-    let mounted = true;
-
-    const verifyBackend = async () => {
-      try {
-        const health = await checkHealth();
-        if (mounted) {
-          setIsOnline(health.ready && health.status === 'ok');
-        }
-      } catch {
-        if (mounted) {
-          setIsOnline(false);
-        }
-      }
-    };
-
-    verifyBackend();
-    const interval = setInterval(verifyBackend, 60000);
-
-    return () => {
-      mounted = false;
-      clearInterval(interval);
-    };
-  }, []);
+  }, [isOnline]);
 
   // Smooth scroll to bottom on new messages or when processing starts
   useEffect(() => {
@@ -290,7 +333,9 @@ export const App: React.FC = () => {
 
   const handlePlanTrip = async (customQuery?: string, isRetry: boolean = false) => {
     const textToSubmit = (customQuery || query).trim();
-    if (!textToSubmit || isProcessing) return;
+    // Never send a request into a sleeping host; the UI also disables every
+    // send control, and this guard covers Enter/submit races.
+    if (!textToSubmit || isProcessing || !backendReady) return;
 
     setError(null);
     setIsProcessing(true);
@@ -355,6 +400,11 @@ export const App: React.FC = () => {
       let message = 'An unexpected error occurred while creating your travel plan.';
       if (err instanceof ApiError) {
         message = err.message;
+        if ([0, 502, 503, 504].includes(err.status)) {
+          // The host may have spun down mid-request; re-check and wake it.
+          setIsOnline(false);
+          setHealthNonce((nonce) => nonce + 1);
+        }
       } else if (err instanceof Error) {
         message = err.message;
       }
@@ -493,27 +543,45 @@ export const App: React.FC = () => {
                   />
                 </div>
 
-                <div className="mt-2 flex items-center justify-between border-t border-line pt-3">
-                  <div className="hidden items-center gap-2 text-xs text-muted sm:flex">
-                    <MapPin className="h-3.5 w-3.5 text-terracotta" />
-                    <span>
-                      Press{' '}
-                      <kbd className="rounded-md border border-line bg-paper px-2 py-0.5 font-mono text-[10px] text-muted">
-                        Enter
-                      </kbd>{' '}
-                      to plan
-                    </span>
-                  </div>
+                <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-3">
+                  {!backendReady ? (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="flex min-w-0 items-center gap-2 text-xs text-muted"
+                    >
+                      <Loader2 className="h-3.5 w-3.5 flex-shrink-0 animate-spin text-marigold" aria-hidden="true" />
+                      <span className="truncate">
+                        Waiting for the server to be ready. You can draft your trip; sending unlocks once it's online.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="hidden items-center gap-2 text-xs text-muted sm:flex">
+                      <MapPin className="h-3.5 w-3.5 text-terracotta" />
+                      <span>
+                        Press{' '}
+                        <kbd className="rounded-md border border-line bg-paper px-2 py-0.5 font-mono text-[10px] text-muted">
+                          Enter
+                        </kbd>{' '}
+                        to plan
+                      </span>
+                    </div>
+                  )}
 
                   <button
                     type="submit"
-                    disabled={!hasPlanningInput || isProcessing}
-                    className="ml-auto inline-flex items-center gap-2 rounded-xl bg-terracotta px-6 py-2.5 text-xs font-semibold text-cream shadow-lg shadow-terracotta/20 transition-all duration-200 hover:bg-[#8F371A] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-muted disabled:shadow-none disabled:ring-1 disabled:ring-inset disabled:ring-line sm:text-sm"
+                    disabled={!hasPlanningInput || isProcessing || !backendReady}
+                    className="ml-auto inline-flex flex-shrink-0 items-center gap-2 rounded-xl bg-terracotta px-6 py-2.5 text-xs font-semibold text-cream shadow-lg shadow-terracotta/20 transition-all duration-200 hover:bg-[#8F371A] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-muted disabled:shadow-none disabled:ring-1 disabled:ring-inset disabled:ring-line sm:text-sm"
                   >
                     {isProcessing ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
                         <span>Planning Trip...</span>
+                      </>
+                    ) : !backendReady ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Waking server...</span>
                       </>
                     ) : (
                       <>
@@ -529,7 +597,7 @@ export const App: React.FC = () => {
               <div className="mt-6 text-left">
                 <SamplePrompts
                   onSelectPrompt={(selected) => handlePlanTrip(selected)}
-                  disabled={isProcessing}
+                  disabled={isProcessing || !backendReady}
                 />
               </div>
             </div>
@@ -619,11 +687,12 @@ export const App: React.FC = () => {
                     <p className="leading-relaxed text-muted">{error}</p>
                     <button
                       type="button"
+                      disabled={!backendReady}
                       onClick={() => {
                         const lastUserMsg = [...messages].reverse().find(m => m.role === 'user');
                         if (lastUserMsg) handlePlanTrip(lastUserMsg.content, true);
                       }}
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 py-1.5 text-xs font-semibold text-terracotta transition hover:bg-terracotta/15"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 py-1.5 text-xs font-semibold text-terracotta transition hover:bg-terracotta/15 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <RefreshCw className="h-3 w-3" />
                       <span>Retry Request</span>
@@ -648,6 +717,15 @@ export const App: React.FC = () => {
       {/* ==================================================================== */}
       {hasStarted && (
         <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 w-full max-w-3xl px-4 z-40 animate-in slide-in-from-bottom-6 duration-300 print:hidden">
+          {!backendReady && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="mb-2 text-center text-[11px] text-muted"
+            >
+              Server is waking up. Sending unlocks once it's online.
+            </p>
+          )}
           <form
             onSubmit={(e) => { e.preventDefault(); handlePlanTrip(); }}
             className="flex items-center gap-2 rounded-full border border-line bg-cream p-2 shadow-paper transition focus-within:ring-2 focus-within:ring-terracotta/20 sm:p-2.5"
@@ -658,15 +736,27 @@ export const App: React.FC = () => {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
               disabled={isProcessing}
-              placeholder={isProcessing ? "Working on your request..." : "Ask a follow-up question... e.g. 'Add a day trip to Nara on Day 4' or 'Switch to boutique stays under $200/night'"}
+              placeholder={
+                isProcessing
+                  ? "Working on your request..."
+                  : !backendReady
+                  ? "Server is waking up — you can draft your follow-up..."
+                  : "Ask a follow-up question... e.g. 'Add a day trip to Nara on Day 4' or 'Switch to boutique stays under $200/night'"
+              }
               aria-label="Ask a follow-up question"
               className="flex-1 bg-transparent px-3 py-1.5 text-xs text-ink placeholder:text-muted focus:outline-none sm:text-sm"
             />
 
             <button
               type="submit"
-              disabled={!query.trim() || isProcessing}
-              aria-label={isProcessing ? 'Planning your trip' : 'Send message'}
+              disabled={!query.trim() || isProcessing || !backendReady}
+              aria-label={
+                isProcessing
+                  ? 'Planning your trip'
+                  : !backendReady
+                  ? 'Waiting for the server to wake up'
+                  : 'Send message'
+              }
               className="flex-shrink-0 inline-flex items-center justify-center rounded-full bg-terracotta p-2.5 text-cream shadow-md shadow-terracotta/20 transition hover:bg-[#8F371A] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-muted disabled:shadow-none disabled:ring-1 disabled:ring-inset disabled:ring-line sm:px-4 sm:py-2"
             >
               {isProcessing ? (
