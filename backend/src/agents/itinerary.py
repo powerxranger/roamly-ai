@@ -63,17 +63,21 @@ async def plan_itinerary(state: TripState):
     else:
         requested_duration = intent.get("duration_days")
 
-        # If the user did not specify a duration, research live consensus
         duration_context = ""
         if requested_duration:
             duration_label = f"{requested_duration} Days (User Requested)"
-            duration_context = f"The traveler explicitly requested a {requested_duration}-day itinerary."
+            duration_context = (
+                f"Use exactly {requested_duration} days. Generate Day 1 through "
+                f"Day {requested_duration}; do not add or remove days."
+            )
         elif existing_model:
             duration_label = f"{len(existing_model)} Days (Preserved from prior session)"
             duration_context = f"Maintaining the established {len(existing_model)}-day schedule."
         else:
-            duration_label = "Unspecified (Determine based on destination scale and pace)"
-            duration_context = "Determine ideal trip duration based on destination scale, major attractions, and relaxed pacing."
+            raise RuntimeError(
+                f"Itinerary requires a trip duration for '{prompt_destination}'. "
+                "Ask the user how many days they want before planning."
+            )
 
         refinement_context = ""
         if existing_model and intent.get("refinement_summary"):

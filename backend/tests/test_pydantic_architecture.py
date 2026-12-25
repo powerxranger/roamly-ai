@@ -601,16 +601,17 @@ class TestPydanticArchitecture(unittest.TestCase):
             intent_type="new_trip",
             destination="Boston",
             origin="Delhi",
+            duration_days=5,
             needs_flights=True,
             needs_hotels=True,
             needs_weather=True,
             needs_itinerary=True,
-            refinement_summary="Departing from Delhi to Boston",
+            refinement_summary="Departing from Delhi to Boston for 5 days",
         )
         mock_structured_llm.ainvoke = AsyncMock(return_value=mock_intent)
 
         state = {
-            "query": "I am departing from Delhi",
+            "query": "I am departing from Delhi for 5 days",
             "destination": "Boston",
             "origin": "",
             "flights": "",
