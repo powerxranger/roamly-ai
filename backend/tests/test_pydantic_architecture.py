@@ -1277,6 +1277,76 @@ class TestPydanticArchitecture(unittest.TestCase):
         )
         self.assertEqual(events[-1]["event"], "complete")
 
+    def test_stream_emits_node_start_events_from_langgraph_debug_stream(self):
+        """The UI gets real node start events instead of guessing from timings."""
+        import asyncio
+        from unittest.mock import AsyncMock, MagicMock, patch
+        from langchain_core.messages import AIMessage
+        from src.graph.runner import stream_travel_agent
+
+        mock_graph = MagicMock()
+
+        async def fake_astream(*args, **kwargs):
+            yield ("debug", {"type": "task", "payload": {"name": "router"}})
+            yield (
+                "updates",
+                {
+                    "router": {
+                        "destination": "Kyoto",
+                        "origin": "Tokyo",
+                        "intent": {
+                            "intent_type": "new_trip",
+                            "needs_flights": True,
+                            "needs_hotels": False,
+                            "needs_weather": False,
+                            "needs_itinerary": True,
+                        },
+                    }
+                },
+            )
+            yield ("debug", {"type": "task", "payload": {"name": "flights"}})
+            yield ("updates", {"flights": {"flights": "Train details"}})
+            yield ("debug", {"type": "task", "payload": {"name": "synthesize"}})
+            yield ("updates", {"synthesize": {"itinerary_text": "Plan."}})
+
+        mock_graph.astream = fake_astream
+
+        mock_snapshot = MagicMock()
+        mock_snapshot.values = {
+            "destination": "Kyoto",
+            "origin": "Tokyo",
+            "messages": [AIMessage(content="Kyoto plan ready.")],
+            "llm_calls": 4,
+            "response_type": "plan",
+        }
+        mock_graph.aget_state = AsyncMock(return_value=mock_snapshot)
+
+        async def collect_events():
+            return [
+                event
+                async for event in stream_travel_agent(
+                    "Plan a trip to Kyoto",
+                    thread_id="test_stream_start_events",
+                    user_id="test-user",
+                )
+            ]
+
+        with patch("src.graph.runner._require_api_key"), \
+             patch("src.graph.runner.get_travel_graph", return_value=mock_graph):
+            events = asyncio.run(collect_events())
+
+        starts = [e["node"] for e in events if e["event"] == "node_start"]
+        completes = [e["node"] for e in events if e["event"] == "node_complete"]
+        self.assertEqual(starts, ["router", "flights", "synthesize"])
+        self.assertEqual(completes, ["router", "flights", "synthesize"])
+
+        # Each started node finishes before the next one starts.
+        ordered = [e.get("node") for e in events if e["event"] in ("node_start", "node_complete")]
+        self.assertEqual(
+            ordered,
+            ["router", "router", "flights", "flights", "synthesize", "synthesize"],
+        )
+
     def test_stream_router_event_skips_essentials_on_itinerary_edit_with_existing_block(self):
         """Itinerary edits reuse the established essentials instead of re-running them."""
         import asyncio

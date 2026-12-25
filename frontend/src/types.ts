@@ -167,7 +167,7 @@ export interface TravelErrorResponse {
 
 export type TravelResponse = TravelSuccessResponse | TravelErrorResponse;
 
-export type StreamEventType = 'start' | 'node_complete' | 'complete' | 'error';
+export type StreamEventType = 'start' | 'node_start' | 'node_complete' | 'complete' | 'error';
 
 export interface StreamEvent {
   event: StreamEventType;
