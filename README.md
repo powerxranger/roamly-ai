@@ -69,7 +69,7 @@ A semantic router decides what kind of request it is, then either asks a clarify
 | --- | --- | --- | --- |
 | **Quick reply** | Off-topic, prompt injection, vague region, missing origin | `router → quick_reply → END` | 2 LLM calls |
 | **Advice** | Food, neighborhoods, follow-up Q&A | `router → advice → END` | 2 LLM calls |
-| **Planning** | New trip or a focused edit | `router → plan_start → (trip_plan: [flights, hotels, weather] → itinerary) ∥ essentials → finalize → END` | 6 LLM calls on new trip |
+| **Planning** | New trip or a focused edit | `router → planning_quota → start_planning → (trip_branch: [flights, hotels, weather] → itinerary) ∥ essentials → finalize → END` | 6 LLM calls on new trip |
 
 Essentials depends only on the destination and preferences, so it starts immediately alongside flights, hotels, and weather and keeps running while the itinerary is synthesized. The trip-plan branch fans out to flights, hotels, and weather, waits for those three, then builds the itinerary. The finalize join waits for both lanes and attaches essentials to the final `TripPlan`, budget, and next-step suggestions.
 
@@ -197,7 +197,7 @@ The app uses `prepare_threshold=0` for Neon's PgBouncer pooler. Neon wakes autom
 
 - **Three paths instead of one pipeline.** Most travel messages do not need full research. Short-circuiting quick replies and local Q&A keeps latency and cost down.
 - **Pydantic over parsing.** Every agent boundary is a validated model, which makes the graph debuggable and removes fragile string handling.
-- **Two parallel lanes.** The trip-plan branch (research → itinerary) and essentials run concurrently from the first planning step; the join only attaches the finished essentials block to the plan.
+- **Two parallel lanes.** The trip_branch (flights, hotels, weather → itinerary) and essentials run concurrently from the first planning step; the join only attaches the finished essentials block to the plan.
 - **Explicit fallback, not a router.** DeepSeek is always first, Gemini is always second. One predictable order is easier to reason about than provider scoring.
 - **Guest tokens instead of accounts.** The demo stays frictionless while still scoping trips to a browser profile. The storage layer can be swapped for real auth later.
 - **Same repository, two databases.** SQLite keeps local development zero-config; Postgres is selected by `DATABASE_URL` in production. The schema and queries stay identical behind a tiny connection adapter.

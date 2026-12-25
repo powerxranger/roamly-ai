@@ -2,8 +2,8 @@
 
 Planning runs two lanes in parallel from the same starting point:
 
-* trip_plan branch (subgraph): research -> flights/hotels/weather -> itinerary
-* essentials branch: destination essentials research
+* trip_branch (subgraph): flights/hotels/weather -> itinerary
+* essentials lane: destination essentials research
 
 ``essentials`` starts at the same time as the research agents and runs for the
 whole pipeline. ``itinerary`` only waits for flights/hotels/weather. The final
@@ -34,13 +34,13 @@ PLANNING_INTENTS = {
 }
 
 
-def plan_start(state: TripState) -> dict:
-    """Pass-through step that starts both planning lanes together."""
+def start_planning(state: TripState) -> dict:
+    """Pass-through node that starts both planning lanes together."""
     return {}
 
 
-async def check_quota(state: TripState) -> dict:
-    """Charge the expensive path only, after the router has classified intent."""
+async def enforce_planning_quota(state: TripState) -> dict:
+    """Charge the expensive planning path only, after the router classified intent."""
     intent = state.get("intent") or {}
     if intent.get("intent_type") in PLANNING_INTENTS:
         await charge_plan_quota(state.get("user_id", ""))
@@ -52,7 +52,7 @@ def choose_path(state: TripState) -> str:
 
     Quick reply: short-circuits to the quick reply step.
     Advice: fast path for local Q&A and recommendations.
-    Planning: routes to the parallel planning lanes.
+    Planning: routes to the fan-out node that starts both planning lanes.
     """
     intent = state.get("intent") or {}
     intent_type = intent.get("intent_type", "new_trip")
@@ -111,11 +111,11 @@ def build_graph() -> StateGraph:
 
     # 1. Register all nodes
     graph.add_node("router", classify_intent)
-    graph.add_node("check_quota", check_quota)
+    graph.add_node("planning_quota", enforce_planning_quota)
     graph.add_node("quick_reply", quick_reply)
     graph.add_node("advice", answer_question)
-    graph.add_node("plan_start", plan_start)
-    graph.add_node("trip_plan", build_trip_branch().compile())
+    graph.add_node("start_planning", start_planning)
+    graph.add_node("trip_branch", build_trip_branch().compile())
     graph.add_node("essentials", research_essentials)
     graph.add_node("finalize", finalize_plan)
 
@@ -123,16 +123,16 @@ def build_graph() -> StateGraph:
     graph.add_edge(START, "router")
 
     # 3. Charge the planning quota only after intent is known, then route.
-    graph.add_edge("router", "check_quota")
+    graph.add_edge("router", "planning_quota")
 
-    # 4. Route to a quick reply, advice, or planning
+    # 4. Route to a quick reply, advice, or the planning fan-out node.
     graph.add_conditional_edges(
-        "check_quota",
+        "planning_quota",
         choose_path,
         {
             "quick_reply": "quick_reply",
             "advice": "advice",
-            "plan": "plan_start",
+            "plan": "start_planning",
         },
     )
 
@@ -140,15 +140,15 @@ def build_graph() -> StateGraph:
     graph.add_edge("quick_reply", END)
     graph.add_edge("advice", END)
 
-    # 6. Planning launches two concurrent lanes from the same superstep:
-    #    - trip_plan: flights/hotels/weather -> itinerary
-    #    - essentials: runs for the whole duration of the trip-plan lane
-    graph.add_edge("plan_start", "trip_plan")
-    graph.add_edge("plan_start", "essentials")
+    # 6. Planning starts both lanes in the same superstep:
+    #    - trip_branch: flights/hotels/weather -> itinerary
+    #    - essentials: runs for the whole duration of the trip_branch lane
+    graph.add_edge("start_planning", "trip_branch")
+    graph.add_edge("start_planning", "essentials")
 
     # 7. Join both lanes: the parent superstep waits for both tasks, then
     #    finalize attaches the essentials block to the finished plan.
-    graph.add_edge("trip_plan", "finalize")
+    graph.add_edge("trip_branch", "finalize")
     graph.add_edge("essentials", "finalize")
     graph.add_edge("finalize", END)
 
