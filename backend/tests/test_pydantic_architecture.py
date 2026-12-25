@@ -337,21 +337,21 @@ class TestPydanticArchitecture(unittest.TestCase):
         }
         self.assertEqual(choose_path(qa_state), "advice")
 
-        # Planning: new trip -> launch both planning lanes
+        # Planning: new trip -> start the fan-out node for both lanes
         initial_state = {
             "intent": {"intent_type": "new_trip"},
             "destination": "Tokyo",
             "query": "Plan a 7-day trip to Tokyo",
         }
-        self.assertEqual(choose_path(initial_state), ["trip_branch", "essentials"])
+        self.assertEqual(choose_path(initial_state), "plan")
 
-        # Planning: itinerary edit -> launch both planning lanes
+        # Planning: itinerary edit -> start the fan-out node for both lanes
         modify_state = {
             "intent": {"intent_type": "edit_itinerary"},
             "destination": "Mumbai",
             "query": "Add a day trip to Alibaug on Day 3",
         }
-        self.assertEqual(choose_path(modify_state), ["trip_branch", "essentials"])
+        self.assertEqual(choose_path(modify_state), "plan")
 
     def test_graph_structure_and_compilation(self):
         """Verify that the StateGraph compiles cleanly with dynamic conditional routing and checkpointer."""
@@ -361,6 +361,7 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertIn("router", uncompiled.nodes)
         self.assertIn("quick_reply", uncompiled.nodes)
         self.assertIn("advice", uncompiled.nodes)
+        self.assertIn("start_planning", uncompiled.nodes)
         self.assertIn("trip_branch", uncompiled.nodes)
         self.assertIn("essentials", uncompiled.nodes)
         self.assertIn("finalize", uncompiled.nodes)

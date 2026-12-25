@@ -10,7 +10,7 @@ The backend service for **Roamly AI**, an agentic travel planning application po
   - **Routing**: `router` classifies each message into one of three paths:
     - **Quick reply** (`router -> quick_reply -> END`): off-topic queries, missing origins, or ambiguous requests.
     - **Advice** (`router -> advice -> END`): context-grounded follow-ups (local food, hidden spots) in one hop without rebuilding the itinerary.
-    - **Planning** (`router → planning_quota → (trip_branch: [flights, hotels, weather] → itinerary) ∥ essentials → finalize → END`).
+    - **Planning** (`router → planning_quota → start_planning → (trip_branch: [flights, hotels, weather] → itinerary) ∥ essentials → finalize → END`).
   - **Two parallel planning lanes**: `trip_branch` is a subgraph that fans out to flights, hotels, and weather, waits for those three, then builds the itinerary. `essentials` starts in the same parent superstep and runs alongside the whole trip_branch lane. `finalize` joins both lanes and attaches the essentials block to the `TripPlan`.
   - **Streaming progress**: SSE emits `node_start` and `node_complete` events from LangGraph's `updates` and `debug` streams (including nodes inside the `trip_branch` subgraph).
 - **Hybrid MCP (Model Context Protocol)**:

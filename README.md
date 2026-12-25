@@ -69,7 +69,7 @@ A semantic router decides what kind of request it is, then either asks a clarify
 | --- | --- | --- | --- |
 | **Quick reply** | Off-topic, prompt injection, vague region, missing origin | `router → quick_reply → END` | 2 LLM calls |
 | **Advice** | Food, neighborhoods, follow-up Q&A | `router → advice → END` | 2 LLM calls |
-| **Planning** | New trip or a focused edit | `router → planning_quota → (trip_branch: [flights, hotels, weather] → itinerary) ∥ essentials → finalize → END` | 6 LLM calls on new trip |
+| **Planning** | New trip or a focused edit | `router → planning_quota → start_planning → (trip_branch: [flights, hotels, weather] → itinerary) ∥ essentials → finalize → END` | 6 LLM calls on new trip |
 
 Essentials depends only on the destination and preferences, so it starts immediately alongside flights, hotels, and weather and keeps running while the itinerary is synthesized. The trip-plan branch fans out to flights, hotels, and weather, waits for those three, then builds the itinerary. The finalize join waits for both lanes and attaches essentials to the final `TripPlan`, budget, and next-step suggestions.
 
