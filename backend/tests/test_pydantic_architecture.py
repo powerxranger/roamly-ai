@@ -365,8 +365,7 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertIn("flights", uncompiled.nodes)
         self.assertIn("hotels", uncompiled.nodes)
         self.assertIn("weather", uncompiled.nodes)
-        self.assertIn("essentials", uncompiled.nodes)
-        self.assertIn("itinerary", uncompiled.nodes)
+        self.assertIn("synthesize", uncompiled.nodes)
         self.assertNotIn("final_agent", uncompiled.nodes)
 
         compiled = get_travel_graph()
@@ -1142,8 +1141,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             yield {"flights": {}}
             yield {"hotels": {}}
             yield {"weather": {}}
-            yield {"essentials": {}}
-            yield {"itinerary": {}}
+            yield {"synthesize": {}}
 
         mock_graph.astream = fake_astream
 
@@ -1187,8 +1185,7 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertIn("flights", nodes_emitted)
         self.assertIn("hotels", nodes_emitted)
         self.assertIn("weather", nodes_emitted)
-        self.assertIn("essentials", nodes_emitted)
-        self.assertIn("itinerary", nodes_emitted)
+        self.assertIn("synthesize", nodes_emitted)
 
         router_event = next(e for e in node_events if e["node"] == "router")
         self.assertEqual(router_event["destination"], "Kyoto")
@@ -1229,8 +1226,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             yield {"flights": None}
             yield {"hotels": {"hotels": "Ryokan details"}}
             yield {"weather": None}
-            yield {"essentials": None}
-            yield {"itinerary": {"itinerary_text": "Day 1-3 details"}}
+            yield {"synthesize": {"itinerary_text": "Day 1-3 details"}}
 
         mock_graph.astream = fake_astream
 
@@ -1276,8 +1272,7 @@ class TestPydanticArchitecture(unittest.TestCase):
                 "flights",
                 "hotels",
                 "weather",
-                "essentials",
-                "itinerary",
+                "synthesize",
             ],
         )
         self.assertEqual(events[-1]["event"], "complete")
@@ -1309,8 +1304,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             yield {"flights": None}
             yield {"hotels": None}
             yield {"weather": None}
-            yield {"essentials": None}
-            yield {"itinerary": {"itinerary_text": "Updated plan."}}
+            yield {"synthesize": {"itinerary_text": "Updated plan."}}
 
         mock_graph.astream = fake_astream
 

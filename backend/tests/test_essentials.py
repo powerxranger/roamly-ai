@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from src.agents.essentials import research_essentials
 from src.agents.itinerary import plan_itinerary
+from src.agents.synthesize import synthesize_plan
 from src.models.trip import Essentials, Itinerary
 from src.utils.plan_builder import build_trip_plan
 
@@ -245,6 +246,68 @@ class TestEssentialsAssembly(unittest.TestCase):
         )
 
         self.assertIsNone(plan["essentials"])
+
+    def test_synthesize_attaches_parallel_essentials_and_keeps_answer_last(self):
+        from langchain_core.messages import AIMessage
+
+        essentials = {
+            "phrases": [{"local": "こんにちは", "english": "Hello"}],
+            "connectivity": {"transit_card": "ICOCA"},
+        }
+        itinerary_result = {
+            "destination": "Kyoto",
+            "plan": {"destination_title": "Kyoto", "essentials": None},
+            "essentials": None,
+            "response_type": "plan",
+            "messages": [AIMessage(content="Trip Summary answer")],
+            "llm_calls": 1,
+        }
+        essentials_result = {
+            "essentials_data": essentials,
+            "messages": [AIMessage(content="Destination essentials researched")],
+            "llm_calls": 1,
+        }
+
+        with patch(
+            "src.agents.synthesize.plan_itinerary",
+            new=AsyncMock(return_value=itinerary_result),
+        ), patch(
+            "src.agents.synthesize.research_essentials",
+            new=AsyncMock(return_value=essentials_result),
+        ):
+            result = asyncio.run(synthesize_plan({"destination": "Kyoto"}))
+
+        self.assertEqual(result["plan"]["essentials"], essentials)
+        self.assertEqual(result["essentials"], essentials)
+        self.assertEqual(result["essentials_data"], essentials)
+        self.assertEqual(result["messages"][-1].content, "Trip Summary answer")
+        self.assertEqual(result["llm_calls"], 2)
+
+    def test_synthesize_without_essentials_keeps_plan_essentials(self):
+        from langchain_core.messages import AIMessage
+
+        existing = {"phrases": [{"local": "こんにちは", "english": "Hello"}]}
+        itinerary_result = {
+            "plan": {"destination_title": "Kyoto", "essentials": existing},
+            "essentials": existing,
+            "response_type": "plan",
+            "messages": [AIMessage(content="Updated plan")],
+            "llm_calls": 1,
+        }
+
+        with patch(
+            "src.agents.synthesize.plan_itinerary",
+            new=AsyncMock(return_value=itinerary_result),
+        ), patch(
+            "src.agents.synthesize.research_essentials",
+            new=AsyncMock(return_value={}),
+        ):
+            result = asyncio.run(synthesize_plan({"destination": "Kyoto"}))
+
+        self.assertEqual(result["plan"]["essentials"], existing)
+        self.assertEqual(result["essentials"], existing)
+        self.assertEqual(result["llm_calls"], 1)
+        self.assertEqual(result["messages"][-1].content, "Updated plan")
 
 
 class TestItineraryUsesEssentials(unittest.TestCase):

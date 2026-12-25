@@ -32,6 +32,8 @@ from src.config.settings import (
     GEMINI_API_KEY,
     GEMINI_MODEL,
     LLM_REQUEST_TIMEOUT,
+    LLM_REQUEST_TIMEOUT_PLAN,
+    LLM_THINKING_PLAN,
 )
 
 # Gemini default when a caller does not provide a smaller per-agent cap.
@@ -171,6 +173,16 @@ def _build_available_llms(
         print(f"[LLM] Providers discovered: {' -> '.join(names)}")
 
     return clients
+
+
+def warm_llm_clients() -> None:
+    """Build the cached provider clients used by normal and plan-time calls."""
+    _build_available_llms(LLM_REQUEST_TIMEOUT, False)
+    if (LLM_REQUEST_TIMEOUT_PLAN, LLM_THINKING_PLAN) != (
+        LLM_REQUEST_TIMEOUT,
+        False,
+    ):
+        _build_available_llms(LLM_REQUEST_TIMEOUT_PLAN, LLM_THINKING_PLAN)
 
 
 def _with_cap(name: str, runnable: Any, max_tokens: int | None):

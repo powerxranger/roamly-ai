@@ -4,12 +4,11 @@ from functools import lru_cache
 from langgraph.graph import END, START, StateGraph
 
 from src.agents.advice import answer_question
-from src.agents.essentials import research_essentials
 from src.agents.flights import find_flights
 from src.agents.hotels import find_hotels
-from src.agents.itinerary import plan_itinerary
 from src.agents.quick_reply import quick_reply
 from src.agents.router import classify_intent
+from src.agents.synthesize import synthesize_plan
 from src.agents.weather import check_weather
 from src.clients.checkpointer import get_checkpointer
 from src.graph.state import TripState
@@ -70,8 +69,7 @@ def build_graph() -> StateGraph:
     graph.add_node("flights", find_flights)
     graph.add_node("hotels", find_hotels)
     graph.add_node("weather", check_weather)
-    graph.add_node("essentials", research_essentials)
-    graph.add_node("itinerary", plan_itinerary)
+    graph.add_node("synthesize", synthesize_plan)
 
     # 2. START always activates the router first
     graph.add_edge(START, "router")
@@ -98,16 +96,16 @@ def build_graph() -> StateGraph:
     graph.add_edge("research", "flights")
     graph.add_edge("research", "hotels")
     graph.add_edge("research", "weather")
-    graph.add_edge("research", "essentials")
 
-    # 7. Barrier: wait for every research step before the itinerary
-    graph.add_edge("flights", "itinerary")
-    graph.add_edge("hotels", "itinerary")
-    graph.add_edge("weather", "itinerary")
-    graph.add_edge("essentials", "itinerary")
+    # 7. The synthesize node needs flights, hotels, and weather. It runs the
+    #    itinerary and essentials agents concurrently inside one node, so
+    #    essentials does not sit behind the research superstep barrier.
+    graph.add_edge("flights", "synthesize")
+    graph.add_edge("hotels", "synthesize")
+    graph.add_edge("weather", "synthesize")
 
-    # 8. The itinerary finishes the run
-    graph.add_edge("itinerary", END)
+    # 8. Synthesis finishes the run
+    graph.add_edge("synthesize", END)
 
     return graph
 

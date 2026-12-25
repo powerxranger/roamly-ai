@@ -109,25 +109,26 @@ describe('planning pipeline', () => {
     expect(progress.tasks[4].label).toBe('Itinerary & Trip Plan');
   });
 
-  it('releases the itinerary only when every research step has finished', () => {
+  it('starts the itinerary once flights, hotels, and weather finish', () => {
     const progress = run(initialPlanning(), nodeEvent('flights'), nodeEvent('weather'));
 
     expect(progress.tasks[4].status).toBe('pending');
 
     const hotelsDone = applyStreamEvent(progress, nodeEvent('hotels'));
-    expect(hotelsDone.tasks[4].status).toBe('pending');
+    expect(hotelsDone.tasks[3].status).toBe('in_progress');
+    expect(hotelsDone.tasks[4].status).toBe('in_progress');
 
-    const researchDone = applyStreamEvent(hotelsDone, nodeEvent('essentials'));
-    expect(researchDone.tasks[4].status).toBe('in_progress');
-
-    const planned = applyStreamEvent(researchDone, nodeEvent('itinerary'));
+    const planned = applyStreamEvent(hotelsDone, nodeEvent('synthesize'));
     expect(planned.tasks.map((task) => task.status)).toEqual([
       'completed',
       'completed',
       'completed',
-      'completed',
+      'in_progress',
       'completed',
     ]);
+
+    const finished = applyStreamEvent(planned, nodeEvent('essentials'));
+    expect(finished.tasks.every((task) => task.status === 'completed')).toBe(true);
   });
 
   it('frees the itinerary regardless of the order the research steps finish in', () => {
@@ -146,6 +147,35 @@ describe('planning pipeline', () => {
       'essentials:completed',
       'itinerary:in_progress',
     ]);
+  });
+
+  it('starts the itinerary while essentials are still running', () => {
+    const progress = run(
+      initialPlanning(),
+      nodeEvent('weather'),
+      nodeEvent('hotels'),
+      nodeEvent('flights')
+    );
+
+    expect(statuses(progress)).toEqual([
+      'flights:completed',
+      'hotels:completed',
+      'weather:completed',
+      'essentials:in_progress',
+      'itinerary:in_progress',
+    ]);
+
+    const itineraryDone = applyStreamEvent(progress, nodeEvent('synthesize'));
+    expect(statuses(itineraryDone)).toEqual([
+      'flights:completed',
+      'hotels:completed',
+      'weather:completed',
+      'essentials:in_progress',
+      'itinerary:completed',
+    ]);
+
+    const essentialsDone = applyStreamEvent(itineraryDone, nodeEvent('essentials'));
+    expect(essentialsDone.tasks.every((task) => task.status === 'completed')).toBe(true);
   });
 
   it('shows essentials and the itinerary for a refinement', () => {
@@ -189,7 +219,7 @@ describe('planning pipeline', () => {
     expect(statuses(progress)).toEqual(['itinerary:in_progress']);
     expect(progress.tasks[0].label).toBe('Itinerary & Trip Plan');
 
-    const planned = applyStreamEvent(progress, nodeEvent('itinerary'));
+    const planned = applyStreamEvent(progress, nodeEvent('synthesize'));
     expect(statuses(planned)).toEqual(['itinerary:completed']);
   });
 
@@ -212,7 +242,7 @@ describe('planning pipeline', () => {
     const hotelsDone = applyStreamEvent(progress, nodeEvent('hotels'));
     expect(statuses(hotelsDone)).toEqual(['hotels:completed', 'itinerary:in_progress']);
 
-    const planned = applyStreamEvent(hotelsDone, nodeEvent('itinerary'));
+    const planned = applyStreamEvent(hotelsDone, nodeEvent('synthesize'));
     expect(planned.tasks[1].status).toBe('completed');
   });
 
@@ -301,7 +331,7 @@ describe('reducer purity', () => {
     const snapshot = JSON.stringify(progress);
 
     applyStreamEvent(progress, nodeEvent('flights'));
-    applyStreamEvent(progress, nodeEvent('itinerary'));
+    applyStreamEvent(progress, nodeEvent('synthesize'));
 
     expect(JSON.stringify(progress)).toBe(snapshot);
   });
