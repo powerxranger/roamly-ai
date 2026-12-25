@@ -69,7 +69,7 @@ A semantic router decides what kind of request it is, then either asks a clarify
 | --- | --- | --- | --- |
 | **Quick reply** | Off-topic, prompt injection, vague region, missing origin | `router → quick_reply → END` | 2 LLM calls |
 | **Advice** | Food, neighborhoods, follow-up Q&A | `router → advice → END` | 2 LLM calls |
-| **Planning** | New trip or a focused edit | `router → research → [flights, hotels, weather] → synthesize_plan (itinerary ∥ essentials) → END` | 6 LLM calls on new trip |
+| **Planning** | New trip or a focused edit | `router → research → [flights, hotels, weather] → synthesize (itinerary ∥ essentials) → END` | 6 LLM calls on new trip |
 
 Flights, hotels, and weather only depend on the initial intent, so they fan out. The synthesis node then runs itinerary generation and essentials research concurrently, overlapping the two slowest steps into the final `TripPlan`, budget, and next-step suggestions.
 

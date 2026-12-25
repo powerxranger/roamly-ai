@@ -264,12 +264,12 @@ async def stream_travel_agent(
                     "event": "node_complete",
                     "node": "research",
                 }
-            elif node_name in ("flights", "hotels", "weather", "essentials"):
+            elif node_name in ("flights", "hotels", "weather"):
                 yield {
                     "event": "node_complete",
                     "node": node_name,
                 }
-            elif node_name in ("itinerary", "quick_reply", "advice"):
+            elif node_name in ("synthesize", "quick_reply", "advice"):
                 yield {
                     "event": "node_complete",
                     "node": node_name,

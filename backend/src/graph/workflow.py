@@ -69,7 +69,7 @@ def build_graph() -> StateGraph:
     graph.add_node("flights", find_flights)
     graph.add_node("hotels", find_hotels)
     graph.add_node("weather", check_weather)
-    graph.add_node("itinerary", synthesize_plan)
+    graph.add_node("synthesize", synthesize_plan)
 
     # 2. START always activates the router first
     graph.add_edge(START, "router")
@@ -97,15 +97,15 @@ def build_graph() -> StateGraph:
     graph.add_edge("research", "hotels")
     graph.add_edge("research", "weather")
 
-    # 7. The itinerary needs flights, hotels, and weather. Essentials research
-    #    runs inside synthesize_plan alongside itinerary synthesis, so it does
-    #    not sit behind the research superstep barrier.
-    graph.add_edge("flights", "itinerary")
-    graph.add_edge("hotels", "itinerary")
-    graph.add_edge("weather", "itinerary")
+    # 7. The synthesize node needs flights, hotels, and weather. It runs the
+    #    itinerary and essentials agents concurrently inside one node, so
+    #    essentials does not sit behind the research superstep barrier.
+    graph.add_edge("flights", "synthesize")
+    graph.add_edge("hotels", "synthesize")
+    graph.add_edge("weather", "synthesize")
 
-    # 8. Itinerary synthesis finishes the run
-    graph.add_edge("itinerary", END)
+    # 8. Synthesis finishes the run
+    graph.add_edge("synthesize", END)
 
     return graph
 

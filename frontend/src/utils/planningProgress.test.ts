@@ -118,7 +118,7 @@ describe('planning pipeline', () => {
     expect(hotelsDone.tasks[3].status).toBe('in_progress');
     expect(hotelsDone.tasks[4].status).toBe('in_progress');
 
-    const planned = applyStreamEvent(hotelsDone, nodeEvent('itinerary'));
+    const planned = applyStreamEvent(hotelsDone, nodeEvent('synthesize'));
     expect(planned.tasks.map((task) => task.status)).toEqual([
       'completed',
       'completed',
@@ -165,7 +165,7 @@ describe('planning pipeline', () => {
       'itinerary:in_progress',
     ]);
 
-    const itineraryDone = applyStreamEvent(progress, nodeEvent('itinerary'));
+    const itineraryDone = applyStreamEvent(progress, nodeEvent('synthesize'));
     expect(statuses(itineraryDone)).toEqual([
       'flights:completed',
       'hotels:completed',
@@ -219,7 +219,7 @@ describe('planning pipeline', () => {
     expect(statuses(progress)).toEqual(['itinerary:in_progress']);
     expect(progress.tasks[0].label).toBe('Itinerary & Trip Plan');
 
-    const planned = applyStreamEvent(progress, nodeEvent('itinerary'));
+    const planned = applyStreamEvent(progress, nodeEvent('synthesize'));
     expect(statuses(planned)).toEqual(['itinerary:completed']);
   });
 
@@ -242,7 +242,7 @@ describe('planning pipeline', () => {
     const hotelsDone = applyStreamEvent(progress, nodeEvent('hotels'));
     expect(statuses(hotelsDone)).toEqual(['hotels:completed', 'itinerary:in_progress']);
 
-    const planned = applyStreamEvent(hotelsDone, nodeEvent('itinerary'));
+    const planned = applyStreamEvent(hotelsDone, nodeEvent('synthesize'));
     expect(planned.tasks[1].status).toBe('completed');
   });
 
@@ -331,7 +331,7 @@ describe('reducer purity', () => {
     const snapshot = JSON.stringify(progress);
 
     applyStreamEvent(progress, nodeEvent('flights'));
-    applyStreamEvent(progress, nodeEvent('itinerary'));
+    applyStreamEvent(progress, nodeEvent('synthesize'));
 
     expect(JSON.stringify(progress)).toBe(snapshot);
   });
