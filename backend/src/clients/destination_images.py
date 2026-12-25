@@ -132,6 +132,47 @@ def _page_image(page: dict, fallback_title: str) -> DestinationImage | None:
     }
 
 
+def _page_image_fallback(page_title: str) -> DestinationImage | None:
+    """Find an acceptable Commons photo among a Wikipedia page's own images.
+
+    Country pages often use a flag, emblem, or map as their lead image, which
+    ``_page_image`` correctly rejects. Their article still contains real photos
+    (cities, landscapes, landmarks); this fallback picks the first usable one.
+    """
+    data = _wiki_get(
+        {
+            "titles": page_title,
+            "redirects": 1,
+            "prop": "images",
+            "imlimit": 100,
+        }
+    )
+    pages = (data.get("query") or {}).get("pages") or []
+    if not pages:
+        return None
+
+    page = pages[0]
+    alt = str(page.get("title") or page_title).strip()
+    for item in page.get("images") or []:
+        file_title = str(item.get("title") or "")
+        if not file_title.startswith("File:"):
+            continue
+        filename = file_title[len("File:") :].strip().replace(" ", "_")
+        if not filename.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+            continue
+        if _is_low_quality(filename):
+            continue
+        encoded = quote(filename, safe="")
+        return {
+            "url": COMMONS_FILEPATH_URL.format(filename=encoded)
+            + f"?width={THUMBNAIL_WIDTH}",
+            "alt": alt,
+            "credit": CREDIT,
+            "credit_url": COMMONS_FILE_PAGE_URL.format(filename=encoded),
+        }
+    return None
+
+
 def _fetch_sync(name: str) -> DestinationImage | None:
     place = _primary_place(name)
     if not place:
@@ -143,6 +184,9 @@ def _fetch_sync(name: str) -> DestinationImage | None:
         image = _page_image(pages[0], place)
         if image:
             return image
+        fallback = _page_image_fallback(str(pages[0].get("title") or place))
+        if fallback:
+            return fallback
 
     # Topic queries ("Marine Drive Mumbai", "Tsukiji Outer Market") often do
     # not match a page title exactly. Fall back to the best search result, but
@@ -168,6 +212,9 @@ def _fetch_sync(name: str) -> DestinationImage | None:
         image = _page_image(page, place)
         if image:
             return image
+        fallback = _page_image_fallback(title)
+        if fallback:
+            return fallback
 
     return None
 
