@@ -63,7 +63,7 @@ def choose_path(state: TripState) -> str:
     if intent_type == "question":
         return "advice"
 
-    return "research"
+    return "plan"
 
 
 async def finalize_plan(state: TripState) -> dict:
@@ -132,7 +132,7 @@ def build_graph() -> StateGraph:
         {
             "quick_reply": "quick_reply",
             "advice": "advice",
-            "research": "plan_start",
+            "plan": "plan_start",
         },
     )
 
