@@ -25,8 +25,9 @@ The backend service for **Roamly AI**, an agentic travel planning application po
 - **Zero Hardcoding & Pre-Formulated Queries**:
   - Clean Pydantic domain models without regex, string slicing, or static heuristics.
   - Search queries pre-formulated during routing to minimize latency and token spend (6 LLM calls per full new-trip plan: router, flights, hotels, weather, essentials, itinerary).
-- **Thread Persistence**: Durable SQLite checkpointer (`AsyncSqliteSaver`) preserving state across conversational turns and restarts, stored at `backend/data/roamly.sqlite` (override with `CHECKPOINT_DB_PATH`). Falls back to in-memory state in tests or if the store cannot be opened.
-- **Trip History**: Finished plans are saved to `backend/data/trips.sqlite` (`TRIPS_DB_PATH`) and exposed through `GET /api/trips`, `GET /api/trips/{thread_id}`, and `DELETE /api/trips/{thread_id}`. The frontend's "My Trips" drawer reopens them into the chat.
+- **Startup warm-up** (`src/warmup.py`): pre-builds the compiled graph, cached LLM clients, and MCP tool handles during app lifespan so the first request does not pay cold-process setup. Best effort; failures fall back to lazy initialization.
+- **Thread Persistence**: Durable SQLite checkpointer (`AsyncSqliteSaver`) locally at `backend/data/roamly.sqlite` (override with `CHECKPOINT_DB_PATH`), switching to the Postgres checkpointer when `DATABASE_URL` is set. Preserves state across conversational turns and restarts; falls back to in-memory state in tests or if the store cannot be opened.
+- **Trip History**: Finished plans are saved to `backend/data/trips.sqlite` (`TRIPS_DB_PATH`), or Postgres when `DATABASE_URL` is set, and exposed through `GET /api/trips`, `GET /api/trips/{thread_id}`, and `DELETE /api/trips/{thread_id}`. The frontend's "My Trips" drawer reopens them into the chat.
 - **Device Profiles**: `POST /api/guest` issues a high-entropy bearer token whose hash is stored in `users`. The browser keeps the raw token in `localStorage` and sends it as `Authorization: Bearer`. Travel and history endpoints require it and scope every query to that profile; the first profile claims trips created before profiles existed. Clear browser data or switch devices and you start a fresh profile.
 
 ---
