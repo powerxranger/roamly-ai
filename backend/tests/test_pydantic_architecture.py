@@ -361,12 +361,18 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertIn("router", uncompiled.nodes)
         self.assertIn("quick_reply", uncompiled.nodes)
         self.assertIn("advice", uncompiled.nodes)
-        self.assertIn("research", uncompiled.nodes)
-        self.assertIn("flights", uncompiled.nodes)
-        self.assertIn("hotels", uncompiled.nodes)
-        self.assertIn("weather", uncompiled.nodes)
-        self.assertIn("synthesize", uncompiled.nodes)
+        self.assertIn("plan_start", uncompiled.nodes)
+        self.assertIn("trip_plan", uncompiled.nodes)
+        self.assertIn("essentials", uncompiled.nodes)
+        self.assertIn("finalize", uncompiled.nodes)
+        self.assertNotIn("synthesize", uncompiled.nodes)
         self.assertNotIn("final_agent", uncompiled.nodes)
+
+        from src.graph.workflow import build_trip_branch
+
+        branch = build_trip_branch()
+        for node in ("flights", "hotels", "weather", "itinerary"):
+            self.assertIn(node, branch.nodes)
 
         compiled = get_travel_graph()
         self.assertIsNotNone(compiled)
@@ -1137,11 +1143,11 @@ class TestPydanticArchitecture(unittest.TestCase):
                     "intent": {"intent_type": "new_trip"},
                 }
             }
-            yield {"research": {}}
             yield {"flights": {}}
             yield {"hotels": {}}
             yield {"weather": {}}
-            yield {"synthesize": {}}
+            yield {"essentials": {}}
+            yield {"itinerary": {}}
 
         mock_graph.astream = fake_astream
 
@@ -1181,11 +1187,11 @@ class TestPydanticArchitecture(unittest.TestCase):
         node_events = [e for e in events if e["event"] == "node_complete"]
         nodes_emitted = [e["node"] for e in node_events]
         self.assertIn("router", nodes_emitted)
-        self.assertIn("research", nodes_emitted)
         self.assertIn("flights", nodes_emitted)
         self.assertIn("hotels", nodes_emitted)
         self.assertIn("weather", nodes_emitted)
-        self.assertIn("synthesize", nodes_emitted)
+        self.assertIn("essentials", nodes_emitted)
+        self.assertIn("itinerary", nodes_emitted)
 
         router_event = next(e for e in node_events if e["node"] == "router")
         self.assertEqual(router_event["destination"], "Kyoto")
@@ -1222,11 +1228,11 @@ class TestPydanticArchitecture(unittest.TestCase):
                 }
             }
             # LangGraph reports a skipped step as an empty (None) update.
-            yield {"research": {"response_type": "plan"}}
             yield {"flights": None}
             yield {"hotels": {"hotels": "Ryokan details"}}
             yield {"weather": None}
-            yield {"synthesize": {"itinerary_text": "Day 1-3 details"}}
+            yield {"essentials": None}
+            yield {"itinerary": {"itinerary_text": "Day 1-3 details"}}
 
         mock_graph.astream = fake_astream
 
@@ -1268,11 +1274,11 @@ class TestPydanticArchitecture(unittest.TestCase):
             nodes_emitted,
             [
                 "router",
-                "research",
                 "flights",
                 "hotels",
                 "weather",
-                "synthesize",
+                "essentials",
+                "itinerary",
             ],
         )
         self.assertEqual(events[-1]["event"], "complete")
@@ -1306,8 +1312,8 @@ class TestPydanticArchitecture(unittest.TestCase):
             )
             yield ("debug", {"type": "task", "payload": {"name": "flights"}})
             yield ("updates", {"flights": {"flights": "Train details"}})
-            yield ("debug", {"type": "task", "payload": {"name": "synthesize"}})
-            yield ("updates", {"synthesize": {"itinerary_text": "Plan."}})
+            yield ("debug", {"type": "task", "payload": {"name": "itinerary"}})
+            yield ("updates", {"itinerary": {"itinerary_text": "Plan."}})
 
         mock_graph.astream = fake_astream
 
@@ -1337,14 +1343,14 @@ class TestPydanticArchitecture(unittest.TestCase):
 
         starts = [e["node"] for e in events if e["event"] == "node_start"]
         completes = [e["node"] for e in events if e["event"] == "node_complete"]
-        self.assertEqual(starts, ["router", "flights", "synthesize"])
-        self.assertEqual(completes, ["router", "flights", "synthesize"])
+        self.assertEqual(starts, ["router", "flights", "itinerary"])
+        self.assertEqual(completes, ["router", "flights", "itinerary"])
 
         # Each started node finishes before the next one starts.
         ordered = [e.get("node") for e in events if e["event"] in ("node_start", "node_complete")]
         self.assertEqual(
             ordered,
-            ["router", "router", "flights", "flights", "synthesize", "synthesize"],
+            ["router", "router", "flights", "flights", "itinerary", "itinerary"],
         )
 
     def test_stream_router_event_skips_essentials_on_itinerary_edit_with_existing_block(self):
@@ -1370,11 +1376,11 @@ class TestPydanticArchitecture(unittest.TestCase):
                     },
                 }
             }
-            yield {"research": {}}
             yield {"flights": None}
             yield {"hotels": None}
             yield {"weather": None}
-            yield {"synthesize": {"itinerary_text": "Updated plan."}}
+            yield {"essentials": None}
+            yield {"itinerary": {"itinerary_text": "Updated plan."}}
 
         mock_graph.astream = fake_astream
 

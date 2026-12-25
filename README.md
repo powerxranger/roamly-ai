@@ -24,7 +24,7 @@ Planning a trip usually means juggling browser tabs: flights in one, hotels in a
 
 > *"Plan a 7-day trip to Tokyo and Kyoto in late spring for two people, mid-range budget, interested in food, temples, and cherry blossoms."*
 
-A semantic router decides what kind of request it is, then either asks a clarifying question, answers from local context, or runs flights, hotels, and weather research in parallel, then synthesizes the itinerary alongside destination essentials. The result streams back as a structured plan with transit, hotels, weather, destination essentials, a day-by-day itinerary, and follow-up suggestions.
+A semantic router decides what kind of request it is, then either asks a clarifying question, answers from local context, or launches two parallel planning lanes: flights, hotels, weather, and destination essentials research start together; the itinerary waits only for flights/hotels/weather while essentials keeps running alongside the whole pipeline. The result streams back as a structured plan with transit, hotels, weather, destination essentials, a day-by-day itinerary, and follow-up suggestions.
 
 **Architecture page:** run the app and open **`/architecture.html`** for the full system map (also embedded below).
 
@@ -50,7 +50,7 @@ A semantic router decides what kind of request it is, then either asks a clarify
 ## ✨ What makes it interesting
 
 - **Semantic routing, not keyword matching.** A structured LLM call classifies intent and picks one of three execution paths.
-- **Parallel research with a barrier, then overlapping synthesis.** Flights, hotels, and weather run concurrently; the itinerary step then synthesizes while essentials research runs alongside it inside the same node. Itinerary edits reuse the established essentials.
+- **Two parallel planning lanes.** Essentials starts at the same time as the research agents and runs through the whole pipeline. The trip-plan branch runs flights, hotels, and weather in parallel, then the itinerary. A finalize step joins both lanes and attaches essentials. Itinerary edits reuse the established essentials.
 - **Typed state end to end.** Pydantic models replace regex scraping, so every agent reads and writes the same validated shape.
 - **MCP at the edges.** Tavily is called over streamable HTTP; weather runs against a local FastMCP stdio server.
 - **Provider fallback with hard timeouts.** DeepSeek Flash is primary; Gemini Flash is the emergency fallback. A slow provider cannot hang the request indefinitely.
@@ -69,9 +69,9 @@ A semantic router decides what kind of request it is, then either asks a clarify
 | --- | --- | --- | --- |
 | **Quick reply** | Off-topic, prompt injection, vague region, missing origin | `router → quick_reply → END` | 2 LLM calls |
 | **Advice** | Food, neighborhoods, follow-up Q&A | `router → advice → END` | 2 LLM calls |
-| **Planning** | New trip or a focused edit | `router → research → [flights, hotels, weather] → synthesize (itinerary ∥ essentials) → END` | 6 LLM calls on new trip |
+| **Planning** | New trip or a focused edit | `router → plan_start → (trip_plan: [flights, hotels, weather] → itinerary) ∥ essentials → finalize → END` | 6 LLM calls on new trip |
 
-Flights, hotels, and weather only depend on the initial intent, so they fan out. The synthesis node then runs itinerary generation and essentials research concurrently, overlapping the two slowest steps into the final `TripPlan`, budget, and next-step suggestions.
+Essentials depends only on the destination and preferences, so it starts immediately alongside flights, hotels, and weather and keeps running while the itinerary is synthesized. The trip-plan branch fans out to flights, hotels, and weather, waits for those three, then builds the itinerary. The finalize join waits for both lanes and attaches essentials to the final `TripPlan`, budget, and next-step suggestions.
 
 ### Steps
 
@@ -196,7 +196,7 @@ The app uses `prepare_threshold=0` for Neon's PgBouncer pooler. Neon wakes autom
 
 - **Three paths instead of one pipeline.** Most travel messages do not need full research. Short-circuiting quick replies and local Q&A keeps latency and cost down.
 - **Pydantic over parsing.** Every agent boundary is a validated model, which makes the graph debuggable and removes fragile string handling.
-- **Fan-out, then overlap.** Parallel research steps cut wall-clock time; itinerary synthesis and essentials research then overlap, and the response waits for both before assembling the plan.
+- **Two parallel lanes.** The trip-plan branch (research → itinerary) and essentials run concurrently from the first planning step; the join only attaches the finished essentials block to the plan.
 - **Explicit fallback, not a router.** DeepSeek is always first, Gemini is always second. One predictable order is easier to reason about than provider scoring.
 - **Guest tokens instead of accounts.** The demo stays frictionless while still scoping trips to a browser profile. The storage layer can be swapped for real auth later.
 - **Same repository, two databases.** SQLite keeps local development zero-config; Postgres is selected by `DATABASE_URL` in production. The schema and queries stay identical behind a tiny connection adapter.
@@ -212,7 +212,7 @@ roamly-ai/
 ├── backend/
 │   ├── main.py                 # FastAPI app, SSE endpoint, guest auth
 │   ├── src/
-│   │   ├── agents/             # router, quick reply, advice, flights, hotels, weather, essentials, itinerary, synthesize
+│   │   ├── agents/             # router, quick reply, advice, flights, hotels, weather, essentials, itinerary
 │   │   ├── graph/              # graph wiring, shared state, runner
 │   │   ├── clients/            # LLM chain, SQLite/Postgres checkpointer, images
 │   │   ├── db/                 # trip history + transcript store, DB adapter

@@ -63,11 +63,6 @@ const ITINERARY_REFRESH: StepDefinition = {
   icon: 'itinerary',
 };
 
-const ITINERARY_STEP_ID = ITINERARY_BUILD.id;
-const ESSENTIALS_STEP_ID = ESSENTIALS_STEP.id;
-/** Backend node that runs itinerary synthesis alongside essentials research. */
-const SYNTHESIS_NODE = 'synthesize';
-
 const STATUS_LINES: Record<PlanningPhase, string> = {
   routing: 'Understanding your request...',
   planning: 'Planning your trip...',
@@ -161,27 +156,18 @@ export function interruptProgress(progress: PlanningProgress): PlanningProgress 
   };
 }
 
-/** Task ids started or completed by a backend node. */
-function taskIdsForNode(node: string | undefined): string[] {
-  if (!node) return [];
-  if (node === SYNTHESIS_NODE) return [ITINERARY_STEP_ID, ESSENTIALS_STEP_ID];
-  return [node];
-}
-
 function updateTaskStatuses(
   progress: PlanningProgress,
   node: string | undefined,
   status: PlannerTaskStatus
 ): PlanningProgress {
-  const ids = taskIdsForNode(node);
-  if (!ids.some((id) => progress.tasks.some((task) => task.id === id))) {
-    return progress;
-  }
+  if (!node) return progress;
+  if (!progress.tasks.some((task) => task.id === node)) return progress;
 
   return {
     ...progress,
     tasks: progress.tasks.map((task) =>
-      ids.includes(task.id) && task.status !== status ? withStatus(task, status) : task
+      task.id === node && task.status !== status ? withStatus(task, status) : task
     ),
   };
 }

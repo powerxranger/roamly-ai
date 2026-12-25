@@ -1,17 +1,28 @@
-"""Wires the steps together into the LangGraph workflow."""
+"""Wires the steps together into the LangGraph workflow.
+
+Planning runs two lanes in parallel from the same starting point:
+
+* trip_plan branch (subgraph): research -> flights/hotels/weather -> itinerary
+* essentials branch: destination essentials research
+
+``essentials`` starts at the same time as the research agents and runs for the
+whole pipeline. ``itinerary`` only waits for flights/hotels/weather. The final
+``finalize`` node joins both lanes and attaches essentials to the plan.
+"""
 
 from functools import lru_cache
 from langgraph.graph import END, START, StateGraph
 
 from src.agents.advice import answer_question
+from src.agents.essentials import research_essentials
 from src.agents.flights import find_flights
 from src.agents.hotels import find_hotels
+from src.agents.itinerary import plan_itinerary
 from src.agents.quick_reply import quick_reply
 from src.agents.router import classify_intent
-from src.agents.synthesize import synthesize_plan
 from src.agents.weather import check_weather
 from src.clients.checkpointer import get_checkpointer
-from src.graph.state import TripState
+from src.graph.state import PlanBranchInput, PlanBranchState, TripState
 from src.utils.rate_limit import charge_plan_quota
 
 
@@ -23,9 +34,9 @@ PLANNING_INTENTS = {
 }
 
 
-def research(state: TripState) -> dict:
-    """Pass-through step that fans out to the research steps in parallel."""
-    return {"response_type": "plan"}
+def plan_start(state: TripState) -> dict:
+    """Pass-through step that starts both planning lanes together."""
+    return {}
 
 
 async def check_quota(state: TripState) -> dict:
@@ -41,7 +52,7 @@ def choose_path(state: TripState) -> str:
 
     Quick reply: short-circuits to the quick reply step.
     Advice: fast path for local Q&A and recommendations.
-    Planning: routes to the research steps.
+    Planning: routes to the parallel planning lanes.
     """
     intent = state.get("intent") or {}
     intent_type = intent.get("intent_type", "new_trip")
@@ -55,8 +66,46 @@ def choose_path(state: TripState) -> str:
     return "research"
 
 
+async def finalize_plan(state: TripState) -> dict:
+    """Join both planning lanes and attach the completed essentials block."""
+    plan = state.get("plan")
+    if not plan:
+        return {}
+
+    intent_type = (state.get("intent") or {}).get("intent_type", "new_trip")
+    essentials = state.get("essentials_data")
+    if essentials is None and intent_type != "new_trip":
+        # Component-only edits skip essentials research; keep the established block.
+        essentials = state.get("essentials") or plan.get("essentials")
+
+    return {
+        "plan": {**plan, "essentials": essentials},
+        "essentials": essentials,
+    }
+
+
+def build_trip_branch() -> StateGraph:
+    """Build the trip-plan branch: flights/hotels/weather then itinerary."""
+    branch = StateGraph(PlanBranchState, input_schema=PlanBranchInput)
+
+    branch.add_node("flights", find_flights)
+    branch.add_node("hotels", find_hotels)
+    branch.add_node("weather", check_weather)
+    branch.add_node("itinerary", plan_itinerary)
+
+    branch.add_edge(START, "flights")
+    branch.add_edge(START, "hotels")
+    branch.add_edge(START, "weather")
+    branch.add_edge("flights", "itinerary")
+    branch.add_edge("hotels", "itinerary")
+    branch.add_edge("weather", "itinerary")
+    branch.add_edge("itinerary", END)
+
+    return branch
+
+
 def build_graph() -> StateGraph:
-    """Build the uncompiled graph with dynamic conditional routing."""
+    """Build the uncompiled parent graph with dynamic conditional routing."""
 
     graph = StateGraph(TripState)
 
@@ -65,11 +114,10 @@ def build_graph() -> StateGraph:
     graph.add_node("check_quota", check_quota)
     graph.add_node("quick_reply", quick_reply)
     graph.add_node("advice", answer_question)
-    graph.add_node("research", research)
-    graph.add_node("flights", find_flights)
-    graph.add_node("hotels", find_hotels)
-    graph.add_node("weather", check_weather)
-    graph.add_node("synthesize", synthesize_plan)
+    graph.add_node("plan_start", plan_start)
+    graph.add_node("trip_plan", build_trip_branch().compile())
+    graph.add_node("essentials", research_essentials)
+    graph.add_node("finalize", finalize_plan)
 
     # 2. START always activates the router first
     graph.add_edge(START, "router")
@@ -84,7 +132,7 @@ def build_graph() -> StateGraph:
         {
             "quick_reply": "quick_reply",
             "advice": "advice",
-            "research": "research",
+            "research": "plan_start",
         },
     )
 
@@ -92,25 +140,22 @@ def build_graph() -> StateGraph:
     graph.add_edge("quick_reply", END)
     graph.add_edge("advice", END)
 
-    # 6. Planning: fan out to the research steps
-    graph.add_edge("research", "flights")
-    graph.add_edge("research", "hotels")
-    graph.add_edge("research", "weather")
+    # 6. Planning launches two concurrent lanes from the same superstep:
+    #    - trip_plan: flights/hotels/weather -> itinerary
+    #    - essentials: runs for the whole duration of the trip-plan lane
+    graph.add_edge("plan_start", "trip_plan")
+    graph.add_edge("plan_start", "essentials")
 
-    # 7. The synthesize node needs flights, hotels, and weather. It runs the
-    #    itinerary and essentials agents concurrently inside one node, so
-    #    essentials does not sit behind the research superstep barrier.
-    graph.add_edge("flights", "synthesize")
-    graph.add_edge("hotels", "synthesize")
-    graph.add_edge("weather", "synthesize")
-
-    # 8. Synthesis finishes the run
-    graph.add_edge("synthesize", END)
+    # 7. Join both lanes: the parent superstep waits for both tasks, then
+    #    finalize attaches the essentials block to the finished plan.
+    graph.add_edge("trip_plan", "finalize")
+    graph.add_edge("essentials", "finalize")
+    graph.add_edge("finalize", END)
 
     return graph
 
 
 @lru_cache(maxsize=1)
 def get_travel_graph():
-    """Compile the graph with the in-memory checkpointer."""
+    """Compile the graph with the active checkpointer."""
     return build_graph().compile(checkpointer=get_checkpointer())
