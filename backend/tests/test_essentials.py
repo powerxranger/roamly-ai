@@ -142,13 +142,11 @@ class TestResearchEssentials(unittest.TestCase):
             result["essentials_data"]["emergency_note"],
         )
 
-    def test_preserves_existing_essentials_when_llm_fails(self):
+    def test_edit_itinerary_reuses_existing_essentials(self):
         existing = {
             "phrases": [{"local": "こんにちは", "english": "Hello"}],
             "connectivity": {"transit_card": "ICOCA"},
         }
-        llm = MagicMock()
-        llm.ainvoke = AsyncMock(side_effect=RuntimeError("LLM offline"))
 
         state = {
             "destination": "Kyoto",
@@ -156,11 +154,32 @@ class TestResearchEssentials(unittest.TestCase):
             "plan": {"essentials": existing},
         }
 
-        with patch("src.agents.essentials.tavily_mcp_search", new=AsyncMock(return_value="")), \
+        with patch("src.agents.essentials.tavily_mcp_search", new=AsyncMock()) as search, \
+             patch("src.agents.essentials.get_structured_llm") as llm:
+            result = asyncio.run(research_essentials(state))
+
+        self.assertEqual(result, {"essentials_data": existing})
+        search.assert_not_awaited()
+        llm.assert_not_called()
+
+    def test_legacy_edit_without_essentials_researches_once(self):
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=_essentials_payload())
+
+        async def fake_search(query: str, **options) -> str:
+            return "Travel practical guidance and official emergency numbers: 110, 119."
+
+        state = {
+            "destination": "Kyoto",
+            "intent": {"intent_type": "edit_itinerary", "needs_itinerary": True},
+        }
+
+        with patch("src.agents.essentials.tavily_mcp_search", new=fake_search), \
              patch("src.agents.essentials.get_structured_llm", return_value=llm):
             result = asyncio.run(research_essentials(state))
 
-        self.assertEqual(result["essentials_data"], existing)
+        self.assertIn("essentials_data", result)
+        self.assertEqual(result["llm_calls"], 1)
 
     def test_returns_empty_when_llm_fails_without_existing(self):
         llm = MagicMock()

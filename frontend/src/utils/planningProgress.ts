@@ -124,7 +124,8 @@ function planningTasks(event: StreamEvent): PlannerTask[] {
   if (isActivated(event.needs_weather)) {
     tasks.push({ ...WEATHER_STEP, status: 'in_progress' });
   }
-  // Essentials run with a full plan; component-only edits keep the existing block.
+  // Essentials run with a fresh plan; itinerary and component edits keep the
+  // existing block, which the backend reports as needs_essentials=false.
   if (isActivated(event.needs_essentials ?? event.needs_itinerary)) {
     tasks.push({ ...ESSENTIALS_STEP, status: 'in_progress' });
   }

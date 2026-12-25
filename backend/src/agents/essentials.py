@@ -45,9 +45,15 @@ async def research_essentials(state: TripState) -> dict:
     intent = state.get("intent") or {}
     intent_type = intent.get("intent_type", "new_trip")
 
-    # Essentials are part of a full plan. Component-only edits keep the existing block.
+    # Component-only edits and itinerary edits are for an established trip and
+    # keep its researched block. Re-running two live searches and the long
+    # synthesis call on every edit made edits slower than a full new plan.
     if not intent.get("needs_itinerary", True):
         return {}
+
+    existing = state.get("essentials_data") or (state.get("plan") or {}).get("essentials")
+    if intent_type != "new_trip" and existing:
+        return {"essentials_data": existing}
 
     destination = state.get("destination") or state.get("query", "")
     origin = state.get("origin") or intent.get("origin") or ""
@@ -66,8 +72,6 @@ async def research_essentials(state: TripState) -> dict:
             search_depth="fast",
         ),
     )
-
-    existing = state.get("essentials_data") or (state.get("plan") or {}).get("essentials")
 
     try:
         structured_llm = get_structured_llm(
