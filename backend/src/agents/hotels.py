@@ -13,6 +13,7 @@ from src.utils.llm_calls import count_llm_calls
 
 async def find_hotels(state: TripState):
     intent = state.get("intent") or {}
+    intent_type = intent.get("intent_type", "new_trip")
     existing_model = state.get("hotel_data")
     existing_hotels = state.get("hotels", "")
 
@@ -55,7 +56,7 @@ async def find_hotels(state: TripState):
         hotels = result.hotels
 
     except Exception as e:
-        if existing_model:
+        if existing_model and intent_type != "new_trip":
             hotels = [Hotel(**h) for h in existing_model]
         else:
             raise RuntimeError(f"Hotels failed to research accommodations for '{destination}': {e}") from e

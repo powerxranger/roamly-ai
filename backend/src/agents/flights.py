@@ -13,6 +13,7 @@ from src.utils.llm_calls import count_llm_calls
 
 async def find_flights(state: TripState):
     intent = state.get("intent") or {}
+    intent_type = intent.get("intent_type", "new_trip")
     existing_model = state.get("flight_data")
 
     # Skip when the router decided transit is not needed
@@ -77,7 +78,7 @@ async def find_flights(state: TripState):
             flight_info.airport_to_destination_transit = None
 
     except Exception as e:
-        if existing_model:
+        if existing_model and intent_type != "new_trip":
             flight_info = TransitInfo(**existing_model)
         else:
             raise RuntimeError(f"Flights failed to research flight routes for '{destination}': {e}") from e
