@@ -9,14 +9,14 @@ interface SamplePromptsProps {
 const SAMPLE_PROMPTS = [
   {
     title: 'Paris Romantic Escape',
-    query: 'Plan a 5-day romantic trip to Paris from New York in April for a couple, mid-range budget around $2,800, boutique hotel, cafés, museums, and a Seine evening cruise.',
+    query: 'Plan a 5-day romantic trip to Paris from New York in April for a couple, mid-range budget around $2,800 total for the couple, boutique hotel, cafés, museums, and a Seine evening cruise.',
     emoji: '🗼',
     tag: 'Romantic',
     image: '/postcards/paris.jpg',
   },
   {
     title: 'Thailand Island Escape',
-    query: 'Plan a 10-day Thailand trip from Sydney in February for two people, mid-range budget around $2,000, Bangkok, Phuket, and Koh Lanta, with beaches, street food, and island hopping.',
+    query: 'Plan a 10-day Thailand trip from Sydney in February for two people, mid-range budget around $2,000 total for two, Bangkok, Phuket, and Koh Lanta, with beaches, street food, and island hopping.',
     emoji: '🏝️',
     tag: 'Coastal',
     image: '/postcards/thailand.jpg',
