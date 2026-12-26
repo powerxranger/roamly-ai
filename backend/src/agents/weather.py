@@ -32,6 +32,42 @@ _RELATIVE_WINDOW_TERMS = (
     "this week",
     "next few days",
 )
+_SEASON_WORDS = (
+    "spring",
+    "summer",
+    "autumn",
+    "fall",
+    "winter",
+    "monsoon",
+    "rainy season",
+    "dry season",
+)
+_CONCRETE_RELATIVE_TERMS = _RELATIVE_WINDOW_TERMS + (
+    "next week",
+    "next weekend",
+    "next month",
+)
+
+
+def _has_concrete_timeline(timeline: str) -> bool:
+    """True when the timeline names a date, month, season, or relative window.
+
+    Bare duration words such as "weekend" (from "3-day weekend") are not dates.
+    Treating them as dates makes live search return this week's forecast, so the
+    plan ends up describing a season the traveler never mentioned.
+    """
+    if not timeline:
+        return False
+    text = timeline.lower()
+    if re.search(r"\b(19|20)\d{2}\b", text):
+        return True
+    if re.search(r"\b\d{4}-\d{2}-\d{2}\b", text):
+        return True
+    if any(re.search(rf"\b{re.escape(name)}\b", text) for name in _MONTH_NAMES):
+        return True
+    if any(word in text for word in _SEASON_WORDS):
+        return True
+    return any(term in text for term in _CONCRETE_RELATIVE_TERMS)
 
 
 def _forecast_covers_timeline(timeline: str, forecast_dates: list[str]) -> bool:
@@ -132,7 +168,8 @@ async def check_weather(state: TripState):
     if not city:
         raise RuntimeError("Weather requires a destination or primary city to retrieve weather data.")
 
-    timeline = intent.get("travel_dates") or state.get("travel_dates") or ""
+    raw_timeline = intent.get("travel_dates") or state.get("travel_dates") or ""
+    timeline = raw_timeline if _has_concrete_timeline(raw_timeline) else ""
     weather_data = ""
     weather_source = ""
     data_note = ""
@@ -262,6 +299,8 @@ async def check_weather(state: TripState):
             data_note=data_note,
             weather_data=weather_data,
         )
+        # timeline is empty for vague duration words like "weekend", so the
+        # plan stores no timeline instead of an invented season.
 
         weather_plan: Weather = await structured_llm.ainvoke([
             SystemMessage(content="You are an expert travel assistant. Analyze the meteorological data and emit structured climate metrics and tailored packing recommendations for the specified timeline."),

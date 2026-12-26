@@ -5,7 +5,11 @@ import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from src.agents.prompts import HOTELS_PROMPT, ITINERARY_PROMPT, WEATHER_PROMPT
-from src.agents.weather import _forecast_covers_timeline, check_weather
+from src.agents.weather import (
+    _forecast_covers_timeline,
+    _has_concrete_timeline,
+    check_weather,
+)
 from src.models.trip import Weather
 
 
@@ -39,6 +43,17 @@ class ForecastWindowTests(unittest.TestCase):
     def test_missing_dates_do_not_use_forecast(self):
         self.assertFalse(_forecast_covers_timeline("", ["2026-11-12"]))
         self.assertFalse(_forecast_covers_timeline("Not specified", ["2026-11-12"]))
+
+    def test_vague_duration_words_are_not_concrete_timelines(self):
+        self.assertFalse(_has_concrete_timeline("weekend"))
+        self.assertFalse(_has_concrete_timeline("long weekend"))
+        self.assertFalse(_has_concrete_timeline(""))
+        self.assertTrue(_has_concrete_timeline("late spring"))
+        self.assertTrue(_has_concrete_timeline("April"))
+        self.assertTrue(_has_concrete_timeline("July 2027"))
+        self.assertTrue(_has_concrete_timeline("May 10 to May 15"))
+        self.assertTrue(_has_concrete_timeline("this weekend"))
+        self.assertTrue(_has_concrete_timeline("next weekend"))
 
 
 def _weather_llm() -> MagicMock:
@@ -141,6 +156,50 @@ class WeatherSeasonalRoutingTests(unittest.TestCase):
         self.assertNotIn("Daytime: 8.0°C", prompt)
         self.assertIn("by month", search.await_args.args[0])
 
+    def test_vague_weekend_uses_undated_seasonal_guidance(self):
+        state = {
+            "destination": "Rome",
+            "travel_dates": "weekend",
+            "intent": {
+                "primary_city": "Rome",
+                "needs_weather": True,
+                "travel_dates": "weekend",
+            },
+            "llm_calls": 0,
+        }
+        forecast = {
+            "daily_forecast": [
+                {
+                    "date": "2026-12-27",
+                    "day": "Sunday",
+                    "temp_max": 9.0,
+                    "temp_min": 3.0,
+                    "weather": "Rain",
+                    "humidity": 85,
+                    "rain_probability": 80,
+                },
+            ]
+        }
+        llm = _weather_llm()
+        search = AsyncMock(
+            return_value="Rome climate by month: mild springs, hot summers, cool winters."
+        )
+        with patch(
+            "src.agents.weather.forecast_mcp_search",
+            new=AsyncMock(return_value=forecast),
+        ), patch("src.agents.weather.tavily_mcp_search", new=search), patch(
+            "src.agents.weather.get_structured_llm", return_value=llm
+        ):
+            result = asyncio.run(check_weather(state))
+
+        self.assertEqual(result["weather_data"]["source"], "live_search")
+        self.assertIsNone(result["weather_data"]["timeline"])
+        prompt = llm.ainvoke.await_args.args[0][1].content
+        self.assertIn("NO TRAVEL DATES", prompt)
+        self.assertIn("Not specified", prompt)
+        self.assertNotIn("Daytime: 9.0°C", prompt)
+        self.assertIn("by month", search.await_args.args[0])
+
     def test_live_forecast_is_used_when_dates_match_window(self):
         state = {
             "destination": "Tokyo",
@@ -194,6 +253,13 @@ class QualityPromptGuardTests(unittest.TestCase):
         self.assertIn("cherry blossoms peak late March to early April", ITINERARY_PROMPT)
         self.assertIn("Total for 2 travelers", ITINERARY_PROMPT)
         self.assertIn("compact itemized breakdown", ITINERARY_PROMPT)
+        self.assertIn(
+            "Use ONE currency for the total and every component", ITINERARY_PROMPT
+        )
+        self.assertIn(
+            "the itemized components must sum exactly to the stated total",
+            ITINERARY_PROMPT,
+        )
         self.assertIn(
             "Never quote a total that the listed hotels and transit make impossible",
             ITINERARY_PROMPT,
