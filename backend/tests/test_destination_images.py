@@ -112,13 +112,17 @@ class DestinationImageTests(unittest.TestCase):
             "query": {
                 "pages": [
                     {
-                        "title": "Maldives",
-                        "images": [
-                            {"title": "File:Flag of Maldives.svg"},
-                            {"title": "File:Maldives location map.svg"},
-                            {"title": "File:Addu City, Maldives (Unsplash UWCIzF2gkdg).jpg"},
-                        ],
-                    }
+                        "title": "File:Flag of Maldives.svg",
+                        "imageinfo": [{"width": 1000, "height": 600, "mime": "image/svg+xml"}],
+                    },
+                    {
+                        "title": "File:Maldives location map.svg",
+                        "imageinfo": [{"width": 1000, "height": 600, "mime": "image/svg+xml"}],
+                    },
+                    {
+                        "title": "File:Addu City, Maldives (Unsplash UWCIzF2gkdg).jpg",
+                        "imageinfo": [{"width": 1600, "height": 1067, "mime": "image/jpeg"}],
+                    },
                 ]
             }
         }
@@ -137,17 +141,66 @@ class DestinationImageTests(unittest.TestCase):
         self.assertEqual(image["credit"], "Wikimedia Commons")
         self.assertIn("File:Addu_City", image["credit_url"])
 
+    def test_page_image_fallback_prefers_landscape_photo(self):
+        data = {
+            "query": {
+                "pages": [
+                    {
+                        "title": "File:Portrait view.jpg",
+                        "imageinfo": [{"width": 900, "height": 1400, "mime": "image/jpeg"}],
+                    },
+                    {
+                        "title": "File:Small landscape.jpg",
+                        "imageinfo": [{"width": 500, "height": 300, "mime": "image/jpeg"}],
+                    },
+                    {
+                        "title": "File:Wide landscape.jpg",
+                        "imageinfo": [{"width": 1600, "height": 900, "mime": "image/jpeg"}],
+                    },
+                ]
+            }
+        }
+        with patch("src.clients.destination_images._wiki_get", return_value=data):
+            image = _page_image_fallback("Example")
+
+        self.assertIsNotNone(image)
+        assert image is not None
+        self.assertIn("Wide_landscape.jpg", image["url"])
+
+    def test_page_image_fallback_uses_portrait_when_no_landscape_available(self):
+        data = {
+            "query": {
+                "pages": [
+                    {
+                        "title": "File:Tall monument.jpg",
+                        "imageinfo": [{"width": 900, "height": 1400, "mime": "image/jpeg"}],
+                    },
+                ]
+            }
+        }
+        with patch("src.clients.destination_images._wiki_get", return_value=data):
+            image = _page_image_fallback("Example")
+
+        self.assertIsNotNone(image)
+        assert image is not None
+        self.assertIn("Tall_monument.jpg", image["url"])
+
     def test_page_image_fallback_returns_none_when_only_low_quality_images(self):
         data = {
             "query": {
                 "pages": [
                     {
-                        "title": "Example",
-                        "images": [
-                            {"title": "File:Flag of Example.svg"},
-                            {"title": "File:Example logo.png"},
-                        ],
-                    }
+                        "title": "File:Flag of Example.svg",
+                        "imageinfo": [{"width": 1000, "height": 600, "mime": "image/svg+xml"}],
+                    },
+                    {
+                        "title": "File:Example logo.png",
+                        "imageinfo": [{"width": 800, "height": 400, "mime": "image/png"}],
+                    },
+                    {
+                        "title": "File:Tiny icon.jpg",
+                        "imageinfo": [{"width": 200, "height": 150, "mime": "image/jpeg"}],
+                    },
                 ]
             }
         }
