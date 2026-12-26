@@ -56,6 +56,8 @@ export const App: React.FC = () => {
   const backendReady = isOnline === true;
 
   const chatBottomRef = useRef<HTMLDivElement>(null);
+  const followUpInputRef = useRef<HTMLInputElement>(null);
+  const shouldFocusInputRef = useRef(false);
   const hydratedRef = useRef(false);
   const hydrationFailedRef = useRef(false);
   const activeRequestRef = useRef<AbortController | null>(null);
@@ -317,6 +319,14 @@ export const App: React.FC = () => {
     }
   }, [messages.length, isProcessing, pipelineVisible]);
 
+  // After an answer lands, put the cursor back in the follow-up box so the
+  // user can keep the conversation going without reaching for the mouse.
+  useEffect(() => {
+    if (isProcessing || !shouldFocusInputRef.current) return;
+    shouldFocusInputRef.current = false;
+    followUpInputRef.current?.focus({ preventScroll: true });
+  }, [isProcessing, messages.length]);
+
   const handleResetTrip = () => {
     // Cancel the in-flight request first so its late answer cannot land in the
     // new, empty trip (and so the loading state clears immediately).
@@ -395,6 +405,8 @@ export const App: React.FC = () => {
       };
 
       setMessages(prev => [...prev, newAssistantMessage]);
+      // Return the user straight to the composer for a follow-up.
+      shouldFocusInputRef.current = true;
 
     } catch (err: unknown) {
       // Cancelled requests are expected when starting a new trip or opening
@@ -738,6 +750,7 @@ export const App: React.FC = () => {
             className="flex items-center gap-2 rounded-full border border-line bg-cream p-2 shadow-paper transition focus-within:ring-2 focus-within:ring-terracotta/20 sm:p-2.5"
           >
             <input
+              ref={followUpInputRef}
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
