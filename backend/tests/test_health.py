@@ -15,6 +15,39 @@ def _pings(trips: bool = True, checkpoints: bool = True):
 
 
 class StorageHealthTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self._cache_stats = patch(
+            "main.search_cache_stats",
+            new=AsyncMock(return_value={"backend": "sqlite", "entries": 3}),
+        )
+        self._cache_stats.start()
+        self.addCleanup(self._cache_stats.stop)
+
+    async def test_ok_when_healthy_and_reports_search_cache(self):
+        trips_ping, checkpoints_ping = _pings()
+        with patch("main.get_trips_backend", return_value="postgres"), patch(
+            "main.get_checkpointer_backend", return_value="postgres"
+        ), trips_ping, checkpoints_ping:
+            response = await main.health_check()
+
+        self.assertEqual(response.status_code, 200)
+        body = json.loads(response.body)
+        self.assertEqual(body["cache"], {"backend": "sqlite", "entries": 3})
+
+    async def test_cache_stats_failure_does_not_degrade_health(self):
+        trips_ping, checkpoints_ping = _pings()
+        with patch("main.get_trips_backend", return_value="postgres"), patch(
+            "main.get_checkpointer_backend", return_value="postgres"
+        ), trips_ping, checkpoints_ping, patch(
+            "main.search_cache_stats",
+            new=AsyncMock(side_effect=RuntimeError("cache down")),
+        ):
+            response = await main.health_check()
+
+        self.assertEqual(response.status_code, 200)
+        body = json.loads(response.body)
+        self.assertEqual(body["cache"], {"backend": "unknown", "entries": 0})
+
     async def test_ok_when_both_stores_ping(self):
         trips_ping, checkpoints_ping = _pings()
         with patch("main.get_trips_backend", return_value="sqlite"), patch(

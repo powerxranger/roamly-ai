@@ -82,9 +82,14 @@ async def init_search_cache(
                 pass
         return None
 
+    try:
+        count = await _unexpired_count(conn)
+        await conn.commit()
+    except Exception:
+        count = 0
     _connection = conn
     _lock = asyncio.Lock()
-    print("[SearchCache] Ready")
+    print(f"[SearchCache] Ready ({conn.dialect}, {count} unexpired entries)")
     return _connection
 
 
@@ -128,6 +133,40 @@ def _row_values(row: Any) -> tuple[str, int]:
     if isinstance(row, dict):
         return str(row["result_json"]), int(row["expires_at"])
     return str(row[0]), int(row[1])
+
+
+def _row_total(row: Any) -> int:
+    if row is None:
+        return 0
+    try:
+        return int(row["total"])
+    except Exception:
+        return int(row[0])
+
+
+async def _unexpired_count(conn: StoreConnection) -> int:
+    cursor = await conn.execute(
+        "SELECT COUNT(*) AS total FROM search_cache WHERE expires_at >= ?",
+        (int(time.time()),),
+    )
+    row = await cursor.fetchone()
+    await cursor.close()
+    return _row_total(row)
+
+
+async def search_cache_stats() -> dict[str, Any]:
+    """Report the active cache backend and number of unexpired entries."""
+    conn = await _ensure_cache()
+    if conn is None:
+        return {"backend": "disabled", "entries": 0}
+    try:
+        async with _get_lock():
+            count = await _unexpired_count(conn)
+            await conn.rollback()
+        return {"backend": conn.dialect, "entries": count}
+    except Exception as exc:
+        print(f"[SearchCache] Stats failed: {exc}")
+        return {"backend": conn.dialect, "entries": 0}
 
 
 async def get_cached_search(query: str, payload: dict[str, Any]) -> Any | None:

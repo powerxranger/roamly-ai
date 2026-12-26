@@ -17,6 +17,7 @@ from src.clients.checkpointer import (
     ping_checkpointer,
 )
 from src.clients.destination_images import fetch_destination_image_details
+from src.db.search_cache import search_cache_stats
 from src.db.trips import (
     close_trips_db,
     create_guest_user,
@@ -232,6 +233,14 @@ async def _ping_ok(ping) -> bool:
         return False
 
 
+async def _search_cache_health() -> dict[str, object]:
+    """Report the search-cache backend and persisted entry count (best effort)."""
+    try:
+        return await asyncio.wait_for(search_cache_stats(), timeout=5)
+    except Exception:
+        return {"backend": "unknown", "entries": 0}
+
+
 async def _storage_health() -> tuple[dict[str, str], dict[str, bool], bool]:
     """Return the active storage backends, their live ping, and usability."""
     storage = {
@@ -331,6 +340,7 @@ async def health_check():
             "ready": is_ready,
             "storage": storage,
             "database": database,
+            "cache": await _search_cache_health(),
             "missing": [] if is_ready else ["DEEPSEEK_API_KEY or GEMINI_API_KEY"],
         },
     )

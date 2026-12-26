@@ -124,6 +124,33 @@ class SearchCacheTests(unittest.TestCase):
 
         self.run_scenario(scenario)
 
+    def test_stats_report_backend_and_unexpired_entries(self) -> None:
+        call = AsyncMock(return_value=NORMAL)
+
+        async def scenario() -> None:
+            self.assertEqual(
+                await search_cache.search_cache_stats(),
+                {"backend": "sqlite", "entries": 0},
+            )
+            with patch.object(web_search._server, "call", new=call):
+                await web_search.tavily_mcp_search("Rome hotels")
+                await web_search.tavily_mcp_search("Rome restaurants")
+            self.assertEqual(
+                await search_cache.search_cache_stats(),
+                {"backend": "sqlite", "entries": 2},
+            )
+            # Expired entries drop out of the reported count.
+            with patch(
+                "src.db.search_cache.time.time",
+                return_value=time.time() + 10 * 86400,
+            ):
+                self.assertEqual(
+                    await search_cache.search_cache_stats(),
+                    {"backend": "sqlite", "entries": 0},
+                )
+
+        self.run_scenario(scenario)
+
     def test_cache_outage_never_breaks_search(self) -> None:
         call = AsyncMock(return_value=NORMAL)
 
