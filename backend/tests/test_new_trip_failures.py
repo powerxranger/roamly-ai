@@ -157,6 +157,8 @@ class NewTripFailureReuseTests(unittest.TestCase):
         ), patch(
             "src.agents.weather.tavily_mcp_search",
             new=AsyncMock(side_effect=RuntimeError("search down")),
+        ), patch(
+            "src.agents.weather.get_structured_llm", return_value=_failing_llm()
         ):
             with self.assertRaises(RuntimeError):
                 asyncio.run(check_weather(state))

@@ -435,7 +435,7 @@ class Weather(BaseModel):
         default_factory=list,
         description="4 to 6 short packing items (2 to 6 words each) with no parenthetical explanations",
     )
-    source: Optional[str] = Field(default=None, description="Data source: 'openweather' or 'live_search'")
+    source: Optional[str] = Field(default=None, description="Data source: 'openweather', 'live_search', or 'general_guidance'")
 
     @field_validator("packing_list", mode="before")
     @classmethod

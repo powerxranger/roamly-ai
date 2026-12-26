@@ -346,6 +346,95 @@ class WeatherSeasonalRoutingTests(unittest.TestCase):
         self.assertIn("hanami time", prompt)
         self.assertIn("hanami time", search.await_args.args[0])
 
+    def test_weather_falls_back_to_general_guidance_when_search_unavailable(self):
+        state = {
+            "destination": "New York City",
+            "travel_dates": "October",
+            "intent": {
+                "primary_city": "New York City",
+                "needs_weather": True,
+                "travel_dates": "October",
+                "timeline_precision": "month",
+            },
+            "llm_calls": 0,
+        }
+        llm = _weather_llm()
+        search = AsyncMock(
+            side_effect=RuntimeError(
+                "Tavily search unavailable: Search failed (status 432)"
+            )
+        )
+        with patch(
+            "src.agents.weather.forecast_mcp_search",
+            new=AsyncMock(return_value={"daily_forecast": []}),
+        ), patch("src.agents.weather.tavily_mcp_search", new=search), patch(
+            "src.agents.weather.get_structured_llm", return_value=llm
+        ):
+            result = asyncio.run(check_weather(state))
+
+        self.assertEqual(result["weather_data"]["source"], "general_guidance")
+        self.assertEqual(result["weather_data"]["timeline"], "October")
+        prompt = llm.ainvoke.await_args.args[0][1].content
+        self.assertIn("NO LIVE SOURCE AVAILABLE", prompt)
+        self.assertIn("October", prompt)
+        self.assertNotIn("usage limit", prompt.lower())
+        self.assertNotIn("status 432", prompt)
+        self.assertIn("General seasonal guidance", result["weather"])
+
+    def test_empty_weather_output_is_retried_once(self):
+        state = {
+            "destination": "Rome",
+            "travel_dates": "May 10 to May 15",
+            "intent": {
+                "primary_city": "Rome",
+                "needs_weather": True,
+                "travel_dates": "May 10 to May 15",
+                "timeline_precision": "exact",
+            },
+            "llm_calls": 0,
+        }
+        llm = _weather_llm()
+        valid = llm.ainvoke.return_value
+        empty_weather = Weather()  # every field left at its default (empty)
+        llm.ainvoke = AsyncMock(side_effect=[empty_weather, valid])
+        with patch(
+            "src.agents.weather.forecast_mcp_search",
+            new=AsyncMock(return_value={"daily_forecast": []}),
+        ), patch(
+            "src.agents.weather.tavily_mcp_search",
+            new=AsyncMock(return_value="Rome in May: warm, 20-25°C."),
+        ), patch("src.agents.weather.get_structured_llm", return_value=llm):
+            result = asyncio.run(check_weather(state))
+
+        self.assertEqual(llm.ainvoke.await_count, 2)
+        self.assertEqual(result["weather_data"]["source"], "live_search")
+        self.assertEqual(result["weather_data"]["temperature"], "18°C - 25°C")
+
+    def test_empty_weather_output_twice_raises_on_new_trip(self):
+        state = {
+            "destination": "Rome",
+            "travel_dates": "October",
+            "intent": {
+                "primary_city": "Rome",
+                "needs_weather": True,
+                "travel_dates": "October",
+                "timeline_precision": "month",
+            },
+            "llm_calls": 0,
+        }
+        llm = _weather_llm()
+        llm.ainvoke = AsyncMock(side_effect=[Weather(), Weather()])
+        with patch(
+            "src.agents.weather.forecast_mcp_search",
+            new=AsyncMock(return_value={"daily_forecast": []}),
+        ), patch(
+            "src.agents.weather.tavily_mcp_search",
+            new=AsyncMock(return_value="Rome in October: mild."),
+        ), patch("src.agents.weather.get_structured_llm", return_value=llm):
+            with self.assertRaises(RuntimeError):
+                asyncio.run(check_weather(state))
+        self.assertEqual(llm.ainvoke.await_count, 2)
+
     def test_live_forecast_is_used_when_dates_match_window(self):
         state = {
             "destination": "Tokyo",
@@ -560,6 +649,10 @@ class QualityPromptGuardTests(unittest.TestCase):
         self.assertIn("ONE short phrase or sentence (max ~12 words)", WEATHER_PROMPT)
         self.assertIn("ONE concise travel-window sentence (max ~20 words)", WEATHER_PROMPT)
         self.assertIn("4 to 6 short packing items", WEATHER_PROMPT)
+        self.assertIn("NO LIVE SOURCE AVAILABLE", WEATHER_PROMPT)
+        self.assertIn(
+            "Never mention search errors, quotas, or outages", WEATHER_PROMPT
+        )
 
     def test_prompts_keep_plan_copy_compact(self):
         self.assertIn("Keep this field to one compact line", ITINERARY_PROMPT)

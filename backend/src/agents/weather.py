@@ -145,6 +145,15 @@ def _forecast_covers_timeline(timeline: str, forecast_dates: list[str]) -> bool:
     return True
 
 
+def _has_weather_content(plan: Weather) -> bool:
+    """True when the structured weather output has usable traveler-facing content."""
+    return bool(
+        (plan.forecast_summary or "").strip()
+        or (plan.temperature or "").strip()
+        or (plan.current_conditions or "").strip()
+    )
+
+
 def _parse_weather_data(raw: Any) -> dict:
     if isinstance(raw, dict):
         return raw
@@ -308,9 +317,37 @@ async def check_weather(state: TripState):
                     "messages": [AIMessage(content="Preserved existing weather data.")],
                     "llm_calls": count_llm_calls(0),
                 }
-            raise RuntimeError(
-                f"Weather failed to retrieve weather data for '{city}': {e}"
-            ) from e
+            # Live climate research is unavailable (for example the search plan
+            # quota is exhausted). Fall back to clearly-labelled general
+            # seasonal guidance from model knowledge; never present it as a
+            # dated forecast and never leak the outage into traveler-facing text.
+            print(
+                f"[Weather] Live climate search unavailable for '{city}' ({e}). "
+                "Using general seasonal guidance."
+            )
+            if timeline:
+                header = (
+                    f"NO LIVE SOURCE AVAILABLE for {city} (travel timeline: {timeline}). "
+                    "The live climate lookup failed, so provide widely known typical "
+                    "seasonal conditions for this destination and season from general "
+                    "knowledge."
+                )
+            else:
+                header = (
+                    f"NO LIVE SOURCE AVAILABLE for {city} (no travel dates were "
+                    "provided). Provide general seasonal guidance from general "
+                    "knowledge without assuming a specific month."
+                )
+            weather_data = header
+            data_note = (
+                "NO LIVE SOURCE AVAILABLE: the live climate lookup failed. Provide "
+                "widely known general seasonal expectations for this destination and "
+                "season from general knowledge, labelled as general seasonal guidance "
+                "rather than a dated forecast. If no dates were given, give general "
+                "seasonal guidance without assuming a season. Never mention search "
+                "errors or outages in traveler-facing text."
+            )
+            weather_source = "general_guidance"
 
     # Single structured LLM call to build the Weather
     try:
@@ -326,10 +363,20 @@ async def check_weather(state: TripState):
         # timeline is empty for vague duration words like "weekend", so the
         # plan stores no timeline instead of an invented season.
 
-        weather_plan: Weather = await structured_llm.ainvoke([
+        messages = [
             SystemMessage(content="You are an expert travel assistant. Analyze the meteorological data and emit structured climate metrics and tailored packing recommendations for the specified timeline."),
             HumanMessage(content=prompt),
-        ])
+        ]
+        weather_plan: Weather = await structured_llm.ainvoke(messages)
+        if not _has_weather_content(weather_plan):
+            # Structured outputs occasionally come back all-null (for example
+            # when strict grounding meets unusable source text). Retry once
+            # before treating it as a failure.
+            weather_plan = await structured_llm.ainvoke(messages)
+        if not _has_weather_content(weather_plan):
+            raise RuntimeError(
+                f"Weather model returned no usable guidance for '{city}'."
+            )
         weather_plan.timeline = timeline or None
         weather_plan.source = weather_source
 
@@ -340,7 +387,12 @@ async def check_weather(state: TripState):
             raise RuntimeError(f"Weather failed to structure weather plan for '{city}': {e}") from e
 
     model_dict = weather_plan.model_dump()
-    source_label = "OpenWeather API" if "openweather" in weather_source else "Live Web Search (Tavily)"
+    if "openweather" in weather_source:
+        source_label = "OpenWeather API"
+    elif weather_source == "general_guidance":
+        source_label = "General seasonal guidance"
+    else:
+        source_label = "Live Web Search (Tavily)"
     timeline_header = f"Travel Timeline: {timeline}\n" if timeline else ""
     formatted_text = (
         f"Data Source: {source_label}\n"

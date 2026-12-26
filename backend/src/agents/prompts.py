@@ -278,9 +278,10 @@ Meteorological and Climate Data:
 {weather_data}
 
 Rules:
-- Use ONLY the data above. Never invent, guess, or contradict temperatures, rain probabilities, or outlooks that are not supported by the data.
+- Use ONLY the data above when data is provided. Never invent, guess, or contradict temperatures, rain probabilities, or outlooks that are not supported by the data.
 - If the provenance says LIVE FORECAST, describe expected conditions for the travel dates.
 - If the provenance says SEASONAL CLIMATE GUIDANCE, describe typical conditions for that month or season; never present it as a daily forecast and do not cite a single specific date as a forecast.
+- If the provenance says NO LIVE SOURCE AVAILABLE, give widely known general seasonal expectations for the destination and stated month or season from general knowledge, clearly describing them as general seasonal guidance rather than a forecast. Never mention search errors, quotas, or outages in traveler-facing text.
 - If the travel timeline is not specified, give general seasonal guidance without assuming a month or season the traveler did not state. Do not open any field with a disclaimer like 'No travel dates were provided'.
 - Packing items must match the stated season and the temperatures in the data (no winter layers for warm months, no beachwear for cold months).
 - Keep every field short and scannable. No paragraphs, no repeating the same season's advice across fields, and no provenance or disclaimer sentences.
