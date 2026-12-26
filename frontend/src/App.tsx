@@ -59,6 +59,9 @@ export const App: React.FC = () => {
   const hydratedRef = useRef(false);
   const hydrationFailedRef = useRef(false);
   const activeRequestRef = useRef<AbortController | null>(null);
+  // Until the backend has answered once, a failed health check means it is
+  // still cold-starting, not offline. Only report offline after being online.
+  const hasBeenOnlineRef = useRef(false);
 
   // Stop a stream that is still filling the previous conversation. Without
   // this, a request that finishes after "New Trip" appends its answer to the
@@ -251,10 +254,13 @@ export const App: React.FC = () => {
     try {
       const health = await checkHealth();
       const ready = health.ready && health.status === 'ok';
-      setIsOnline(ready);
+      if (ready) {
+        hasBeenOnlineRef.current = true;
+      }
+      setIsOnline(ready ? true : hasBeenOnlineRef.current ? false : null);
       return ready;
     } catch {
-      setIsOnline(false);
+      setIsOnline(hasBeenOnlineRef.current ? false : null);
       return false;
     }
   }, []);
@@ -401,8 +407,9 @@ export const App: React.FC = () => {
       if (err instanceof ApiError) {
         message = err.message;
         if ([0, 502, 503, 504].includes(err.status)) {
-          // The host may have spun down mid-request; re-check and wake it.
-          setIsOnline(false);
+          // The host may have spun down mid-request; show connecting while we
+          // re-check and wake it.
+          setIsOnline(null);
           setHealthNonce((nonce) => nonce + 1);
         }
       } else if (err instanceof Error) {
