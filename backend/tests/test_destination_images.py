@@ -61,9 +61,24 @@ class DestinationImageTests(unittest.TestCase):
         self.assertTrue(_is_low_quality("https://x/Flag_of_Japan.svg"))
         self.assertTrue(_is_low_quality("https://x/Map_of_Tokyo.png"))
         self.assertTrue(_is_low_quality("https://x/City_logo.jpg"))
+        self.assertTrue(_is_low_quality("https://x/Bali_marker.png"))
         self.assertFalse(_is_low_quality("https://x/Tokyo_skyline.jpg"))
         self.assertFalse(_is_low_quality("https://x/Seal_Beach.jpg"))
         self.assertFalse(_is_low_quality("https://x/Banner_Peak.jpg"))
+
+    def test_rejects_svg_derived_thumbnails(self):
+        # Wikipedia's pageimage for "Bali" is this locator marker, served as a
+        # double-extension thumbnail that Special:FilePath cannot resolve.
+        self.assertTrue(
+            _is_low_quality(
+                "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/"
+                "Bali_in_Indonesia_%28special_marker%29.svg/"
+                "960px-Bali_in_Indonesia_%28special_marker%29.svg.png"
+            )
+        )
+        self.assertTrue(_is_low_quality("https://x/Bali_in_Indonesia_(special_marker).svg"))
+        self.assertTrue(_is_low_quality("https://x/Flag_of_Japan.svg.png"))
+        self.assertFalse(_is_low_quality("https://x/Bali_panorama.jpg"))
 
     def test_keywords_keep_meaningful_topic_words(self):
         ramen = _keywords("Best ramen in Shinjuku")
