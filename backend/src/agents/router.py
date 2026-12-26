@@ -123,24 +123,56 @@ async def classify_intent(state: TripState) -> dict:
         existing_origin,
     )
 
-    # Never let planning proceed without a duration: the itinerary agent must
-    # use a traveler-chosen or derivable length, not a default 5/7-day guess.
-    if intent.intent_type == "new_trip" and not intent.duration_days:
+    # Never let planning proceed without a duration or a departure point:
+    # - the itinerary agent must use a traveler-chosen or derivable length,
+    #   not a default 5/7-day guess;
+    # - without an origin the transit research silently turns into a local
+    #   trip with no flights.
+    # The router prompt already asks the model to clarify both cases; enforce
+    # them in code so a missed LLM instruction cannot ship a plan built on an
+    # assumed starting city or trip length. Destination, origin, dates, and
+    # duration stay in state so the next reply can go straight to planning.
+    missing_duration = not intent.duration_days
+    missing_origin = not final_origin
+    if intent.intent_type == "new_trip" and (missing_duration or missing_origin):
         place = final_destination or "your trip"
-        intent_dict.update(
-            {
-                "intent_type": "needs_details",
-                "needs_flights": False,
-                "needs_hotels": False,
-                "needs_weather": False,
-                "needs_itinerary": False,
-                "duration_days": None,
-                "reply_message": (
-                    f"Happy to help you plan {place}! How many days are you "
-                    "thinking of staying?"
-                ),
-            }
-        )
+        if not final_destination:
+            reply = (
+                "Happy to help you plan your trip! Which destination and "
+                "departure city are you thinking of?"
+            )
+        elif missing_origin and missing_duration:
+            reply = (
+                f"Happy to help you plan your trip to {final_destination}! "
+                "Which city will you be traveling from, and how many days are "
+                "you thinking of staying?"
+            )
+        elif missing_origin:
+            days_hint = f"{intent.duration_days}-day "
+            reply = (
+                f"Happy to help you plan your {days_hint}trip to "
+                f"{final_destination}! Which city will you be traveling from, "
+                "or are you already there?"
+            )
+        else:
+            reply = (
+                f"Happy to help you plan {place}! How many days are you "
+                "thinking of staying?"
+            )
+
+        updates = {
+            "intent_type": "needs_details",
+            "needs_flights": False,
+            "needs_hotels": False,
+            "needs_weather": False,
+            "needs_itinerary": False,
+            "reply_message": reply,
+        }
+        if missing_duration:
+            updates["duration_days"] = None
+        if missing_origin:
+            updates["origin"] = None
+        intent_dict.update(updates)
 
     return {
         "intent": intent_dict,
