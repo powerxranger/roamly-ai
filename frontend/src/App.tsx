@@ -52,6 +52,9 @@ export const App: React.FC = () => {
   });
   const [isTripsOpen, setIsTripsOpen] = useState(false);
   const [healthNonce, setHealthNonce] = useState(0);
+  // While the stored trip is being fetched, hold a restoring state instead of
+  // flashing the landing hero and then swapping the user into the trip.
+  const [isRestoring, setIsRestoring] = useState<boolean>(() => threadId !== null);
 
   const backendReady = isOnline === true;
 
@@ -60,6 +63,8 @@ export const App: React.FC = () => {
   const shouldFocusInputRef = useRef(false);
   const hydratedRef = useRef(false);
   const hydrationFailedRef = useRef(false);
+  // Invalidates an in-flight trip fetch if the user resets or opens another trip.
+  const tripLoadSeqRef = useRef(0);
   const activeRequestRef = useRef<AbortController | null>(null);
   // Until the backend has answered once, a failed health check means it is
   // still cold-starting, not offline. Only report offline after being online.
@@ -106,14 +111,18 @@ export const App: React.FC = () => {
   );
 
   // Reopen a saved trip, restoring the full transcript rather than one turn.
-  const loadTrip = React.useCallback(async (tripThreadId: string) => {
+  // Resolves true when this load is still the latest one and handled the
+  // result, false when a newer load or a reset superseded it.
+  const loadTrip = React.useCallback(async (tripThreadId: string): Promise<boolean> => {
     // Opening another trip replaces the current conversation, so drop any
     // request still streaming into it.
     cancelActiveRequest();
     setIsProcessing(false);
+    const loadSeq = ++tripLoadSeqRef.current;
 
     try {
       const trip = await getTrip(tripThreadId);
+      if (loadSeq !== tripLoadSeqRef.current) return false;
 
       const turns =
         trip.messages && trip.messages.length > 0
@@ -201,11 +210,15 @@ export const App: React.FC = () => {
       setMessages(restoredMessages);
       setError(null);
       setIsTripsOpen(false);
+      setIsRestoring(false);
+      return true;
     } catch (err) {
+      if (loadSeq !== tripLoadSeqRef.current) return false;
       // A stored thread may not have a saved plan (e.g. a chat-only reply).
       if (err instanceof ApiError && err.status === 404) {
         setThreadId(null);
-        return;
+        setIsRestoring(false);
+        return true;
       }
       throw err;
     }
@@ -231,13 +244,16 @@ export const App: React.FC = () => {
 
     if (threadId) {
       hydrationFailedRef.current = true;
+      setIsRestoring(true);
       void loadTrip(threadId)
-        .then(() => {
-          hydrationFailedRef.current = false;
+        .then((current) => {
+          if (current) hydrationFailedRef.current = false;
         })
         .catch(() => {
           // Retried once health confirms the backend is awake.
         });
+    } else {
+      setIsRestoring(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -247,9 +263,13 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (isOnline !== true || !hydrationFailedRef.current || !threadId) return;
     hydrationFailedRef.current = false;
-    void loadTrip(threadId).catch(() => {
-      hydrationFailedRef.current = true;
-    });
+    void loadTrip(threadId)
+      .then((current) => {
+        if (current) hydrationFailedRef.current = false;
+      })
+      .catch(() => {
+        hydrationFailedRef.current = true;
+      });
   }, [isOnline, threadId, loadTrip]);
 
   const checkBackend = React.useCallback(async (): Promise<boolean> => {
@@ -331,6 +351,11 @@ export const App: React.FC = () => {
     // Cancel the in-flight request first so its late answer cannot land in the
     // new, empty trip (and so the loading state clears immediately).
     cancelActiveRequest();
+    // Abandon any in-flight restoration so its response cannot land after the
+    // user has chosen to start fresh.
+    tripLoadSeqRef.current += 1;
+    hydrationFailedRef.current = false;
+    setIsRestoring(false);
     setMessages([]);
     setError(null);
     setQuery('');
@@ -503,7 +528,31 @@ export const App: React.FC = () => {
         {/* ==================================================================== */}
         {/* SCENARIO A: INITIAL CENTERED HERO & INPUT (Clean, like ChatGPT/Perplexity) */}
         {/* ==================================================================== */}
-        {!hasStarted ? (
+        {isRestoring ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex w-full max-w-md mx-auto flex-col items-center justify-center gap-4 text-center animate-in fade-in duration-300"
+          >
+            <Loader2 className="h-6 w-6 animate-spin text-terracotta" aria-hidden="true" />
+            <div className="space-y-1.5">
+              <p className="font-display text-2xl font-semibold tracking-tight text-ink">
+                Restoring your trip…
+              </p>
+              <p className="text-sm text-muted">
+                Picking up where you left off. This can take a moment if the server is waking up.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleResetTrip}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-3.5 py-2 text-xs font-semibold text-ink shadow-paper transition hover:border-terracotta/40 hover:text-terracotta"
+            >
+              <PlusCircle className="h-3.5 w-3.5 text-terracotta" />
+              <span>Start a new trip</span>
+            </button>
+          </div>
+        ) : !hasStarted ? (
           <div className="w-full max-w-3xl mx-auto space-y-8 text-center animate-in fade-in zoom-in-95 duration-500">
 
             {/* Hero Brand & Headline */}
@@ -793,7 +842,7 @@ export const App: React.FC = () => {
       )}
 
       {/* Footer */}
-      {!hasStarted && (
+      {!hasStarted && !isRestoring && (
         <footer className="border-t border-line bg-paper/80 py-6 text-center text-xs text-muted print:hidden">
           <p>
             © {new Date().getFullYear()} Roamly. All rights reserved.
