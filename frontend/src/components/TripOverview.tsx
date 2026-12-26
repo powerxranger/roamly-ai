@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, Clock, CloudSun, Compass, Route, Wallet } from 'lucide-react';
 import { ParsedTripPlan } from '../types';
+import { splitBudgetSummary } from '../utils/budget';
 import { MarkdownRenderer } from './MarkdownRenderer';
 
 interface TripOverviewProps {
@@ -13,10 +14,11 @@ interface StatProps {
   icon: React.ReactNode;
   label: string;
   value?: string | null;
+  hint?: string | null;
   accent?: string;
 }
 
-const Stat: React.FC<StatProps> = ({ icon, label, value, accent = 'text-terracotta' }) => {
+const Stat: React.FC<StatProps> = ({ icon, label, value, hint, accent = 'text-terracotta' }) => {
   if (!value) return null;
 
   return (
@@ -26,11 +28,15 @@ const Stat: React.FC<StatProps> = ({ icon, label, value, accent = 'text-terracot
         <span>{label}</span>
       </div>
       <div className="mt-1 break-anywhere font-display text-lg font-semibold leading-snug text-ink">{value}</div>
+      {hint && (
+        <div className="mt-1 break-words text-[11px] leading-snug text-muted">{hint}</div>
+      )}
     </div>
   );
 };
 
 export const TripOverview: React.FC<TripOverviewProps> = ({ plan, printMode = false, onOpenItinerary }) => {
+  const budget = splitBudgetSummary(plan.estimatedBudget);
   return (
     <section className="print-avoid overflow-hidden rounded-2xl border border-line bg-cream shadow-paper">
       <div className="grid lg:grid-cols-[1.7fr_1fr] print:grid-cols-[1.7fr_1fr]">
@@ -72,7 +78,8 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ plan, printMode = fa
             <Stat
               icon={<Wallet className="h-3.5 w-3.5" />}
               label="Budget"
-              value={plan.estimatedBudget}
+              value={budget.total}
+              hint={budget.breakdown}
               accent="text-forest"
             />
             <Stat

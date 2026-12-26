@@ -419,10 +419,22 @@ class Weather(BaseModel):
     """Structured climate and packing recommendations."""
 
     timeline: Optional[str] = Field(default=None, description="The travel timeline or season evaluated")
-    current_conditions: Optional[str] = Field(default=None, description="Current or timeline atmospheric conditions")
-    temperature: Optional[str] = Field(default=None, description="Expected temperature range, e.g. '18°C - 24°C'")
-    forecast_summary: Optional[str] = Field(default=None, description="Weather forecast overview for the trip timeline")
-    packing_list: Optional[list[str]] = Field(default_factory=list, description="Recommended essentials to pack")
+    current_conditions: Optional[str] = Field(
+        default=None,
+        description="One short phrase (max ~12 words) on typical conditions, with no disclaimers",
+    )
+    temperature: Optional[str] = Field(
+        default=None,
+        description="Compact temperature range(s) only in Celsius, e.g. '18°C - 25°C' or '20°C - 35°C (dry); 26°C - 32°C (monsoon)'",
+    )
+    forecast_summary: Optional[str] = Field(
+        default=None,
+        description="One concise travel-window guidance sentence (max ~20 words)",
+    )
+    packing_list: Optional[list[str]] = Field(
+        default_factory=list,
+        description="4 to 6 short packing items (2 to 6 words each) with no parenthetical explanations",
+    )
     source: Optional[str] = Field(default=None, description="Data source: 'openweather' or 'live_search'")
 
     @field_validator("packing_list", mode="before")

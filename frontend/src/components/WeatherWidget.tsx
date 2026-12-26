@@ -35,7 +35,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
             Climate & preparation
           </span>
           <h3 className="break-words font-display text-2xl font-semibold tracking-tight text-ink">
-            Weather forecast & packing checklist
+            Weather & packing checklist
           </h3>
         </div>
       </div>
@@ -52,7 +52,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
                 </div>
                 <div className="min-w-0">
                   <h4 className="break-words font-display text-lg font-semibold tracking-tight text-ink">
-                    Seasonal climate outlook
+                    Climate outlook
                   </h4>
                   <p className="break-words text-xs text-muted">
                     What to expect in {destination}
@@ -76,7 +76,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
               {weather.currentConditions && (
                 <div className="rounded-xl border border-line bg-paper p-4">
                   <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
-                    Current conditions
+                    Conditions
                   </div>
                   <p className="break-anywhere text-sm text-ink/90">
                     <InlineMarkdown content={weather.currentConditions} />

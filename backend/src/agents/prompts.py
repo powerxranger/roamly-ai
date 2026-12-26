@@ -172,7 +172,7 @@ Guidelines:
 Search Context:
 {hotel_data}
 
-Return a list of hotels with accurate name, tier ('Luxury', 'Boutique', 'Value', or 'Recommended'), city, nights, estimated nightly price_range quoted in the relevant local or requested currency (e.g. '$180 - $260/night', '€140 - €210/night', '₹6,000 - ₹11,000/night'), neighborhood location, up to 4 key amenities, and a 1 to 2 sentence plain-prose description with no markdown headings or bullet lists.
+Return a list of hotels with accurate name, tier ('Luxury', 'Boutique', 'Value', or 'Recommended'), city, nights, estimated nightly price_range quoted in the relevant local or requested currency (e.g. '$180 - $260/night', '€140 - €210/night', '₹6,000 - ₹11,000/night'), neighborhood location, up to 4 key amenities, and one short plain-prose description sentence (max ~22 words) with no markdown headings or bullet lists.
 """
 
 ITINERARY_PROMPT = """Create or refine a structured day-by-day travel itinerary and complete trip synthesis for {destination}.
@@ -193,14 +193,14 @@ Instructions:
 0. Set destination: the canonical city, region, or route this itinerary covers, using the transit, accommodation, and climate context. Return a place name only (e.g. 'Mumbai', 'Tokyo & Kyoto, Japan'); never a question, instruction, or full user sentence.
 1. Set duration_days to the exact User-Specified Duration count shown above, and emit exactly that many days (Day 1 through Day N). Never choose a different duration or default length on your own. If the duration is missing, that is an upstream error; still keep the days list consistent with duration_days.
 2. Set duration_rationale explaining why this timeframe works well for {destination}.
-3. Create summary: 2 clear, helpful paragraphs covering arrival transit from {origin} to {destination}, daily highlights, and key activities. Write it as plain prose in two short paragraphs separated by a blank line. Do not use markdown headings, bold markers, or bullet lists. If train or driving is recommended, highlight that option clearly over flying. If either city lacks a commercial airport, explain the door-to-door transit route clearly. If origin and destination are the same, focus on local exploration.
+3. Create summary: 2 clear, helpful paragraphs covering arrival transit from {origin} to {destination}, daily highlights, and key activities. Write it as plain prose in two short paragraphs separated by a blank line, keeping each to 2-3 sentences. Do not restate the itemized budget breakdown. Do not use markdown headings, bold markers, or bullet lists. If train or driving is recommended, highlight that option clearly over flying. If either city lacks a commercial airport, explain the door-to-door transit route clearly. If origin and destination are the same, focus on local exploration.
 4. Set estimated_budget as a realistic total that reconciles with this plan's own ingredients and the traveler's stated budget:
    - Basis: if the traveler gives a total for the group (e.g. '$2,800 total for two'), quote the party total and the per-person share; if they give a per-person budget or no group size, quote per person. State the basis explicitly (e.g. 'Total for 2 travelers' or 'Per person').
-   - Build it from the listed plan: round-trip primary transit (or rental car plus fuel), nights x the nightly rate of the recommended stay (use the midpoint of that stay's listed price_range; an N-day arrival-to-departure trip has N-1 nights, so a 6-day trip has 5 nights), meals per day, local transport, and a small buffer. Include a compact itemized breakdown in the text (for example 'Total for 2: $2,600 = flights $1,150 + stays $900 + food $350 + local transport $120 + buffer $80').
+   - Build it from the listed plan: round-trip primary transit (or rental car plus fuel), nights x the nightly rate of the recommended stay (use the midpoint of that stay's listed price_range; an N-day arrival-to-departure trip has N-1 nights, so a 6-day trip has 5 nights), meals per day, local transport, and a small buffer. Include a compact itemized breakdown in the text (for example 'Total for 2: $2,600 = flights $1,150 + stays $900 + food $350 + local transport $120 + buffer $80'). Keep this field to one compact line: the total first, then '=' and the itemized breakdown, with no extra prose.
    - Use ONE currency for the total and every component: convert each component into that currency and label all of them with the same currency code or symbol. If a listed price (such as a hotel rate) is in another currency, convert it to the chosen currency and show the converted rate. Quote the budget in the traveler's requested currency when they named one.
    - Check the arithmetic before answering: the itemized components must sum exactly to the stated total, and the stays line must equal nights x the nightly rate you cite. Do not add hidden extras such as 'plus taxes' unless they are shown as their own component.
    - Match the stay tier and transit mode to the stated budget. Never quote a total that the listed hotels and transit make impossible.
-5. Provide recommendations: 3 to 4 practical travel tips for transport, reservations, and seasonal preparation. Each tip must be one plain sentence with no markdown formatting.
+5. Provide recommendations: 3 to 4 practical travel tips for transport, reservations, and seasonal preparation. Each tip must be one short plain sentence (max ~18 words) with no markdown formatting.
 6. Provide followup_suggestions: Exactly 3 concrete, destination-specific follow-up prompts written strictly in the traveler's voice (first-person commands or questions ready for the user to send directly to the assistant):
    - NEVER write questions addressed to the user (e.g. do NOT write 'Would you like to extend your trip?' or 'Do you prefer luxury hotels?').
    - Provide 3 distinct, high-value angles:
@@ -281,14 +281,15 @@ Rules:
 - Use ONLY the data above. Never invent, guess, or contradict temperatures, rain probabilities, or outlooks that are not supported by the data.
 - If the provenance says LIVE FORECAST, describe expected conditions for the travel dates.
 - If the provenance says SEASONAL CLIMATE GUIDANCE, describe typical conditions for that month or season; never present it as a daily forecast and do not cite a single specific date as a forecast.
-- If the travel timeline is not specified, say that dates were not provided and give general seasonal guidance without assuming a month or season the traveler did not state.
+- If the travel timeline is not specified, give general seasonal guidance without assuming a month or season the traveler did not state. Do not open any field with a disclaimer like 'No travel dates were provided'.
 - Packing items must match the stated season and the temperatures in the data (no winter layers for warm months, no beachwear for cold months).
+- Keep every field short and scannable. No paragraphs, no repeating the same season's advice across fields, and no provenance or disclaimer sentences.
 
 Provide:
-1. current_conditions: Clear summary of expected atmospheric conditions during the travel timeline (e.g. 'Mild autumn weather, 45% humidity' or 'Clear sunny skies with occasional afternoon showers')
-2. temperature: Expected daytime and nighttime temperature range in Celsius (°C) during the travel timeline, e.g. '18°C - 24°C' or '5°C - 12°C'
-3. forecast_summary: 1 to 2 clear sentences summarizing the weather outlook across the trip timeline
-4. packing_list: 4 to 6 practical, destination-appropriate packing items specifically chosen based on these expected conditions and travel season
+1. current_conditions: ONE short phrase or sentence (max ~12 words) on typical conditions, e.g. 'Hot and humid with heavy monsoon rain' or 'Mild and dry, cool evenings'.
+2. temperature: compact range(s) only in Celsius (°C), e.g. '18°C - 25°C' or '20°C - 35°C (dry); 26°C - 32°C (monsoon)'. No commentary.
+3. forecast_summary: ONE concise travel-window sentence (max ~20 words), e.g. 'October to May is drier and more comfortable; expect heavy rain from June to September.' If seasonal, you may prefix it with 'Seasonal outlook: '. Never repeat current_conditions or temperature verbatim.
+4. packing_list: 4 to 6 short packing items (2 to 6 words each, no parenthetical explanations), e.g. 'Lightweight breathable clothing', 'Umbrella or raincoat', 'Sunscreen and hat'.
 """
 
 ADVICE_PROMPT = """You are Roamly's local travel advisor for {destination}.

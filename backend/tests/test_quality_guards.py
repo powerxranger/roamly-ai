@@ -556,6 +556,18 @@ class QualityPromptGuardTests(unittest.TestCase):
             "without assuming a month or season the traveler did not state",
             WEATHER_PROMPT,
         )
+        self.assertIn("Do not open any field with a disclaimer", WEATHER_PROMPT)
+        self.assertIn("ONE short phrase or sentence (max ~12 words)", WEATHER_PROMPT)
+        self.assertIn("ONE concise travel-window sentence (max ~20 words)", WEATHER_PROMPT)
+        self.assertIn("4 to 6 short packing items", WEATHER_PROMPT)
+
+    def test_prompts_keep_plan_copy_compact(self):
+        self.assertIn("Keep this field to one compact line", ITINERARY_PROMPT)
+        self.assertIn("Do not restate the itemized budget breakdown", ITINERARY_PROMPT)
+        self.assertIn("one short plain sentence (max ~18 words)", ITINERARY_PROMPT)
+        self.assertIn(
+            "one short plain-prose description sentence (max ~22 words)", HOTELS_PROMPT
+        )
 
 
 if __name__ == "__main__":
