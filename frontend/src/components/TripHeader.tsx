@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Copy,
   Check,
@@ -30,6 +30,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [shareStatus, setShareStatus] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle');
+  const shareResetTimerRef = useRef<number | undefined>(undefined);
 
   const { flights: flightBookingLinks, stays: stayBookingLinks } = React.useMemo(
     () => buildPlanBookingLinks(plan),
@@ -95,7 +96,15 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
   const handleShare = async () => {
     if (!onShare || shareStatus === 'copying') return;
 
-    setShareStatus('copying');
+    if (shareResetTimerRef.current) {
+      window.clearTimeout(shareResetTimerRef.current);
+      shareResetTimerRef.current = undefined;
+    }
+
+    // Keep the "Link copied" label steady when re-copying an already shared trip.
+    const recopying = shareStatus === 'copied';
+    if (!recopying) setShareStatus('copying');
+
     try {
       const url = await onShare();
       try {
@@ -103,11 +112,15 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
       } catch {
         window.prompt('Copy this share link', url);
       }
+      // Stay on "Link copied" for the rest of this trip view; clicking again
+      // re-copies the same public link.
       setShareStatus('copied');
-      window.setTimeout(() => setShareStatus('idle'), 2500);
     } catch {
       setShareStatus('error');
-      window.setTimeout(() => setShareStatus('idle'), 2500);
+      shareResetTimerRef.current = window.setTimeout(() => {
+        shareResetTimerRef.current = undefined;
+        setShareStatus('idle');
+      }, 2500);
     }
   };
 
@@ -216,10 +229,18 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
                 type="button"
                 onClick={handleShare}
                 disabled={shareStatus === 'copying'}
-                title="Create a public read-only link to this plan"
+                title={
+                  shareStatus === 'copied'
+                    ? 'Copy the public share link again'
+                    : 'Create a public read-only link to this plan'
+                }
                 className="flex grow basis-[calc(50%-0.3125rem)] items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <Share2 aria-hidden="true" className="h-3.5 w-3.5 text-terracotta" />
+                {shareStatus === 'copied' ? (
+                  <Check aria-hidden="true" className="h-3.5 w-3.5 text-forest" />
+                ) : (
+                  <Share2 aria-hidden="true" className="h-3.5 w-3.5 text-terracotta" />
+                )}
                 <span className="whitespace-nowrap">
                   {shareStatus === 'copying'
                     ? 'Sharing...'
