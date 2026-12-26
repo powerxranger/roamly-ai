@@ -8,6 +8,7 @@ from src.config.settings import LLM_MAX_TOKENS_RESEARCH
 from src.graph.state import TripState
 from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import HotelList, Hotel
+from src.utils.currency import currency_rule, preferred_currency
 from src.utils.llm_calls import count_llm_calls
 
 
@@ -22,9 +23,13 @@ async def find_hotels(state: TripState):
         return {}
 
     destination = state.get("destination") or state.get("query", "")
+    origin = state.get("origin") or intent.get("origin") or ""
     query = state.get("query", "")
     refinement = intent.get("refinement_summary", "")
     stay_preferences = refinement or query or "Balanced options across tiers"
+    if refinement and query and query not in refinement:
+        stay_preferences = f"{refinement}. Traveler request: {query}"
+    currency = preferred_currency(query=query, origin=origin, destination=destination)
 
     duration_days = intent.get("duration_days")
     total_nights = duration_days - 1 if isinstance(duration_days, int) and duration_days > 1 else None
@@ -56,11 +61,12 @@ async def find_hotels(state: TripState):
             trip_length=trip_length,
             nights_rule=nights_rule,
             stay_preferences=stay_preferences,
+            currency_rule=currency_rule(currency),
             hotel_data=search_context,
         )
 
         result: HotelList = await structured_llm.ainvoke([
-            SystemMessage(content="You are an expert travel assistant. Emit structured hotel options with nightly rates in the relevant local currency or traveler's stated currency."),
+            SystemMessage(content="You are an expert travel assistant. Emit structured hotel options with nightly rates in the single currency specified in the prompt."),
             HumanMessage(content=prompt),
         ])
 
