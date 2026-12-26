@@ -8,7 +8,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from src.agents.essentials import _has_emergency_signal, research_essentials
 from src.agents.itinerary import plan_itinerary
 from src.graph.workflow import finalize_plan
-from src.models.trip import Essentials, Itinerary
+from src.models.trip import (
+    CashGuidance,
+    ConnectivityGuidance,
+    Essentials,
+    Itinerary,
+)
 from src.utils.plan_builder import build_trip_plan
 
 
@@ -73,6 +78,18 @@ class TestEssentialsModel(unittest.TestCase):
 
         self.assertEqual(model.connectivity.useful_apps, [])
         self.assertEqual(model.cash.notes, [])
+
+    def test_schema_descriptions_request_even_counts(self):
+        fields = Essentials.model_fields
+        self.assertIn("8 essential", fields["phrases"].description)
+        self.assertIn("4 destination-specific", fields["etiquette"].description)
+        self.assertIn("4 local souvenirs", fields["souvenirs"].description)
+        self.assertIn("4 practical safety", fields["safety"].description)
+        self.assertIn("2 or 4 emergency contacts", fields["emergency"].description)
+        self.assertIn("2 short ATM", CashGuidance.model_fields["notes"].description)
+        self.assertIn(
+            "4 useful local", ConnectivityGuidance.model_fields["useful_apps"].description
+        )
 
 
 class TestResearchEssentials(unittest.TestCase):

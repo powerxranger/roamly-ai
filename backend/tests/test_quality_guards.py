@@ -638,6 +638,23 @@ class QualityPromptGuardTests(unittest.TestCase):
         )
         self.assertIn("a trip of N days has N-1 nights", ITINERARY_PROMPT)
 
+    def test_essentials_prompt_requests_even_list_counts(self):
+        from src.agents.prompts import ESSENTIALS_PROMPT
+
+        self.assertIn("exactly 8 essential phrases", ESSENTIALS_PROMPT)
+        self.assertIn("exactly 4 short, destination-specific etiquette", ESSENTIALS_PROMPT)
+        self.assertIn("exactly 4 local specialties", ESSENTIALS_PROMPT)
+        self.assertIn("exactly 2 short ATM", ESSENTIALS_PROMPT)
+        self.assertIn("exactly 4 local transport", ESSENTIALS_PROMPT)
+        self.assertIn("exactly 4 short, practical safety notes", ESSENTIALS_PROMPT)
+        self.assertIn("2 or 4 emergency contacts", ESSENTIALS_PROMPT)
+        self.assertIn("even number of items in every list", ESSENTIALS_PROMPT)
+        self.assertIn("Never invent a phone number.", ESSENTIALS_PROMPT)
+        self.assertIn(
+            "Use ONLY numbers explicitly present in the Live Destination Research above.",
+            ESSENTIALS_PROMPT,
+        )
+
     def test_weather_prompt_forbids_inventing_or_misreading_forecast(self):
         self.assertIn("Use ONLY the data above", WEATHER_PROMPT)
         self.assertIn("SEASONAL CLIMATE GUIDANCE", WEATHER_PROMPT)

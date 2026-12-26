@@ -253,17 +253,17 @@ Live Destination Research:
 
 Instructions:
 1. country_code: ISO 3166-1 alpha-2 code for the primary country (e.g. 'JP', 'FR', 'IN'). Return one valid code only.
-2. phrases: 6 to 8 essential phrases a first-time visitor will actually use. For each: local (in the local script), english, pronunciation (simple phonetic spelling for an English speaker), and usage (one short note on when to use it). Include a greeting, thank you, please or excuse me, 'How much is this?', 'Where is the restroom?', 'I don't understand', and 'Help'.
-3. etiquette: 3 to 4 short, destination-specific etiquette or tipping rules. One plain sentence each, no markdown.
-4. souvenirs: 3 to 4 local specialties worth buying. For each: item, where_to_buy (a neighborhood, market, or shop type), and note (why it is special or an approximate price).
-5. cash: currency (name and code), daily_range (typical cash needed per person per day, as a range in the local currency), card_acceptance (one sentence on where cards work and where cash is still needed), and notes (2 to 3 short ATM, tipping, or cash-safety notes).
-6. connectivity: sim_and_esim (where to buy a local SIM or whether an eSIM works), plugs_and_voltage (plug type, voltage, and adapter advice), transit_card (the local transit card or pass worth buying), and useful_apps (2 to 4 local transport, translation, or payment apps).
-7. safety: 3 to 4 short, practical safety notes. Cover common scams, areas to be careful in at night, tap-water safety, or pharmacy/health basics when relevant. One plain sentence each, no markdown.
-8. emergency: 2 to 4 emergency contacts (police, ambulance or fire, and the traveler's embassy or consulate when available). For each: label, number, note (coverage or when to use it), and source (the official page or site the number came from). Use ONLY numbers explicitly present in the Live Destination Research above. Prefer official government, tourism, or embassy sources. If the research does not contain a usable number, leave emergency empty and explain in emergency_note.
+2. phrases: exactly 8 essential phrases a first-time visitor will actually use. For each: local (in the local script), english, pronunciation (simple phonetic spelling for an English speaker), and usage (one short note on when to use it). Include a greeting, thank you, please or excuse me, 'How much is this?', 'Where is the restroom?', 'I don't understand', 'Help', and one more useful everyday phrase.
+3. etiquette: exactly 4 short, destination-specific etiquette or tipping rules. One plain sentence each, no markdown.
+4. souvenirs: exactly 4 local specialties worth buying. For each: item, where_to_buy (a neighborhood, market, or shop type), and note (why it is special or an approximate price).
+5. cash: currency (name and code), daily_range (typical cash needed per person per day, as a range in the local currency), card_acceptance (one sentence on where cards work and where cash is still needed), and notes (exactly 2 short ATM, tipping, or cash-safety notes).
+6. connectivity: sim_and_esim (where to buy a local SIM or whether an eSIM works), plugs_and_voltage (plug type, voltage, and adapter advice), transit_card (the local transit card or pass worth buying), and useful_apps (exactly 4 local transport, translation, or payment apps).
+7. safety: exactly 4 short, practical safety notes. Cover common scams, areas to be careful in at night, tap-water safety, or pharmacy/health basics when relevant. One plain sentence each, no markdown.
+8. emergency: 2 or 4 emergency contacts (police, ambulance or fire, and the traveler's embassy or consulate when available). For each: label, number, note (coverage or when to use it), and source (the official page or site the number came from). Use ONLY numbers explicitly present in the Live Destination Research above. Prefer official government, tourism, or embassy sources. If the research does not contain a usable number, leave emergency empty and explain in emergency_note.
 9. emergency_note: one short sentence telling the traveler to confirm the numbers locally on arrival, or, when no numbers were found, that they could not be verified and should be confirmed locally.
 10. researched_on: leave this empty; the system stamps the live-research date.
 
-Never invent a phone number. Stay specific to {destination} and avoid generic advice that would fit any city.
+Use an even number of items in every list (8 phrases, 4 etiquette tips, 4 souvenirs, 2 cash notes, 4 apps, 4 safety notes, and 2 or 4 emergency contacts) so the essentials stay visually balanced. Never invent a phone number. Stay specific to {destination} and avoid generic advice that would fit any city.
 """
 
 
