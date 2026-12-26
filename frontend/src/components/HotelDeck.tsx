@@ -31,7 +31,7 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
   const multiCity = React.useMemo(() => isMultiCityStay(hotels), [hotels]);
   const stayGroups = React.useMemo(() => groupHotelsByCity(hotels), [hotels]);
 
-  const getTierBadge = (tier: ParsedHotelItem['tier']) => {
+  const getTierBadge = (tier: ParsedHotelItem['tier'], recommendedLabel = 'Recommended') => {
     switch (tier) {
       case 'Luxury':
         return (
@@ -58,13 +58,17 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
         return (
           <span className="inline-flex items-center gap-1 rounded-full border border-terracotta/20 bg-terracotta/10 px-3 py-1 text-xs font-semibold text-terracotta">
             <Hotel className="h-3 w-3 text-terracotta" />
-            <span>Recommended</span>
+            <span>{recommendedLabel}</span>
           </span>
         );
     }
   };
 
-  const renderHotelCard = (hotel: ParsedHotelItem, index: number, wide = false) => (
+  const renderHotelCard = (
+    hotel: ParsedHotelItem,
+    index: number,
+    { wide = false, neutralBadge = false }: { wide?: boolean; neutralBadge?: boolean } = {}
+  ) => (
     <div
       key={`${hotel.city || ''}-${hotel.name}-${index}`}
       className={`group relative rounded-2xl border border-line bg-cream p-6 shadow-paper transition-all duration-300 hover:-translate-y-0.5 hover:border-terracotta/40 ${
@@ -75,7 +79,7 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
     >
       <div className={wide ? 'min-w-0 flex-1' : ''}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          {getTierBadge(hotel.tier)}
+          {neutralBadge ? getTierBadge('Recommended', 'Our pick') : getTierBadge(hotel.tier)}
           {hotel.priceRange && (
             <span className="break-anywhere rounded-lg border border-forest/20 bg-forest/10 px-2.5 py-1 text-xs font-semibold text-forest">
               {hotel.priceRange}
@@ -202,7 +206,7 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
                 )}
               </div>
               {group.hotels.length === 1 ? (
-                renderHotelCard(group.hotels[0], 0, true)
+                renderHotelCard(group.hotels[0], 0, { wide: true, neutralBadge: true })
               ) : (
                 <div className={gridClassFor(group.hotels.length)}>
                   {group.hotels.map((hotel, index) => renderHotelCard(hotel, index))}
@@ -212,7 +216,7 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
           ))}
         </div>
       ) : hotels.length === 1 ? (
-        renderHotelCard(hotels[0], 0, true)
+        renderHotelCard(hotels[0], 0, { wide: true })
       ) : (
         <div className={gridClassFor(hotels.length)}>
           {hotels.map((hotel, index) => renderHotelCard(hotel, index))}

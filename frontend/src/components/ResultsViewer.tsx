@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Compass,
   Calendar,
+  Gift,
   Hotel,
   CloudSun,
   ArrowRight,
@@ -459,6 +460,25 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                         {essentials.emergency[0].number}
                       </p>
                       <p className="text-xs text-muted">{essentials.emergency[0].label}</p>
+                    </div>
+                  )}
+
+                  {essentials.souvenirs.length > 0 && (
+                    <div className="rounded-xl border border-line bg-paper p-4 sm:col-span-2 lg:col-span-2">
+                      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+                        <Gift className="h-3 w-3" />
+                        <span>Bring home</span>
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {essentials.souvenirs.slice(0, 4).map((souvenir, index) => (
+                          <span
+                            key={`${souvenir.item}-${index}`}
+                            className="inline-flex max-w-full rounded-full border border-line bg-cream px-2.5 py-1 text-xs font-medium text-ink/90"
+                          >
+                            <span className="break-anywhere">{souvenir.item}</span>
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
