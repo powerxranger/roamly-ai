@@ -76,6 +76,21 @@ class TestEssentialsModel(unittest.TestCase):
 
 
 class TestResearchEssentials(unittest.TestCase):
+    def setUp(self):
+        # Keep each test independent of the persistent essentials cache.
+        self._get_cached = patch(
+            "src.agents.essentials.get_cached_essentials",
+            new=AsyncMock(return_value=None),
+        )
+        self._set_cached = patch(
+            "src.agents.essentials.set_cached_essentials",
+            new=AsyncMock(return_value=None),
+        )
+        self._get_cached.start()
+        self._set_cached.start()
+        self.addCleanup(self._get_cached.stop)
+        self.addCleanup(self._set_cached.stop)
+
     def test_researches_and_grounds_emergency_contacts(self):
         llm = MagicMock()
         llm.ainvoke = AsyncMock(return_value=_essentials_payload())
@@ -212,6 +227,81 @@ class TestResearchEssentials(unittest.TestCase):
             result = asyncio.run(research_essentials(state))
 
         self.assertIsNone(result["essentials_data"])
+
+
+class TestEssentialsCacheBehaviour(unittest.TestCase):
+    def test_cache_hit_skips_searches_and_synthesis(self):
+        cached = {
+            "country_code": "JP",
+            "phrases": [{"local": "こんにちは", "english": "Hello"}],
+            "researched_on": "2026-12-01",
+        }
+        search = AsyncMock()
+        llm = MagicMock()
+
+        with patch(
+            "src.agents.essentials.get_cached_essentials",
+            new=AsyncMock(return_value=cached),
+        ) as get_cached, patch(
+            "src.agents.essentials.set_cached_essentials", new=AsyncMock()
+        ) as set_cached, patch(
+            "src.agents.essentials.tavily_mcp_search", new=search
+        ), patch(
+            "src.agents.essentials.get_structured_llm", return_value=llm
+        ):
+            result = asyncio.run(
+                research_essentials(
+                    {"destination": "Kyoto", "intent": {"needs_itinerary": True}}
+                )
+            )
+
+        self.assertEqual(result["essentials_data"], cached)
+        self.assertEqual(result["llm_calls"], 0)
+        get_cached.assert_awaited_once_with("Kyoto")
+        search.assert_not_awaited()
+        llm.ainvoke.assert_not_called()
+        set_cached.assert_not_awaited()
+
+    def test_cache_miss_stores_generated_block(self):
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=_essentials_payload())
+
+        async def fake_search(query: str, **options) -> str:
+            if "emergency" in query:
+                return "Official Japan police: 110. Fire and ambulance: 119."
+            return "Phrases, etiquette, cash, SIM, transit card, safety tips."
+
+        set_cached = AsyncMock()
+        with patch(
+            "src.agents.essentials.get_cached_essentials",
+            new=AsyncMock(return_value=None),
+        ), patch(
+            "src.agents.essentials.set_cached_essentials", new=set_cached
+        ), patch(
+            "src.agents.essentials.tavily_mcp_search", new=fake_search
+        ), patch(
+            "src.agents.essentials.get_structured_llm", return_value=llm
+        ):
+            result = asyncio.run(
+                research_essentials(
+                    {
+                        "destination": "Kyoto",
+                        "origin": "Delhi",
+                        "intent": {"needs_itinerary": True},
+                    }
+                )
+            )
+
+        self.assertEqual(result["essentials_data"]["country_code"], "JP")
+        self.assertEqual(result["llm_calls"], 1)
+        set_cached.assert_awaited_once()
+        args, _kwargs = set_cached.await_args
+        self.assertEqual(args[0], "Kyoto")
+        self.assertEqual(args[1]["country_code"], "JP")
+        self.assertEqual(
+            args[1]["researched_on"],
+            datetime.now(timezone.utc).date().isoformat(),
+        )
 
 
 class TestEssentialsAssembly(unittest.TestCase):

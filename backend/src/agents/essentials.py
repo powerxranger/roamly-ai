@@ -9,6 +9,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from src.agents.prompts import ESSENTIALS_PROMPT
 from src.clients.llm import get_structured_llm
 from src.config.settings import LLM_MAX_TOKENS_ESSENTIALS
+from src.db.search_cache import get_cached_essentials, set_cached_essentials
 from src.graph.state import TripState
 from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import Essentials
@@ -58,6 +59,16 @@ async def research_essentials(state: TripState) -> dict:
     destination = state.get("destination") or state.get("query", "")
     origin = state.get("origin") or intent.get("origin") or ""
     refinement = intent.get("refinement_summary") or "Balanced first-time visitor"
+
+    # Essentials depend on the destination, so reuse a recent generated block
+    # instead of paying for two searches and the synthesis call again.
+    cached = await get_cached_essentials(destination)
+    if cached:
+        print(f"[Essentials] Cache hit for '{destination}'.")
+        return {
+            "essentials_data": cached,
+            "llm_calls": count_llm_calls(0),
+        }
 
     practical_context, emergency_context = await asyncio.gather(
         _search(
@@ -109,7 +120,9 @@ async def research_essentials(state: TripState) -> dict:
         )
     result.researched_on = datetime.now(timezone.utc).date().isoformat()
 
+    model_dict = result.model_dump()
+    await set_cached_essentials(destination, model_dict)
     return {
-        "essentials_data": result.model_dump(),
+        "essentials_data": model_dict,
         "llm_calls": count_llm_calls(1),
     }
