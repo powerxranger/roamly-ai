@@ -1,6 +1,5 @@
 """Researches destination essentials in parallel with the other research steps."""
 
-import asyncio
 import re
 from datetime import datetime, timezone
 
@@ -14,6 +13,20 @@ from src.graph.state import TripState
 from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import Essentials
 from src.utils.llm_calls import count_llm_calls
+
+
+_EMERGENCY_KEYWORDS = ("police", "ambulance", "embassy", "emergency", "fire")
+_EMERGENCY_NUMBER_PATTERN = re.compile(r"\b(?:1\d{2,3}|911)\b")
+
+
+def _has_emergency_signal(text: str) -> bool:
+    """True when the combined research text looks like it covers emergency info."""
+    if not text:
+        return False
+    lowered = text.lower()
+    if any(word in lowered for word in _EMERGENCY_KEYWORDS):
+        return True
+    return bool(_EMERGENCY_NUMBER_PATTERN.search(text))
 
 
 def _ground_emergency_contacts(contacts, context: str) -> list:
@@ -47,8 +60,8 @@ async def research_essentials(state: TripState) -> dict:
     intent_type = intent.get("intent_type", "new_trip")
 
     # Component-only edits and itinerary edits are for an established trip and
-    # keep its researched block. Re-running two live searches and the long
-    # synthesis call on every edit made edits slower than a full new plan.
+    # keep its researched block. Re-running the live search and the synthesis
+    # call on every edit made edits slower than a full new plan.
     if not intent.get("needs_itinerary", True):
         return {}
 
@@ -61,7 +74,7 @@ async def research_essentials(state: TripState) -> dict:
     refinement = intent.get("refinement_summary") or "Balanced first-time visitor"
 
     # Essentials depend on the destination, so reuse a recent generated block
-    # instead of paying for two searches and the synthesis call again.
+    # instead of paying for a search and the synthesis call again.
     cached = await get_cached_essentials(destination)
     if cached:
         print(f"[Essentials] Cache hit for '{destination}'.")
@@ -70,19 +83,26 @@ async def research_essentials(state: TripState) -> dict:
             "llm_calls": count_llm_calls(0),
         }
 
-    practical_context, emergency_context = await asyncio.gather(
-        _search(
-            f"{destination} travel phrases etiquette souvenirs cash connectivity "
-            "transit card SIM safety scams local tips",
-            "Practical",
-            search_depth="fast",
-        ),
-        _search(
+    combined_query = (
+        f"{destination} travel phrases etiquette souvenirs cash connectivity "
+        "transit card SIM safety scams local tips and official emergency phone "
+        "numbers police ambulance fire embassy"
+    )
+    research_context = await _search(combined_query, "Essentials", search_depth="fast")
+    if not _has_emergency_signal(research_context):
+        # Single-query dilution is rare but possible; only then pay for the
+        # dedicated emergency-number search and append it to the research text.
+        emergency_context = await _search(
             f"official emergency phone numbers {destination} police ambulance fire embassy",
             "Emergency",
             search_depth="fast",
-        ),
-    )
+        )
+        if emergency_context:
+            research_context = (
+                f"{research_context}\n\nEmergency contact search:\n{emergency_context}"
+                if research_context
+                else emergency_context
+            )
 
     try:
         structured_llm = get_structured_llm(
@@ -93,8 +113,7 @@ async def research_essentials(state: TripState) -> dict:
             destination=destination,
             origin=origin or "Unspecified",
             refinement_context=refinement,
-            practical_context=practical_context or "No live practical research was available.",
-            emergency_context=emergency_context or "No live emergency-contact research was available.",
+            research_context=research_context or "No live research was available.",
         )
         result: Essentials = await structured_llm.ainvoke([
             SystemMessage(
@@ -112,7 +131,7 @@ async def research_essentials(state: TripState) -> dict:
             return {"essentials_data": existing}
         return {"essentials_data": None}
 
-    result.emergency = _ground_emergency_contacts(result.emergency, emergency_context)
+    result.emergency = _ground_emergency_contacts(result.emergency, research_context)
     if not result.emergency:
         result.emergency_note = (
             "Emergency numbers could not be verified from live sources. "

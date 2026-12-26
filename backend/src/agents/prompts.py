@@ -248,11 +248,8 @@ Trip Context:
 - Departure Origin: {origin}
 - Traveler Style & Preferences: {refinement_context}
 
-Live Practical Research:
-{practical_context}
-
-Live Emergency Contact Research:
-{emergency_context}
+Live Destination Research:
+{research_context}
 
 Instructions:
 1. country_code: ISO 3166-1 alpha-2 code for the primary country (e.g. 'JP', 'FR', 'IN'). Return one valid code only.
@@ -262,7 +259,7 @@ Instructions:
 5. cash: currency (name and code), daily_range (typical cash needed per person per day in the local currency), card_acceptance (one short sentence, max 15 words), and notes (2 short ATM, tipping, or cash-safety notes, max 12 words each).
 6. connectivity: sim_and_esim, plugs_and_voltage, and transit_card (each one short phrase or sentence, max 15 words), and useful_apps (2 to 3 app names only).
 7. safety: 3 short, practical safety notes (max 12 words each). Cover common scams, areas to be careful in at night, tap-water safety, or pharmacy/health basics when relevant. One plain sentence each, no markdown.
-8. emergency: 2 to 3 emergency contacts (police, ambulance or fire, and the traveler's embassy or consulate when available). For each: label, number, note (max 10 words), and source (official site name). Use ONLY numbers explicitly present in the Live Emergency Contact Research. Prefer official government, tourism, or embassy sources. If the research does not contain a usable number, leave emergency empty and explain in emergency_note.
+8. emergency: 2 to 3 emergency contacts (police, ambulance or fire, and the traveler's embassy or consulate when available). For each: label, number, note (max 10 words), and source (official site name). Use ONLY numbers explicitly present in the Live Destination Research above. Prefer official government, tourism, or embassy sources. If the research does not contain a usable number, leave emergency empty and explain in emergency_note.
 9. emergency_note: one short sentence telling the traveler to confirm the numbers locally on arrival, or, when no numbers were found, that they could not be verified and should be confirmed locally.
 10. researched_on: leave this empty; the system stamps the live-research date.
 
