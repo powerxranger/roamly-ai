@@ -1,17 +1,91 @@
 """Fetches weather and forecast for the destination and emits structured Weather."""
 
+import calendar
 import json
+import re
+from datetime import date
 from typing import Any
+
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from src.agents.prompts import WEATHER_PROMPT
 from src.clients.llm import get_structured_llm
 from src.config.settings import LLM_MAX_TOKENS_RESEARCH
 from src.graph.state import TripState
-from src.mcp_servers.weather_tools import forecast_mcp_search, weather_mcp_search
+from src.mcp_servers.weather_tools import forecast_mcp_search
 from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import Weather
 from src.utils.llm_calls import count_llm_calls
+
+_MONTH_NAMES: dict[str, int] = {
+    name.lower(): index for index, name in enumerate(calendar.month_name) if name
+}
+_MONTH_NAMES.update(
+    {name.lower(): index for index, name in enumerate(calendar.month_abbr) if name}
+)
+_MONTH_NAMES["sept"] = 9
+_RELATIVE_WINDOW_TERMS = (
+    "today",
+    "tonight",
+    "tomorrow",
+    "this weekend",
+    "this week",
+    "next few days",
+)
+
+
+def _forecast_covers_timeline(timeline: str, forecast_dates: list[str]) -> bool:
+    """Return True only when the trip timeline falls inside the live forecast window.
+
+    OpenWeather's free forecast covers roughly the next five days. Using it for
+    a trip months away would present today's weather as the trip forecast, so
+    any month, season, or date outside that window must use seasonal climate
+    research instead.
+    """
+    if not timeline or not forecast_dates:
+        return False
+
+    text = timeline.lower()
+    if any(term in text for term in _RELATIVE_WINDOW_TERMS):
+        return True
+
+    iso_pattern = r"\b\d{4}-\d{2}-\d{2}\b"
+    if re.search(iso_pattern, text):
+        mentioned_iso = set(re.findall(iso_pattern, text))
+        return any(day in mentioned_iso for day in forecast_dates)
+
+    forecast_months: set[int] = set()
+    forecast_days: set[int] = set()
+    forecast_years: set[int] = set()
+    for day in forecast_dates:
+        try:
+            parsed = date.fromisoformat(day)
+        except ValueError:
+            continue
+        forecast_months.add(parsed.month)
+        forecast_days.add(parsed.day)
+        forecast_years.add(parsed.year)
+
+    mentioned_months = {
+        number
+        for name, number in _MONTH_NAMES.items()
+        if re.search(rf"\b{re.escape(name)}\b", text)
+    }
+    if not (mentioned_months & forecast_months):
+        return False
+
+    mentioned_years = {int(year) for year in re.findall(r"\b(20\d{2})\b", text)}
+    if mentioned_years and not (mentioned_years & forecast_years):
+        return False
+
+    mentioned_days = {
+        int(day)
+        for day in re.findall(r"\b(\d{1,2})\b", text)
+        if 1 <= int(day) <= 31
+    }
+    if mentioned_days:
+        return bool(mentioned_days & forecast_days)
+    return True
 
 
 def _parse_weather_data(raw: Any) -> dict:
@@ -60,65 +134,108 @@ async def check_weather(state: TripState):
 
     timeline = intent.get("travel_dates") or state.get("travel_dates") or ""
     weather_data = ""
-    weather_source = "openweather"
+    weather_source = ""
+    data_note = ""
 
-    # Step 1: Query local OpenWeather FastMCP tool for multi-day meteorological forecast
+    # Step 1: fetch the live short-range forecast, but only use it when the trip
+    # dates actually fall inside its window.
+    forecast_dict: dict = {}
     try:
         raw_forecast = await forecast_mcp_search(city)
         forecast_dict = _parse_weather_data(raw_forecast)
-        daily_items = forecast_dict.get("daily_forecast") or forecast_dict.get("forecast") or []
-
-        if daily_items and isinstance(daily_items, list):
-            day_lines = []
-            for d in daily_items:
-                if isinstance(d, dict):
-                    day_label = f"{d.get('date', '')} ({d.get('day', '')})".strip()
-                    temp_high = d.get("temp_max") or d.get("temperature", "")
-                    temp_low = d.get("temp_min", "")
-                    cond = d.get("weather") or d.get("condition", "Clear")
-                    hum = d.get("humidity", "")
-                    rain_p = d.get("rain_probability", "")
-
-                    line_parts = [day_label]
-                    if temp_high != "":
-                        line_parts.append(f"Daytime: {temp_high}°C")
-                    if temp_low != "":
-                        line_parts.append(f"Low: {temp_low}°C")
-                    line_parts.append(f"Conditions: {cond}")
-                    if hum != "":
-                        line_parts.append(f"Humidity: {hum}%")
-                    if rain_p != "":
-                        line_parts.append(f"Rain Probability: {rain_p}%")
-                    day_lines.append(" - " + ", ".join(line_parts))
-
-            timeline_header = f"Timeline: {timeline}" if timeline else "Upcoming trip window"
-            weather_data = f"OpenWeather Multi-Day Forecast for {city} ({timeline_header}):\n" + "\n".join(day_lines)
-            weather_source = "openweather"
-            print(f"[Weather] [Source: OpenWeather MCP] Retrieved multi-day forecast for '{city}' ({len(daily_items)} days).")
-
-        # If forecast had no daily items, try current weather
-        if not weather_data:
-            raw_current = await weather_mcp_search(city)
-            curr_dict = _parse_weather_data(raw_current)
-            if "temperature_c" in curr_dict:
-                weather_data = (
-                    f"Current Meteorological Readings from OpenWeather for {city}:\n"
-                    f"- Temperature: {curr_dict.get('temperature_c')}°C\n"
-                    f"- Atmospheric Condition: {curr_dict.get('condition')}\n"
-                    f"- Humidity: {curr_dict.get('humidity')}%\n"
-                    f"- Wind Speed: {curr_dict.get('wind_speed', 'N/A')} m/s"
-                )
-                weather_source = "openweather"
     except Exception as e:
-        print(f"[Weather] OpenWeather MCP forecast error for '{city}': {e}. Attempting web search fallback...")
+        print(f"[Weather] OpenWeather MCP forecast error for '{city}': {e}.")
 
-    # Step 2: Fallback to Tavily web search only if OpenWeather returned no data
-    if not weather_data:
+    daily_items = forecast_dict.get("daily_forecast") or forecast_dict.get("forecast") or []
+    if not isinstance(daily_items, list):
+        daily_items = []
+    forecast_dates = [
+        str(item.get("date"))
+        for item in daily_items
+        if isinstance(item, dict) and item.get("date")
+    ]
+
+    if daily_items and _forecast_covers_timeline(timeline, forecast_dates):
+        day_lines = []
+        for d in daily_items:
+            if isinstance(d, dict):
+                day_label = f"{d.get('date', '')} ({d.get('day', '')})".strip()
+                temp_high = d.get("temp_max") or d.get("temperature", "")
+                temp_low = d.get("temp_min", "")
+                cond = d.get("weather") or d.get("condition", "Clear")
+                hum = d.get("humidity", "")
+                rain_p = d.get("rain_probability", "")
+
+                line_parts = [day_label]
+                if temp_high != "":
+                    line_parts.append(f"Daytime: {temp_high}°C")
+                if temp_low != "":
+                    line_parts.append(f"Low: {temp_low}°C")
+                line_parts.append(f"Conditions: {cond}")
+                if hum != "":
+                    line_parts.append(f"Humidity: {hum}%")
+                if rain_p != "":
+                    line_parts.append(f"Rain Probability: {rain_p}%")
+                day_lines.append(" - " + ", ".join(line_parts))
+
+        weather_data = (
+            f"LIVE OpenWeather forecast for {city} (travel timeline: {timeline}; "
+            f"forecast window: {forecast_dates[0]} to {forecast_dates[-1]}):\n"
+            + "\n".join(day_lines)
+        )
+        weather_source = "openweather"
+        data_note = (
+            "LIVE FORECAST: a short-range meteorological forecast that overlaps "
+            "the travel dates."
+        )
+        print(
+            f"[Weather] [Source: OpenWeather MCP] Retrieved multi-day forecast for "
+            f"'{city}' ({len(daily_items)} days)."
+        )
+    else:
+        # Step 2: seasonal climate research for trips outside the forecast window
+        # (or with no dates). Never present today's forecast as a future trip's.
         try:
-            print(f"[Weather] [Source: Tavily Live Search Fallback] Searching weather for '{city}' ({timeline or 'upcoming'})...")
-            search_query = f"weather in {city} {timeline or 'forecast climate'} temperature rainfall packing"
+            if timeline:
+                search_query = (
+                    f"{city} weather {timeline} average temperature rainfall "
+                    "what to pack"
+                )
+                header = (
+                    f"SEASONAL CLIMATE GUIDANCE for {city} (travel timeline: "
+                    f"{timeline}; typical climate for that time of year, not a "
+                    "date-specific forecast)"
+                )
+                data_note = (
+                    "SEASONAL CLIMATE GUIDANCE: typical conditions for the stated "
+                    "month/season from live web search, not a daily forecast."
+                )
+            else:
+                search_query = (
+                    f"{city} weather by month average temperature rainfall "
+                    "what to pack"
+                )
+                header = (
+                    f"SEASONAL CLIMATE GUIDANCE for {city} (no travel dates were "
+                    "provided; use general seasonal guidance and do not assume a "
+                    "particular season)"
+                )
+                data_note = (
+                    "SEASONAL CLIMATE GUIDANCE with NO TRAVEL DATES: do not assume "
+                    "a particular month or season; present general seasonal "
+                    "guidance."
+                )
+
+            print(
+                f"[Weather] [Source: Tavily Live Search] Climate guidance for "
+                f"'{city}' ({timeline or 'undated'})..."
+            )
             weather_search_results = await tavily_mcp_search(search_query)
-            weather_data = str(weather_search_results) if weather_search_results else f"Seasonal climate and forecast for {city}."
+            if not weather_search_results:
+                raise RuntimeError(f"no climate search results for '{city}'")
+            weather_data = (
+                f"{header}\nLive web search results:\n{weather_search_results}"
+            )
             weather_source = "live_search"
         except Exception as e:
             if existing_model and intent_type != "new_trip":
@@ -130,7 +247,9 @@ async def check_weather(state: TripState):
                     "messages": [AIMessage(content="Preserved existing weather data.")],
                     "llm_calls": count_llm_calls(0),
                 }
-            raise RuntimeError(f"Weather failed to retrieve weather data for '{city}': {e}") from e
+            raise RuntimeError(
+                f"Weather failed to retrieve weather data for '{city}': {e}"
+            ) from e
 
     # Single structured LLM call to build the Weather
     try:
@@ -139,7 +258,8 @@ async def check_weather(state: TripState):
         )
         prompt = WEATHER_PROMPT.format(
             destination=city,
-            travel_timeline=timeline or "Upcoming trip duration",
+            travel_timeline=timeline or "Not specified",
+            data_note=data_note,
             weather_data=weather_data,
         )
 

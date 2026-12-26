@@ -900,20 +900,32 @@ class TestPydanticArchitecture(unittest.TestCase):
             temperature="18°C - 28°C",
             forecast_summary="Summer climate in Paris is warm with long daylight hours.",
             packing_list=["Breathable summer clothes", "Sunscreen", "Light evening cardigan"],
-            source="openweather",
+            source="live_search",
         )
 
         mock_structured_llm = MagicMock()
         mock_structured_llm.ainvoke = AsyncMock(return_value=mock_weather_plan)
+        mock_climate_search = AsyncMock(
+            return_value="Paris in July: warm summers, average highs 25°C, lows 15°C, low rainfall."
+        )
 
         with patch("src.agents.weather.forecast_mcp_search", new=AsyncMock(return_value=mock_forecast)), \
+             patch("src.agents.weather.tavily_mcp_search", new=mock_climate_search), \
              patch("src.agents.weather.get_structured_llm", return_value=mock_structured_llm):
             result = asyncio.run(check_weather(state))
 
-        self.assertEqual(result["weather_data"]["source"], "openweather")
+        # The November forecast does not cover July 2027, so it must not be
+        # presented as the trip forecast; seasonal climate research is used.
+        self.assertEqual(result["weather_data"]["source"], "live_search")
         self.assertEqual(result["weather_data"]["timeline"], "July 2027")
         self.assertIn("Breathable summer clothes", result["weather_data"]["packing_list"])
         self.assertEqual(result["llm_calls"], 1)
+        mock_climate_search.assert_awaited_once()
+        self.assertIn("Paris", mock_climate_search.await_args.args[0])
+        self.assertIn("July 2027", mock_climate_search.await_args.args[0])
+        human_prompt = mock_structured_llm.ainvoke.await_args.args[0][1].content
+        self.assertIn("SEASONAL CLIMATE GUIDANCE", human_prompt)
+        self.assertNotIn("Daytime: 12.0°C", human_prompt)
 
     def test_advice_unbounded_context_and_direct_search(self):
         """Verify answer_question extracts full multi-day itinerary context, emits structured follow-up suggestions, and executes with single LLM call."""

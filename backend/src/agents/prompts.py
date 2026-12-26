@@ -150,10 +150,12 @@ Recommend 3 curated accommodation options taking into account traveler preferenc
 
 Guidelines:
 1. If the traveler specified a preferred style or tier (e.g. budget, boutique, luxury, family-friendly, or resort), prioritize options matching that preference.
-2. Otherwise, provide balanced coverage across tiers:
+2. Cover every place the trip visits. If the destination or the traveler's request names multiple cities or bases (e.g. 'Tokyo & Kyoto, Japan' or 'Bangkok, Phuket, and Koh Lanta'), distribute the stays across those places in visiting order so each place gets at least one stay before any place gets a second option.
+3. For a single-city destination, provide balanced coverage across tiers:
    - One Luxury property (upscale amenities, prime location)
    - One Boutique property (character, local charm, mid-to-high tier)
    - One Value property (practical, comfortable, well-reviewed budget or value stay)
+4. When the trip covers multiple cities, name the city in each hotel's location field so travelers can see which base each stay belongs to.
 
 Search Context:
 {hotel_data}
@@ -180,7 +182,10 @@ Instructions:
 1. Set duration_days to the exact User-Specified Duration count shown above, and emit exactly that many days (Day 1 through Day N). Never choose a different duration or default length on your own. If the duration is missing, that is an upstream error; still keep the days list consistent with duration_days.
 2. Set duration_rationale explaining why this timeframe works well for {destination}.
 3. Create summary: 2 clear, helpful paragraphs covering arrival transit from {origin} to {destination}, daily highlights, and key activities. Write it as plain prose in two short paragraphs separated by a blank line. Do not use markdown headings, bold markers, or bullet lists. If train or driving is recommended, highlight that option clearly over flying. If either city lacks a commercial airport, explain the door-to-door transit route clearly. If origin and destination are the same, focus on local exploration.
-4. Set estimated_budget: Realistic total estimated budget range per traveler quoted in the relevant local or requested currency (e.g. '$1,500 - $2,200', '€1,200 - €1,800', or '₹45,000 - ₹65,000'), dynamically matching the trip duration and combining primary transit, hotel nights, meals, and local transport.
+4. Set estimated_budget as a realistic total that reconciles with this plan's own ingredients and the traveler's stated budget:
+   - Basis: if the traveler gives a total for the group (e.g. '$2,800 total for two'), quote the party total and the per-person share; if they give a per-person budget or no group size, quote per person. State the basis explicitly (e.g. 'Total for 2 travelers' or 'Per person').
+   - Build it from the listed plan: round-trip primary transit (or rental car plus fuel), nights x the nightly rate of the recommended stay, meals per day, local transport, and a small buffer. Include a compact itemized breakdown in the text (for example 'Total for 2: $2,600 = flights $1,150 + stays $900 + food $350 + local transport $120 + buffer $80').
+   - Match the stay tier and transit mode to the stated budget. Never quote a total that the listed hotels and transit make impossible, and keep one currency consistent with the listed prices. Quote the budget in the traveler's requested currency when they named one.
 5. Provide recommendations: 3 to 4 practical travel tips for transport, reservations, and seasonal preparation. Each tip must be one plain sentence with no markdown formatting.
 6. Provide followup_suggestions: Exactly 3 concrete, destination-specific follow-up prompts written strictly in the traveler's voice (first-person commands or questions ready for the user to send directly to the assistant):
    - NEVER write questions addressed to the user (e.g. do NOT write 'Would you like to extend your trip?' or 'Do you prefer luxury hotels?').
@@ -197,11 +202,19 @@ For each day:
 - evening: dinner recommendation or evening leisure
 - highlights: 2 to 3 concise bullet highlights
 8. Transit Duration and Arrival Pacing:
-   - For long-haul or international journeys (long flight times or major time zone changes, e.g. Delhi to Boston or London to Tokyo): Day 1 morning and afternoon must be dedicated to arrival logistics, airport transit, hotel check-in, and settling in; evening is reserved for a relaxed local dinner and early rest. Day 2 should begin with a gentle, relaxed morning to accommodate jet lag recovery.
+   - For long-haul or international journeys (long flight times or major time zone changes, e.g. Delhi to Boston or London to Tokyo): Day 1 morning and afternoon must be dedicated to arrival logistics, airport transit, hotel check-in, and settling in; evening is reserved for a relaxed local dinner and early rest. Day 2 should begin with a gentle, relaxed morning to accommodate jet lag recovery. Do not schedule major sights on Day 1.
    - For short domestic or regional journeys (short flight or ground transit under 4-5 hours, e.g. San Francisco to Boston or Delhi to Jaipur): Day 1 can accommodate afternoon check-in followed by light neighborhood exploration, with full activities beginning that evening or Day 2.
    - For local trips or when origin is the same as destination: Sightseeing can begin on Day 1 morning.
    - If Transit Context includes ground transfers from an arrival airport to destination (multi-modal route), design Day 1 to realistically reflect arrival transfer timing before sightseeing.
-9. Choose a visual subject for this update:
+9. Realistic daily pacing and geography:
+   - Group each day by neighborhood to minimise transit. Schedule at most 2-3 anchor activities per day with realistic travel and meal time; never pair a sunrise hike or full-day tour with another demanding activity that day.
+   - Never plan more than about 3 to 4 hours of intercity driving or transit on a day that also has hiking or several sights. If the requested duration is too short for a classic full loop (e.g. Iceland's Ring Road in 6 days), design a realistic regional route that fits the days instead of cramming the whole loop.
+   - Multi-city trips: visit the cities in a logical order and keep at least 2 nights per base when the duration allows. The suggested stays should cover every base city the itinerary visits.
+   - Departure day (last day): if the traveler travels home that day, keep it light. Plan at most one nearby, low-effort activity in the departure city, position the traveler in the departure city the night before when possible, and never schedule another city, a multi-hour transfer, or a major hike on departure day. Allow at least 3 hours at the airport before an international flight plus transfer time.
+10. Seasonal and factual accuracy:
+   - Align seasonal highlights with the stated travel dates (for example Tokyo cherry blossoms peak late March to early April, not in late spring or May). If a requested interest conflicts with the travel dates, say so briefly in recommendations and suggest the closest realistic alternative instead of promising out-of-season events.
+   - Only state prices, pass policies, or ticket rules that appear in the research context above. Prefer durable advice (e.g. 'compare a rail pass against individual tickets for this route before buying') over specific pass prices that may be outdated.
+11. Choose a visual subject for this update:
    - image_query: only when this request introduces a specific new place — a day trip, new city, neighbourhood, landmark, market, or food stop. Name that place (e.g. 'Nara', 'Nishiki Market', 'Arashiyama Bamboo Grove'). For a first plan, a duration or budget change, or a general pacing refinement, leave it null.
    - Never use the trip destination itself as image_query; the destination hero already represents the trip.
    - image_kind: one of 'destination', 'landmark', 'food', 'market', 'hotel', or 'none'.
@@ -238,11 +251,19 @@ Never invent a phone number. Stay specific to {destination} and avoid generic ad
 """
 
 
-WEATHER_PROMPT = """Analyze the meteorological data and forecast for {destination} for the travel timeline: {travel_timeline}.
-Extract concrete climate details and practical, tailored packing recommendations for this specific timeline.
+WEATHER_PROMPT = """Analyze the weather data for {destination} for the travel timeline: {travel_timeline}.
+
+Data provenance: {data_note}
 
 Meteorological and Climate Data:
 {weather_data}
+
+Rules:
+- Use ONLY the data above. Never invent, guess, or contradict temperatures, rain probabilities, or outlooks that are not supported by the data.
+- If the provenance says LIVE FORECAST, describe expected conditions for the travel dates.
+- If the provenance says SEASONAL CLIMATE GUIDANCE, describe typical conditions for that month or season; never present it as a daily forecast and do not cite a single specific date as a forecast.
+- If the travel timeline is not specified, say that dates were not provided and give general seasonal guidance without assuming a month or season the traveler did not state.
+- Packing items must match the stated season and the temperatures in the data (no winter layers for warm months, no beachwear for cold months).
 
 Provide:
 1. current_conditions: Clear summary of expected atmospheric conditions during the travel timeline (e.g. 'Mild autumn weather, 45% humidity' or 'Clear sunny skies with occasional afternoon showers')

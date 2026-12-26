@@ -401,7 +401,10 @@ class TripPlan(BaseModel):
         description="User-specified travel dates or season, e.g. 'Dec 20 to Dec 25' or 'next weekend'",
     )
     duration_label: str = Field(..., description="Duration label, e.g. '7 Days'")
-    estimated_budget: Optional[str] = Field(default=None, description="Total budget estimate")
+    estimated_budget: Optional[str] = Field(
+        default=None,
+        description="Total budget estimate with its basis (party total vs per person) and a compact itemized breakdown that matches the listed transit and stays",
+    )
     overview_summary: str = Field(..., description="Trip overview summary")
     flights: TransitInfo = Field(default_factory=TransitInfo, description="Multi-modal transit plan across air, rail, and road")
     hotels: Optional[list[Hotel]] = Field(default_factory=list)

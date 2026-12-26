@@ -106,6 +106,9 @@ class NewTripFailureReuseTests(unittest.TestCase):
             "src.agents.weather.forecast_mcp_search",
             new=AsyncMock(return_value=forecast),
         ), patch(
+            "src.agents.weather.tavily_mcp_search",
+            new=AsyncMock(return_value="Mild climate year-round."),
+        ), patch(
             "src.agents.weather.get_structured_llm", return_value=_failing_llm()
         ):
             with self.assertRaises(RuntimeError):
@@ -133,6 +136,9 @@ class NewTripFailureReuseTests(unittest.TestCase):
             "src.agents.weather.forecast_mcp_search",
             new=AsyncMock(return_value=forecast),
         ), patch(
+            "src.agents.weather.tavily_mcp_search",
+            new=AsyncMock(return_value="Mild climate year-round."),
+        ), patch(
             "src.agents.weather.get_structured_llm", return_value=_failing_llm()
         ):
             result = asyncio.run(check_weather(state))
@@ -147,9 +153,6 @@ class NewTripFailureReuseTests(unittest.TestCase):
         }
         with patch(
             "src.agents.weather.forecast_mcp_search",
-            new=AsyncMock(side_effect=RuntimeError("weather down")),
-        ), patch(
-            "src.agents.weather.weather_mcp_search",
             new=AsyncMock(side_effect=RuntimeError("weather down")),
         ), patch(
             "src.agents.weather.tavily_mcp_search",
