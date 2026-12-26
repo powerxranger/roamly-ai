@@ -425,7 +425,7 @@ class Weather(BaseModel):
     )
     temperature: Optional[str] = Field(
         default=None,
-        description="Compact temperature range(s) only in Celsius, e.g. '18°C - 25°C' or '20°C - 35°C (dry); 26°C - 32°C (monsoon)'",
+        description="ONE compact temperature range in Celsius, e.g. '18°C - 25°C'. No parenthetical labels, commentary, or semicolon-separated seasonal ranges.",
     )
     forecast_summary: Optional[str] = Field(
         default=None,

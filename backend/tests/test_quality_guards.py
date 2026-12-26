@@ -657,6 +657,9 @@ class QualityPromptGuardTests(unittest.TestCase):
 
     def test_weather_prompt_forbids_inventing_or_misreading_forecast(self):
         self.assertIn("Use ONLY the data above", WEATHER_PROMPT)
+        self.assertIn("ONE compact temperature range only", WEATHER_PROMPT)
+        self.assertIn("Never add parenthetical labels", WEATHER_PROMPT)
+        self.assertIn("never list separate seasonal ranges", WEATHER_PROMPT)
         self.assertIn("SEASONAL CLIMATE GUIDANCE", WEATHER_PROMPT)
         self.assertIn(
             "without assuming a month or season the traveler did not state",

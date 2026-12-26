@@ -2,6 +2,7 @@ import {
   ParsedTripPlan,
   TravelSuccessResponse,
 } from '../types';
+import { formatTemperature } from './weather';
 
 /**
  * Direct typed mapping from backend structured TripPlan payload into UI interfaces.
@@ -75,7 +76,7 @@ export function parseTripResponse(
       })),
       weather: {
         currentConditions: data.plan.weather.current_conditions,
-        temperature: data.plan.weather.temperature,
+        temperature: formatTemperature(data.plan.weather.temperature),
         forecastSummary: data.plan.weather.forecast_summary,
         packingList: data.plan.weather.packing_list,
         rawText: data.plan.weather.raw_text || data.weather_results || '',

@@ -64,12 +64,16 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
     }
   };
 
-  const renderHotelCard = (hotel: ParsedHotelItem, index: number) => (
+  const renderHotelCard = (hotel: ParsedHotelItem, index: number, wide = false) => (
     <div
       key={`${hotel.city || ''}-${hotel.name}-${index}`}
-      className="group relative flex flex-col justify-between rounded-2xl border border-line bg-cream p-6 shadow-paper transition-all duration-300 hover:-translate-y-0.5 hover:border-terracotta/40"
+      className={`group relative rounded-2xl border border-line bg-cream p-6 shadow-paper transition-all duration-300 hover:-translate-y-0.5 hover:border-terracotta/40 ${
+        wide
+          ? 'flex flex-col gap-5 sm:p-7 md:flex-row md:items-stretch md:justify-between md:gap-8'
+          : 'flex flex-col justify-between'
+      }`}
     >
-      <div>
+      <div className={wide ? 'min-w-0 flex-1' : ''}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           {getTierBadge(hotel.tier)}
           {hotel.priceRange && (
@@ -95,7 +99,13 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
         </p>
       </div>
 
-      <div className="mt-4 space-y-3 border-t border-line pt-4">
+      <div
+        className={
+          wide
+            ? 'flex flex-col justify-between gap-4 border-t border-line pt-5 md:w-72 md:shrink-0 md:border-l md:border-t-0 md:pl-8 md:pt-0'
+            : 'mt-4 space-y-3 border-t border-line pt-4'
+        }
+      >
         {hotel.amenities && hotel.amenities.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {hotel.amenities.map((amenity, i) => (
@@ -140,6 +150,11 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
     </div>
   );
 
+  const gridClassFor = (count: number) =>
+    count === 2
+      ? 'grid grid-cols-1 gap-5 md:grid-cols-2'
+      : 'grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3';
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -176,7 +191,7 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
         <div className="space-y-7">
           {stayGroups.map((group) => (
             <section key={group.city} className="space-y-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <h4 className="font-display text-xl font-semibold tracking-tight text-ink">
                   {group.city}
                 </h4>
@@ -186,14 +201,20 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
                   </span>
                 )}
               </div>
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-                {group.hotels.map((hotel, index) => renderHotelCard(hotel, index))}
-              </div>
+              {group.hotels.length === 1 ? (
+                renderHotelCard(group.hotels[0], 0, true)
+              ) : (
+                <div className={gridClassFor(group.hotels.length)}>
+                  {group.hotels.map((hotel, index) => renderHotelCard(hotel, index))}
+                </div>
+              )}
             </section>
           ))}
         </div>
+      ) : hotels.length === 1 ? (
+        renderHotelCard(hotels[0], 0, true)
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <div className={gridClassFor(hotels.length)}>
           {hotels.map((hotel, index) => renderHotelCard(hotel, index))}
         </div>
       )}

@@ -282,11 +282,12 @@ Rules:
 - If the travel timeline is not specified, give general seasonal guidance without assuming a month or season the traveler did not state. Do not open any field with a disclaimer like 'No travel dates were provided'.
 - Packing items must match the stated season and the temperatures in the data (no winter layers for warm months, no beachwear for cold months).
 - Keep every field short and scannable. No paragraphs, no repeating the same season's advice across fields, and no provenance or disclaimer sentences.
+- Give each field one distinct job: current_conditions gives the feel, temperature gives the numbers, and forecast_summary gives the seasonal timing. Mention a season or rainfall pattern in only one of them.
 
 Provide:
 1. current_conditions: ONE short phrase or sentence (max ~12 words) on typical conditions, e.g. 'Hot and humid with heavy monsoon rain' or 'Mild and dry, cool evenings'.
-2. temperature: compact range(s) only in Celsius (°C), e.g. '18°C - 25°C' or '20°C - 35°C (dry); 26°C - 32°C (monsoon)'. No commentary.
-3. forecast_summary: ONE concise travel-window sentence (max ~20 words), e.g. 'October to May is drier and more comfortable; expect heavy rain from June to September.' If seasonal, you may prefix it with 'Seasonal outlook: '. Never repeat current_conditions or temperature verbatim.
+2. temperature: ONE compact temperature range only in Celsius (°C), e.g. '18°C - 25°C'. Never add parenthetical labels such as '(varies by season)' or '(monsoon)', and never list separate seasonal ranges separated by semicolons. Put seasonal variation in forecast_summary instead.
+3. forecast_summary: ONE concise travel-window sentence (max ~20 words), e.g. 'October to May is drier and more comfortable; expect heavy rain from June to September.' If seasonal, you may prefix it with 'Seasonal outlook: '. Never repeat current_conditions verbatim.
 4. packing_list: 4 to 6 short packing items (2 to 6 words each, no parenthetical explanations), e.g. 'Lightweight breathable clothing', 'Umbrella or raincoat', 'Sunscreen and hat'.
 """
 
