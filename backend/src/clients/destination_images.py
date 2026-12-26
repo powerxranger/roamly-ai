@@ -20,7 +20,9 @@ COMMONS_FILE_PAGE_URL = "https://commons.wikimedia.org/wiki/File:{filename}"
 USER_AGENT = "RoamlyAI/1.0 (travel planner)"
 REQUEST_TIMEOUT = 6
 THUMBNAIL_WIDTH = 800
+MIN_IMAGE_WIDTH = 320
 CREDIT = "Wikimedia Commons"
+ALLOWED_IMAGE_MIME = frozenset({"image/jpeg", "image/png", "image/webp"})
 
 _THUMB_FILENAME = re.compile(r"^(?:\d+px-)(.+)$")
 _WORD = re.compile(r"[a-z0-9]+")
@@ -137,29 +139,47 @@ def _page_image(page: dict, fallback_title: str) -> DestinationImage | None:
     }
 
 
+def _fallback_rank(width: int, height: int) -> int:
+    """Prefer wide, high-resolution photos for the wide hero banner.
+
+    0: landscape and at least THUMBNAIL_WIDTH wide
+    1: smaller landscape
+    2: square/portrait (or unknown dimensions) as a last resort
+    """
+    if width and height:
+        if width > height:
+            return 0 if width >= THUMBNAIL_WIDTH else 1
+        return 2
+    return 2
+
+
 def _page_image_fallback(page_title: str) -> DestinationImage | None:
     """Find an acceptable Commons photo among a Wikipedia page's own images.
 
     Country pages often use a flag, emblem, or map as their lead image, which
     ``_page_image`` correctly rejects. Their article still contains real photos
-    (cities, landscapes, landmarks); this fallback picks the first usable one.
+    (cities, landscapes, landmarks); this fallback picks the best usable one,
+    preferring landscape photos so the wide hero crops cleanly.
     """
     data = _wiki_get(
         {
             "titles": page_title,
             "redirects": 1,
-            "prop": "images",
-            "imlimit": 100,
+            "generator": "images",
+            "gimlimit": 100,
+            "prop": "imageinfo",
+            "iiprop": "size|mime",
         }
     )
     pages = (data.get("query") or {}).get("pages") or []
     if not pages:
         return None
 
-    page = pages[0]
-    alt = str(page.get("title") or page_title).strip()
-    for item in page.get("images") or []:
-        file_title = str(item.get("title") or "")
+    alt = str(page_title).strip()
+    best: tuple[int, DestinationImage] | None = None
+
+    for page in pages:
+        file_title = str(page.get("title") or "")
         if not file_title.startswith("File:"):
             continue
         filename = file_title[len("File:") :].strip().replace(" ", "_")
@@ -167,15 +187,38 @@ def _page_image_fallback(page_title: str) -> DestinationImage | None:
             continue
         if _is_low_quality(filename):
             continue
+
+        details = (page.get("imageinfo") or [None])[0]
+        details = details if isinstance(details, dict) else {}
+        mime = str(details.get("mime") or "").lower()
+        if mime and mime not in ALLOWED_IMAGE_MIME:
+            continue
+
+        try:
+            width = int(details.get("width") or 0)
+            height = int(details.get("height") or 0)
+        except (TypeError, ValueError):
+            width = height = 0
+        if width and width < MIN_IMAGE_WIDTH:
+            continue
+
+        rank = _fallback_rank(width, height)
+        if best is not None and rank >= best[0]:
+            continue
+
         encoded = quote(filename, safe="")
-        return {
-            "url": COMMONS_FILEPATH_URL.format(filename=encoded)
-            + f"?width={THUMBNAIL_WIDTH}",
-            "alt": alt,
-            "credit": CREDIT,
-            "credit_url": COMMONS_FILE_PAGE_URL.format(filename=encoded),
-        }
-    return None
+        best = (
+            rank,
+            {
+                "url": COMMONS_FILEPATH_URL.format(filename=encoded)
+                + f"?width={THUMBNAIL_WIDTH}",
+                "alt": alt,
+                "credit": CREDIT,
+                "credit_url": COMMONS_FILE_PAGE_URL.format(filename=encoded),
+            },
+        )
+
+    return best[1] if best is not None else None
 
 
 def _fetch_sync(name: str) -> DestinationImage | None:
