@@ -415,6 +415,24 @@ class QualityPromptGuardTests(unittest.TestCase):
             ITINERARY_PROMPT,
         )
         self.assertIn("never pair a sunrise hike", ITINERARY_PROMPT)
+        self.assertIn("first try to honour the requested route", ITINERARY_PROMPT)
+        self.assertIn("rename destination and destination_title", ITINERARY_PROMPT)
+        self.assertIn("never keep the original route name", ITINERARY_PROMPT)
+        self.assertIn(
+            "Keep overnight bases continuous and consistent", ITINERARY_PROMPT
+        )
+        self.assertIn(
+            "within about 1.5-2 hours of the departure airport", ITINERARY_PROMPT
+        )
+        self.assertIn(
+            "Never plan to return a rental car before the last drive is finished",
+            ITINERARY_PROMPT,
+        )
+        self.assertIn(
+            "no Northern Lights or aurora viewing on a May-to-August trip",
+            ITINERARY_PROMPT,
+        )
+        self.assertIn("a trip of N days has N-1 nights", ITINERARY_PROMPT)
 
     def test_weather_prompt_forbids_inventing_or_misreading_forecast(self):
         self.assertIn("Use ONLY the data above", WEATHER_PROMPT)
