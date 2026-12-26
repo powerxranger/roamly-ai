@@ -17,6 +17,7 @@ import {
   Wifi,
 } from 'lucide-react';
 import { ParsedEssentials } from '../types';
+import { hasEssentialsContent } from '../utils/planSections';
 import { InlineMarkdown } from './MarkdownRenderer';
 
 interface EssentialsPanelProps {
@@ -26,28 +27,6 @@ interface EssentialsPanelProps {
 }
 
 const cardClass = 'rounded-2xl border border-line bg-cream p-6 shadow-paper';
-
-export function hasEssentialsContent(essentials: ParsedEssentials): boolean {
-  return (
-    essentials.phrases.length > 0 ||
-    essentials.etiquette.length > 0 ||
-    essentials.souvenirs.length > 0 ||
-    Boolean(
-      essentials.cash.currency ||
-        essentials.cash.dailyRange ||
-        essentials.cash.cardAcceptance ||
-        essentials.cash.notes.length,
-    ) ||
-    Boolean(
-      essentials.connectivity.simAndEsim ||
-        essentials.connectivity.plugsAndVoltage ||
-        essentials.connectivity.transitCard ||
-        essentials.connectivity.usefulApps.length,
-    ) ||
-    essentials.safety.length > 0 ||
-    essentials.emergency.length > 0
-  );
-}
 
 export const EssentialsPanel: React.FC<EssentialsPanelProps> = ({
   essentials,
