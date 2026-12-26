@@ -11,6 +11,11 @@ from src.config.settings import (
 )
 from src.graph.state import TripState
 from src.models.trip import Itinerary, ItineraryDay
+from src.utils.currency import (
+    currency_rule,
+    normalize_budget_currency,
+    preferred_currency,
+)
 from src.utils.llm_calls import count_llm_calls
 from src.utils.place import is_place_like, normalize_place
 from src.utils.plan_builder import build_trip_plan
@@ -85,6 +90,12 @@ async def plan_itinerary(state: TripState):
         elif intent.get("refinement_summary"):
             refinement_context = f"Traveler style, companions, and preferences: '{intent.get('refinement_summary')}'. Tailor daily pace, activities, and dining accordingly."
 
+        currency = preferred_currency(
+            query=state.get("query", ""),
+            origin=origin,
+            destination=prompt_destination,
+        )
+
         try:
             structured_llm = get_structured_llm(
                 Itinerary,
@@ -101,6 +112,7 @@ async def plan_itinerary(state: TripState):
                 flights=state.get("flights", "") or "Direct regional transit.",
                 hotels=state.get("hotels", "") or "Standard accommodations.",
                 weather=state.get("weather", "") or "Seasonal climate.",
+                currency_rule=currency_rule(currency),
                 refinement_context=refinement_context or "Initial planning.",
             )
 
@@ -112,7 +124,9 @@ async def plan_itinerary(state: TripState):
             days = result.days
             rationale = result.duration_rationale
             summary = result.summary
-            estimated_budget = result.estimated_budget
+            estimated_budget = normalize_budget_currency(
+                result.estimated_budget, currency_hint=currency
+            )
             recommendations = result.recommendations
             followup_suggestions = result.followup_suggestions
             essentials = state.get("essentials_data")

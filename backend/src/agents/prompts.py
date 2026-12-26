@@ -88,6 +88,7 @@ Evaluate all viable transit mediums between these locations: flights, train/rail
 
 Traveler Transit Preferences:
 {transit_preferences}
+Currency Rule: {currency_rule}
 
 Travel Evaluation Instructions:
 0. Traveler Mode Preferences:
@@ -122,9 +123,9 @@ Provide:
 2. primary_mode: The single recommended primary mode of transit ('Train', 'Road / Drive', 'Flight', or 'Multi-modal').
 3. mode_recommendation: 2 to 3 practical sentences explaining which mode is best and why, comparing total travel time (including airport buffer), convenience, and cost.
 4. duration: Typical flight duration if flying is viable (e.g. '2h 45m direct'), or null if flying is not recommended or impractical for this distance.
-5. fare_range: Estimated roundtrip economy airfare in the relevant local or traveler currency (e.g. '$450 - $700' or '₹12,000 - ₹18,000'), or null if flying is not viable.
+5. fare_range: Estimated roundtrip economy airfare quoted according to the Currency Rule above (e.g. 'AUD 550 - 1,200', '$450 - $700', or '₹12,000 - ₹18,000'), or null if flying is not viable.
 6. airlines: Up to 4 major carriers operating routes between the airports. If flying is not viable or not recommended, provide empty list [] or null.
-7. airports: Departure and arrival airport codes/names (e.g. ['DEL', 'BLR']). If not applicable, provide empty list [] or null.
+7. airports: Departure and arrival airport codes/names (e.g. ['DEL', 'BLR']). Include the return airport too when the traveler returns from a different city (open-jaw), e.g. ['SIN', 'HND', 'KIX']. If not applicable, provide empty list [] or null.
 8. departure_airport: Serving departure airport ONLY if flying is part of the journey. Leave null if the journey is purely by road or train, or if flying is impractical.
 9. arrival_airport: Serving arrival airport ONLY if flying is part of the journey. Leave null if the journey is purely by road or train, or if flying is impractical.
 10. origin_to_airport_transit: Ground travel guidance from {origin} to departure airport ONLY if flying is part of a multi-modal flight journey and {origin} lacks an airport. Leave null if origin has its own airport, or if the entire journey is by road or train.
@@ -146,13 +147,14 @@ Provide:
     - details: Driving distance in km and road conditions
     Leave null if driving is impossible or not viable.
 14. season_tips: Practical booking advice or advance purchase recommendations.
-15. summary: 2 to 3 sentence executive transit summary comparing the best travel options.
+15. summary: 2 to 3 sentence executive transit summary comparing the best travel options. State the arrival and return airports or cities explicitly (e.g. 'fly into Tokyo and return from Osaka'); when the return city differs from the arrival city, say so clearly so the itinerary ends in the right departure city.
 """
 
 HOTELS_PROMPT = """Analyze the real-time accommodation search results for {destination}.
 Trip length: {trip_length}
 Recommend curated accommodation options taking into account traveler preferences:
 - Traveler Stay Preferences: {stay_preferences}
+- Currency Rule: {currency_rule}
 
 Guidelines:
 1. If the traveler specified a preferred style or tier (e.g. budget, boutique, luxury, family-friendly, or resort), match every recommended stay to that preference.
@@ -168,11 +170,13 @@ Guidelines:
    - Also name the city in the hotel's location field (e.g. 'Beacon Hill, Boston, MA').
 4. For road trips, loops, or island-hopping routes, spread the stays along the route at sensible overnight stops instead of concentrating all three in the arrival city, and name the town in each hotel's location field. Do not list out-of-season amenities such as Northern Lights viewing in summer.
 5. If a city has multiple stays, every alternative for that city must stay in that same city.
+6. Currency: quote every nightly price_range according to the Currency Rule above and use the same currency label on every card. Convert rates from the search context into that currency when needed, and never mix symbols or codes across cards (for example, do not show '$' rates in a plan budgeted in AUD or GBP).
+7. Budget fit: when the traveler states a total or per-person budget, every recommended option must be affordable within the stay share of that budget for the trip length. Drop any tier (including the Luxury option) the traveler cannot afford instead of listing an over-budget property.
 
 Search Context:
 {hotel_data}
 
-Return a list of hotels with accurate name, tier ('Luxury', 'Boutique', 'Value', or 'Recommended'), city, nights, estimated nightly price_range quoted in the relevant local or requested currency (e.g. '$180 - $260/night', '€140 - €210/night', '₹6,000 - ₹11,000/night'), neighborhood location, up to 4 key amenities, and one short plain-prose description sentence (max ~22 words) with no markdown headings or bullet lists.
+Return a list of hotels with accurate name, tier ('Luxury', 'Boutique', 'Value', or 'Recommended'), city, nights, estimated nightly price_range quoted according to the Currency Rule above with the same label on every card (e.g. '$180 - $260/night', '€140 - €210/night', 'AUD 120 - 180/night'), neighborhood location, up to 4 key amenities, and one short plain-prose description sentence (max ~22 words) with no markdown headings or bullet lists.
 """
 
 ITINERARY_PROMPT = """Create or refine a structured day-by-day travel itinerary and complete trip synthesis for {destination}.
@@ -185,6 +189,7 @@ Trip Parameters:
 - Transit Context: {flights}
 - Accommodation Context: {hotels}
 - Climate Forecast: {weather}
+- Currency Rule: {currency_rule}
 
 Traveler Style & Refinement Context:
 {refinement_context}
@@ -193,13 +198,14 @@ Instructions:
 0. Set destination: the canonical city, region, or route this itinerary covers, using the transit, accommodation, and climate context. Return a place name only (e.g. 'Mumbai', 'Tokyo & Kyoto, Japan'); never a question, instruction, or full user sentence.
 1. Set duration_days to the exact User-Specified Duration count shown above, and emit exactly that many days (Day 1 through Day N). Never choose a different duration or default length on your own. If the duration is missing, that is an upstream error; still keep the days list consistent with duration_days.
 2. Set duration_rationale explaining why this timeframe works well for {destination}.
-3. Create summary: 2 clear, helpful paragraphs covering arrival transit from {origin} to {destination}, daily highlights, and key activities. Write it as plain prose in two short paragraphs separated by a blank line, keeping each to 2-3 sentences. Do not restate the itemized budget breakdown. Do not use markdown headings, bold markers, or bullet lists. If train or driving is recommended, highlight that option clearly over flying. If either city lacks a commercial airport, explain the door-to-door transit route clearly. If origin and destination are the same, focus on local exploration.
+3. Create summary: 2 clear, helpful paragraphs covering arrival transit from {origin} to {destination}, daily highlights, and key activities. Write it as plain prose in two short paragraphs separated by a blank line, keeping each to 2-3 sentences. Do not restate the itemized budget breakdown. Do not use markdown headings, bold markers, or bullet lists. If train or driving is recommended, highlight that option clearly over flying. If either city lacks a commercial airport, explain the door-to-door transit route clearly. If origin and destination are the same, focus on local exploration. The summary must match the itinerary and stays exactly: never claim a final night near the airport, a different return city, or any activity that is not actually scheduled in the day plan.
 4. Set estimated_budget as a realistic total that reconciles with this plan's own ingredients and the traveler's stated budget:
    - Basis: if the traveler gives a total for the group (e.g. '$2,800 total for two'), quote the party total and the per-person share; if they give a per-person budget or no group size, quote per person. State the basis explicitly (e.g. 'Total for 2 travelers' or 'Per person').
    - Build it from the listed plan: round-trip primary transit (or rental car plus fuel), nights x the nightly rate of the recommended stay (use the midpoint of that stay's listed price_range; an N-day arrival-to-departure trip has N-1 nights, so a 6-day trip has 5 nights), meals per day, local transport, and a small buffer. Include a compact itemized breakdown in the text (for example 'Total for 2: $2,600 = flights $1,150 + stays $900 + food $350 + local transport $120 + buffer $80'). Keep this field to one compact line: the total first, then '=' and the itemized breakdown, with no extra prose.
-   - Use ONE currency for the total and every component: convert each component into that currency and label all of them with the same currency code or symbol. If a listed price (such as a hotel rate) is in another currency, convert it to the chosen currency and show the converted rate. Quote the budget in the traveler's requested currency when they named one.
+   - Use ONE currency for the total and every component — the trip currency from the Currency Rule above. Label every component with the same symbol or code as the total, and never mix '$' with 'AUD', '£' with '€', or hotel prices in another currency. If a listed price (such as a hotel rate or airfare) is in another currency, convert it to the chosen currency and show the converted rate. Quote the budget in the traveler's requested currency when they named one. With an AUD, CAD, NZD, or SGD total, write the code next to every component (e.g. 'AUD 700', never a bare '$700').
    - Check the arithmetic before answering: the itemized components must sum exactly to the stated total, and the stays line must equal nights x the nightly rate you cite. Do not add hidden extras such as 'plus taxes' unless they are shown as their own component.
-   - Match the stay tier and transit mode to the stated budget. Never quote a total that the listed hotels and transit make impossible.
+   - Match the stay tier and transit mode to the stated budget. Never quote a total that the listed hotels and transit make impossible. Base the stays line on one named option from the Accommodation Context using that option's converted nightly rate — never on a hotel the traveler cannot afford.
+   - If the traveler gave a total or per-person budget, every stay, transit option, and paid activity you recommend must fit inside it. Do not recommend a luxury hotel or upgrade the budget cannot absorb; mention any optional splurge only as a clearly labelled extra outside the total.
 5. Provide recommendations: 3 to 4 practical travel tips for transport, reservations, and seasonal preparation. Each tip must be one short plain sentence (max ~18 words) with no markdown formatting.
 6. Provide followup_suggestions: Exactly 3 concrete, destination-specific follow-up prompts written strictly in the traveler's voice (first-person commands or questions ready for the user to send directly to the assistant):
    - NEVER write questions addressed to the user (e.g. do NOT write 'Would you like to extend your trip?' or 'Do you prefer luxury hotels?').
@@ -227,9 +233,11 @@ For each day:
    - Multi-city trips: visit the cities in a logical order and keep at least 2 nights per base when the duration allows. The suggested stays should cover every base city the itinerary visits. When the Accommodation Context lists one stay per city with nights, follow those city names and night counts so check-ins fall on the right days.
    - Keep overnight bases continuous and consistent: each day starts from the previous day's overnight base, name that base in the day title or evening text, and never contradict overnight locations between the itinerary days and the hotel list.
    - Departure day (last day): if the traveler travels home that day, keep it light. Book the final night within about 1.5-2 hours of the departure airport or in the departure city, plan at most about 2 hours of driving plus one nearby low-effort stop on the final day, and never schedule another far city, a multi-hour transfer, or a major hike on departure day. Allow at least 3 hours at the airport before an international flight plus transfer time. Never plan to return a rental car before the last drive is finished. If the traveler explicitly asks for an activity or day trip on the final day (e.g. 'add a day trip to Pompeii on Day 3'), honour the request and make it logistically realistic: give the departure and return timing, plan a late flight or note in recommendations that an extra night may be needed, and include the day-trip cost in the budget.
+   - Return logistics: resolve the return flight explicitly. Pick one return airport or route (for example, fly home from Osaka as an open-jaw, or take the Shinkansen back to Tokyo) and use it consistently in the summary and the final day; never leave the return as an unresolved either/or such as 'Osaka or Tokyo' for the traveler to decide. Name the return airport and the final airport transfer.
+   - Final overnight base: the last night must be in the city the traveler flies home from (or the city of the departure airport), and the final day must name the transfer to that airport. Never end the trip in a different city that requires backtracking to an earlier city to depart (for example, if the return flight leaves Porto, stay the last night in Porto rather than Aveiro after Porto). If the final base is more than about 2 hours from the departure airport, move the last night to the departure or airport city instead of planning a same-day multi-hour transfer before an international flight. The hotel list, summary, and itinerary must agree on the final overnight base.
    - For road trips, keep each day's stated driving legs consistent with the previous and next overnight bases. If you are unsure of an exact drive time, describe the route without inventing precise minutes.
 10. Seasonal and factual accuracy:
-   - Align seasonal highlights with the stated travel dates (for example Tokyo cherry blossoms peak late March to early April, not in late spring or May). If a requested interest conflicts with the travel dates, say so briefly in recommendations and suggest the closest realistic alternative instead of promising out-of-season events.
+   - Align seasonal highlights with the stated travel dates (for example Tokyo cherry blossoms peak late March to early April, not in late spring or May). If a requested interest conflicts with the travel dates, say so briefly in recommendations and suggest the closest realistic alternative instead of promising out-of-season events. When the traveler names a season and an activity that conflict (for example 'late spring' and 'cherry blossoms' in Japan), keep the stated season, say plainly that cherry blossoms peak in late March to early April, and suggest the closest in-season alternative — never silently rewrite the dates to make the activity fit.
    - Only state prices, pass policies, or ticket rules that appear in the research context above. Prefer durable advice (e.g. 'compare a rail pass against individual tickets for this route before buying') over specific pass prices that may be outdated.
    - Ground named places and logistics: only name hotels, restaurants, ferry terminals, hot springs, or tour operators that appear in the research context above or are well-known flagship sights. Never invent attractions, hot springs, or terminal locations, and do not repeat unverified hotel amenities. Do not present out-of-season features as highlights (for example, no Northern Lights or aurora viewing on a May-to-August trip).
    - Count nights correctly: a trip of N days has N-1 nights unless the itinerary explicitly says otherwise, and the stays line in estimated_budget must use the same night count and nightly rate that the plan lists.

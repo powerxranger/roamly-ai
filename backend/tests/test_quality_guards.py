@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from src.agents.prompts import (
+    FLIGHTS_PROMPT,
     HOTELS_PROMPT,
     ITINERARY_PROMPT,
     ROUTER_PROMPT,
@@ -569,12 +570,59 @@ class QualityPromptGuardTests(unittest.TestCase):
         prompt = mock_structured_llm.ainvoke.await_args.args[0][1].content
         self.assertIn("15 days / 14 nights", prompt)
         self.assertIn("total of 14 nights", prompt)
+        self.assertIn("Currency Rule: Quote every price in USD ($).", prompt)
         self.assertEqual(
             [h["city"] for h in result["hotel_data"]],
             ["Boston", "New York City", "Washington, D.C."],
         )
         self.assertEqual(sum(h["nights"] for h in result["hotel_data"]), 14)
         self.assertIn("- Base: Boston (4 nights)", result["hotels"])
+
+    def test_prompts_require_consistent_currency_and_budget_fit(self):
+        self.assertIn("Currency Rule: {currency_rule}", FLIGHTS_PROMPT)
+        self.assertIn("Include the return airport too", FLIGHTS_PROMPT)
+        self.assertIn(
+            "State the arrival and return airports or cities explicitly",
+            FLIGHTS_PROMPT,
+        )
+        self.assertIn("Currency Rule: {currency_rule}", HOTELS_PROMPT)
+        self.assertIn(
+            "quote every nightly price_range according to the Currency Rule above",
+            HOTELS_PROMPT,
+        )
+        self.assertIn(
+            "Budget fit: when the traveler states a total or per-person budget",
+            HOTELS_PROMPT,
+        )
+        self.assertIn(
+            "Drop any tier (including the Luxury option) the traveler cannot afford",
+            HOTELS_PROMPT,
+        )
+        self.assertIn("Currency Rule: {currency_rule}", ITINERARY_PROMPT)
+        self.assertIn(
+            "With an AUD, CAD, NZD, or SGD total, write the code next to every component",
+            ITINERARY_PROMPT,
+        )
+        self.assertIn("Base the stays line on one named option", ITINERARY_PROMPT)
+        self.assertIn(
+            "every stay, transit option, and paid activity you recommend must fit inside it",
+            ITINERARY_PROMPT,
+        )
+        self.assertIn("The summary must match the itinerary and stays exactly", ITINERARY_PROMPT)
+        self.assertIn("Return logistics: resolve the return flight explicitly", ITINERARY_PROMPT)
+        self.assertIn("never leave the return as an unresolved either/or", ITINERARY_PROMPT)
+        self.assertIn(
+            "Final overnight base: the last night must be in the city the traveler flies home from",
+            ITINERARY_PROMPT,
+        )
+        self.assertIn(
+            "if the return flight leaves Porto, stay the last night in Porto rather than Aveiro",
+            ITINERARY_PROMPT,
+        )
+        self.assertIn(
+            "never silently rewrite the dates to make the activity fit",
+            ITINERARY_PROMPT,
+        )
 
     def test_itinerary_prompt_has_pacing_seasonal_and_budget_rules(self):
         self.assertIn("Departure day (last day)", ITINERARY_PROMPT)

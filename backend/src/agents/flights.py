@@ -8,6 +8,7 @@ from src.config.settings import LLM_MAX_TOKENS_RESEARCH
 from src.graph.state import TripState
 from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import TransitInfo
+from src.utils.currency import currency_rule, preferred_currency
 from src.utils.llm_calls import count_llm_calls
 
 
@@ -23,7 +24,11 @@ async def find_flights(state: TripState):
     destination = state.get("destination") or state.get("query", "")
     origin = state.get("origin") or intent.get("origin") or ""
     query = state.get("query", "")
-    transit_preferences = intent.get("refinement_summary") or query or "Balanced transit options"
+    refinement = intent.get("refinement_summary", "")
+    transit_preferences = refinement or query or "Balanced transit options"
+    if refinement and query and query not in refinement:
+        transit_preferences = f"{refinement}. Traveler request: {query}"
+    currency = preferred_currency(query=query, origin=origin, destination=destination)
 
     search_context = ""
     search_query = intent.get("flight_search_query")
@@ -48,11 +53,12 @@ async def find_flights(state: TripState):
             origin=origin or "Departure city",
             destination=destination,
             transit_preferences=transit_preferences,
+            currency_rule=currency_rule(currency),
             flight_data=search_context,
         )
 
         flight_info: TransitInfo = await structured_llm.ainvoke([
-            SystemMessage(content="You are an expert travel and transit analyst. Emit strictly structured transit data covering flights, trains, and road options with realistic fares in the relevant local currency."),
+            SystemMessage(content="You are an expert travel and transit analyst. Emit strictly structured transit data covering flights, trains, and road options with realistic fares in the single currency specified in the prompt."),
             HumanMessage(content=prompt),
         ])
         if origin and not flight_info.origin:
