@@ -638,16 +638,6 @@ class QualityPromptGuardTests(unittest.TestCase):
         )
         self.assertIn("a trip of N days has N-1 nights", ITINERARY_PROMPT)
 
-    def test_essentials_prompt_is_slim_and_concise(self):
-        from src.agents.prompts import ESSENTIALS_PROMPT
-
-        self.assertIn("Exactly 5 essential phrases", ESSENTIALS_PROMPT)
-        self.assertIn("3 short, destination-specific etiquette", ESSENTIALS_PROMPT)
-        self.assertIn("2 to 3 app names only", ESSENTIALS_PROMPT)
-        self.assertIn("2 to 3 emergency contacts", ESSENTIALS_PROMPT)
-        self.assertIn("Be concise and scannable", ESSENTIALS_PROMPT)
-        self.assertIn("Leave usage empty", ESSENTIALS_PROMPT)
-
     def test_weather_prompt_forbids_inventing_or_misreading_forecast(self):
         self.assertIn("Use ONLY the data above", WEATHER_PROMPT)
         self.assertIn("SEASONAL CLIMATE GUIDANCE", WEATHER_PROMPT)

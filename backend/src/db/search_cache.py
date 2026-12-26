@@ -19,7 +19,6 @@ from typing import Any
 
 from src.config.settings import (
     DATABASE_URL,
-    ESSENTIALS_CACHE_TTL_HOURS,
     SEARCH_CACHE_DB_PATH,
     SEARCH_CACHE_TTL_HOURS,
 )
@@ -34,15 +33,6 @@ CREATE TABLE IF NOT EXISTS search_cache (
     expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_search_cache_expires_at ON search_cache (expires_at);
-
-CREATE TABLE IF NOT EXISTS essentials_cache (
-    cache_key TEXT PRIMARY KEY,
-    destination TEXT NOT NULL,
-    result_json TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    expires_at INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_essentials_cache_expires_at ON essentials_cache (expires_at);
 """
 
 _connection: StoreConnection | None = None
@@ -93,18 +83,13 @@ async def init_search_cache(
         return None
 
     try:
-        count = await _unexpired_count(conn, "search_cache")
-        essentials_count = await _unexpired_count(conn, "essentials_cache")
+        count = await _unexpired_count(conn)
         await conn.commit()
     except Exception:
         count = 0
-        essentials_count = 0
     _connection = conn
     _lock = asyncio.Lock()
-    print(
-        f"[SearchCache] Ready ({conn.dialect}, {count} search, "
-        f"{essentials_count} essentials entries)"
-    )
+    print(f"[SearchCache] Ready ({conn.dialect}, {count} unexpired entries)")
     return _connection
 
 
@@ -159,10 +144,9 @@ def _row_total(row: Any) -> int:
         return int(row[0])
 
 
-async def _unexpired_count(conn: StoreConnection, table: str = "search_cache") -> int:
-    # Table names are internal constants ("search_cache" / "essentials_cache").
+async def _unexpired_count(conn: StoreConnection) -> int:
     cursor = await conn.execute(
-        f"SELECT COUNT(*) AS total FROM {table} WHERE expires_at >= ?",
+        "SELECT COUNT(*) AS total FROM search_cache WHERE expires_at >= ?",
         (int(time.time()),),
     )
     row = await cursor.fetchone()
@@ -171,23 +155,18 @@ async def _unexpired_count(conn: StoreConnection, table: str = "search_cache") -
 
 
 async def search_cache_stats() -> dict[str, Any]:
-    """Report the active cache backend and unexpired entry counts."""
+    """Report the active cache backend and number of unexpired entries."""
     conn = await _ensure_cache()
     if conn is None:
-        return {"backend": "disabled", "entries": 0, "essentials_entries": 0}
+        return {"backend": "disabled", "entries": 0}
     try:
         async with _get_lock():
-            count = await _unexpired_count(conn, "search_cache")
-            essentials_count = await _unexpired_count(conn, "essentials_cache")
+            count = await _unexpired_count(conn)
             await conn.rollback()
-        return {
-            "backend": conn.dialect,
-            "entries": count,
-            "essentials_entries": essentials_count,
-        }
+        return {"backend": conn.dialect, "entries": count}
     except Exception as exc:
         print(f"[SearchCache] Stats failed: {exc}")
-        return {"backend": conn.dialect, "entries": 0, "essentials_entries": 0}
+        return {"backend": conn.dialect, "entries": 0}
 
 
 async def get_cached_search(query: str, payload: dict[str, Any]) -> Any | None:
@@ -255,81 +234,6 @@ async def set_cached_search(
             await conn.commit()
     except Exception as exc:
         print(f"[SearchCache] Write failed: {exc}")
-        try:
-            await conn.rollback()
-        except Exception:
-            pass
-
-
-def _essentials_key(destination: str) -> str:
-    normalized = " ".join(str(destination).strip().lower().split())
-    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-
-
-async def get_cached_essentials(destination: str) -> dict[str, Any] | None:
-    """Return a cached Essentials block for a destination when unexpired."""
-    if ESSENTIALS_CACHE_TTL_HOURS <= 0:
-        return None
-    conn = await _ensure_cache()
-    if conn is None:
-        return None
-    try:
-        async with _get_lock():
-            cursor = await conn.execute(
-                "SELECT result_json, expires_at FROM essentials_cache WHERE cache_key = ?",
-                (_essentials_key(destination),),
-            )
-            row = await cursor.fetchone()
-            await cursor.close()
-            await conn.rollback()
-        if row is None:
-            return None
-        result_json, expires_at = _row_values(row)
-        if expires_at < int(time.time()):
-            return None
-        data = json.loads(result_json)
-        return data if isinstance(data, dict) else None
-    except Exception as exc:
-        print(f"[EssentialsCache] Read failed: {exc}")
-        return None
-
-
-async def set_cached_essentials(
-    destination: str,
-    data: dict[str, Any],
-    *,
-    ttl_hours: float | None = None,
-) -> None:
-    """Store a generated Essentials block for a destination."""
-    ttl = ESSENTIALS_CACHE_TTL_HOURS if ttl_hours is None else ttl_hours
-    if ttl <= 0 or not isinstance(data, dict):
-        return
-    conn = await _ensure_cache()
-    if conn is None:
-        return
-
-    now = int(time.time())
-    expires_at = now + int(ttl * 3600)
-    try:
-        result_json = json.dumps(data, ensure_ascii=False, default=str)
-        async with _get_lock():
-            cursor = await conn.execute(
-                "INSERT INTO essentials_cache "
-                "(cache_key, destination, result_json, created_at, expires_at) "
-                "VALUES (?, ?, ?, ?, ?) "
-                "ON CONFLICT (cache_key) DO UPDATE SET destination = excluded.destination, "
-                "result_json = excluded.result_json, created_at = excluded.created_at, "
-                "expires_at = excluded.expires_at",
-                (_essentials_key(destination), destination, result_json, now, expires_at),
-            )
-            await cursor.close()
-            cursor = await conn.execute(
-                "DELETE FROM essentials_cache WHERE expires_at < ?", (now,)
-            )
-            await cursor.close()
-            await conn.commit()
-    except Exception as exc:
-        print(f"[EssentialsCache] Write failed: {exc}")
         try:
             await conn.rollback()
         except Exception:

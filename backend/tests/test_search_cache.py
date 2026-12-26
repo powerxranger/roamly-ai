@@ -130,14 +130,14 @@ class SearchCacheTests(unittest.TestCase):
         async def scenario() -> None:
             self.assertEqual(
                 await search_cache.search_cache_stats(),
-                {"backend": "sqlite", "entries": 0, "essentials_entries": 0},
+                {"backend": "sqlite", "entries": 0},
             )
             with patch.object(web_search._server, "call", new=call):
                 await web_search.tavily_mcp_search("Rome hotels")
                 await web_search.tavily_mcp_search("Rome restaurants")
             self.assertEqual(
                 await search_cache.search_cache_stats(),
-                {"backend": "sqlite", "entries": 2, "essentials_entries": 0},
+                {"backend": "sqlite", "entries": 2},
             )
             # Expired entries drop out of the reported count.
             with patch(
@@ -146,36 +146,8 @@ class SearchCacheTests(unittest.TestCase):
             ):
                 self.assertEqual(
                     await search_cache.search_cache_stats(),
-                    {"backend": "sqlite", "entries": 0, "essentials_entries": 0},
+                    {"backend": "sqlite", "entries": 0},
                 )
-
-        self.run_scenario(scenario)
-
-    def test_essentials_cache_roundtrip_normalization_and_expiry(self) -> None:
-        async def scenario() -> None:
-            self.assertIsNone(await search_cache.get_cached_essentials("Kyoto, Japan"))
-            payload = {
-                "country_code": "JP",
-                "phrases": [{"local": "こんにちは", "english": "Hello"}],
-                "researched_on": "2026-12-26",
-            }
-            await search_cache.set_cached_essentials("Kyoto, Japan", payload)
-            self.assertEqual(
-                await search_cache.get_cached_essentials("  kyoto,   JAPAN "), payload
-            )
-            stats = await search_cache.search_cache_stats()
-            self.assertEqual(stats["essentials_entries"], 1)
-
-            future = time.time() + 40 * 86400
-            with patch("src.db.search_cache.time.time", return_value=future):
-                self.assertIsNone(
-                    await search_cache.get_cached_essentials("Kyoto, Japan")
-                )
-
-            await search_cache.set_cached_essentials(
-                "Rome", {"country_code": "IT"}, ttl_hours=0
-            )
-            self.assertIsNone(await search_cache.get_cached_essentials("Rome"))
 
         self.run_scenario(scenario)
 

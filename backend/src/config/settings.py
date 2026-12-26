@@ -73,7 +73,7 @@ LLM_THINKING_PLAN = os.getenv("LLM_THINKING_PLAN", "false").lower() in {
 LLM_MAX_TOKENS_ROUTER = int(os.getenv("LLM_MAX_TOKENS_ROUTER", "300"))
 LLM_MAX_TOKENS_QUICK_REPLY = int(os.getenv("LLM_MAX_TOKENS_QUICK_REPLY", "800"))
 LLM_MAX_TOKENS_RESEARCH = int(os.getenv("LLM_MAX_TOKENS_RESEARCH", "2000"))
-LLM_MAX_TOKENS_ESSENTIALS = int(os.getenv("LLM_MAX_TOKENS_ESSENTIALS", "1600"))
+LLM_MAX_TOKENS_ESSENTIALS = int(os.getenv("LLM_MAX_TOKENS_ESSENTIALS", "3000"))
 LLM_MAX_TOKENS_ADVICE = int(os.getenv("LLM_MAX_TOKENS_ADVICE", "2000"))
 LLM_MAX_TOKENS_PLAN = int(os.getenv("LLM_MAX_TOKENS_PLAN", "8000"))
 
@@ -104,14 +104,6 @@ TRIPS_DB_PATH = os.getenv("TRIPS_DB_PATH", str(DATA_DIR / "trips.sqlite"))
 SEARCH_CACHE_TTL_HOURS = float(os.getenv("SEARCH_CACHE_TTL_HOURS", "72"))
 SEARCH_CACHE_DB_PATH = os.getenv(
     "SEARCH_CACHE_DB_PATH", str(DATA_DIR / "search_cache.sqlite")
-)
-
-# Generated destination-essentials blocks (phrases, etiquette, cash, safety,
-# emergency contacts) are cached per destination so repeat plans and eval reruns
-# skip both searches and the synthesis call. TTL in hours (default 30 days; 0
-# disables the cache).
-ESSENTIALS_CACHE_TTL_HOURS = float(
-    os.getenv("ESSENTIALS_CACHE_TTL_HOURS", str(24 * 30))
 )
 
 

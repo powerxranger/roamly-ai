@@ -244,7 +244,7 @@ class TourPhrase(BaseModel):
     local: str = Field(..., description="Phrase in the local language and script")
     english: str = Field(..., description="English meaning")
     pronunciation: Optional[str] = Field(default=None, description="Simple phonetic pronunciation for an English speaker")
-    usage: Optional[str] = Field(default=None, description="Optional usage note; leave empty")
+    usage: Optional[str] = Field(default=None, description="One short note on when to use the phrase")
 
 
 class Souvenir(BaseModel):
@@ -252,7 +252,7 @@ class Souvenir(BaseModel):
 
     item: str = Field(..., description="Souvenir or local specialty")
     where_to_buy: Optional[str] = Field(default=None, description="Neighborhood, market, or shop type")
-    note: Optional[str] = Field(default=None, description="Why it is special or an approximate price (max 10 words)")
+    note: Optional[str] = Field(default=None, description="Why it is special or an approximate price")
 
 
 class CashGuidance(BaseModel):
@@ -260,8 +260,8 @@ class CashGuidance(BaseModel):
 
     currency: Optional[str] = Field(default=None, description="Local currency name and code, e.g. 'Japanese yen (JPY)'")
     daily_range: Optional[str] = Field(default=None, description="Typical cash needed per person per day, as a range in the local currency")
-    card_acceptance: Optional[str] = Field(default=None, description="One short sentence (max 15 words) on where cards work and where cash is still needed")
-    notes: Optional[list[str]] = Field(default_factory=list, description="2 short ATM, tipping, or cash-safety notes (max 12 words each)")
+    card_acceptance: Optional[str] = Field(default=None, description="One sentence on where cards work and where cash is still needed")
+    notes: Optional[list[str]] = Field(default_factory=list, description="2 to 3 short ATM, tipping, or cash-safety notes")
 
     @field_validator("notes", mode="before")
     @classmethod
@@ -272,10 +272,10 @@ class CashGuidance(BaseModel):
 class ConnectivityGuidance(BaseModel):
     """Practical connectivity and local-transport guidance."""
 
-    sim_and_esim: Optional[str] = Field(default=None, description="Short phrase on where to buy a local SIM or whether an eSIM works (max 15 words)")
-    plugs_and_voltage: Optional[str] = Field(default=None, description="Short phrase on plug type, voltage, and adapter advice (max 15 words)")
-    transit_card: Optional[str] = Field(default=None, description="Short phrase naming the local transit card or pass worth buying (max 15 words)")
-    useful_apps: Optional[list[str]] = Field(default_factory=list, description="2 to 3 useful app names only")
+    sim_and_esim: Optional[str] = Field(default=None, description="Where to buy a local SIM or whether an eSIM works")
+    plugs_and_voltage: Optional[str] = Field(default=None, description="Plug type, voltage, and adapter advice")
+    transit_card: Optional[str] = Field(default=None, description="Local transit card or pass worth buying")
+    useful_apps: Optional[list[str]] = Field(default_factory=list, description="Useful local transport, translation, or payment apps")
 
     @field_validator("useful_apps", mode="before")
     @classmethod
@@ -288,8 +288,8 @@ class EmergencyContact(BaseModel):
 
     label: str = Field(..., description="Service name, e.g. 'Police', 'Ambulance', or 'Embassy'")
     number: str = Field(..., description="Emergency phone number")
-    note: Optional[str] = Field(default=None, description="Short coverage or usage note (max 10 words)")
-    source: Optional[str] = Field(default=None, description="Official source site name for the number")
+    note: Optional[str] = Field(default=None, description="Coverage or usage note")
+    source: Optional[str] = Field(default=None, description="Official source URL or site name for the number")
 
 
 class Essentials(BaseModel):
@@ -299,13 +299,13 @@ class Essentials(BaseModel):
         default="",
         description="ISO 3166-1 alpha-2 country code for the primary destination, e.g. 'JP', 'FR', 'IN'.",
     )
-    phrases: Optional[list[TourPhrase]] = Field(default_factory=list, description="Exactly 5 essential local phrases")
-    etiquette: Optional[list[str]] = Field(default_factory=list, description="3 short destination-specific etiquette or tipping tips (max 12 words each)")
-    souvenirs: Optional[list[Souvenir]] = Field(default_factory=list, description="3 local souvenirs worth buying")
+    phrases: Optional[list[TourPhrase]] = Field(default_factory=list, description="6 to 8 essential local phrases")
+    etiquette: Optional[list[str]] = Field(default_factory=list, description="3 to 4 destination-specific etiquette or tipping tips")
+    souvenirs: Optional[list[Souvenir]] = Field(default_factory=list, description="3 to 4 local souvenirs worth buying")
     cash: CashGuidance = Field(default_factory=CashGuidance, description="Cash and payment guidance")
     connectivity: ConnectivityGuidance = Field(default_factory=ConnectivityGuidance, description="SIM, plugs, transit cards, and useful apps")
-    safety: Optional[list[str]] = Field(default_factory=list, description="3 short practical safety and scam-awareness notes (max 12 words each)")
-    emergency: Optional[list[EmergencyContact]] = Field(default_factory=list, description="2 to 3 emergency contacts grounded in live search results")
+    safety: Optional[list[str]] = Field(default_factory=list, description="3 to 4 practical safety and scam-awareness notes")
+    emergency: Optional[list[EmergencyContact]] = Field(default_factory=list, description="Emergency contacts grounded in live search results")
     emergency_note: str = Field(default="", description="One-line note telling the traveler to verify the numbers locally")
     researched_on: str = Field(default="", description="ISO date the live research was refreshed")
 
