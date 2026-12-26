@@ -9,6 +9,7 @@ from src.config.settings import has_llm_key
 from src.db.trips import save_trip_from_result
 from src.graph.state import initial_state
 from src.graph.workflow import get_travel_graph
+from src.utils.llm_usage import UsageTracker
 
 
 def _require_api_key():
@@ -181,14 +182,16 @@ async def run_travel_agent(
     initial_llm_calls = existing_state.get("llm_calls", 0) if existing_state else 0
 
     input_data = _build_input(user_input, existing_state, user_id)
+    usage_tracker = UsageTracker()
 
     result = await graph.ainvoke(
         input_data,
-        config=config,
+        config={**config, "callbacks": [usage_tracker]},
     )
 
     run_llm_calls = max(result.get("llm_calls", 0) - initial_llm_calls, 0)
     formatted = _build_response(thread_id, result, run_llm_calls=run_llm_calls)
+    usage_tracker.attach(formatted)
     await save_trip_from_result(formatted, user_id)
     return formatted
 
@@ -229,9 +232,10 @@ async def stream_travel_agent(
         "thread_id": thread_id,
     }
 
+    usage_tracker = UsageTracker()
     async for chunk in graph.astream(
         input_data,
-        config=config,
+        config={**config, "callbacks": [usage_tracker]},
         stream_mode=["updates", "debug"],
         subgraphs=True,
     ):
@@ -298,6 +302,7 @@ async def stream_travel_agent(
     final_values = final_snapshot.values if final_snapshot else {}
     run_llm_calls = max(final_values.get("llm_calls", 0) - initial_llm_calls, 0)
     formatted_result = _build_response(thread_id, final_values, run_llm_calls=run_llm_calls)
+    usage_tracker.attach(formatted_result)
     await save_trip_from_result(formatted_result, user_id)
 
     yield {

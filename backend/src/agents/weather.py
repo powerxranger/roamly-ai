@@ -13,7 +13,7 @@ from src.clients.llm import get_structured_llm
 from src.config.settings import LLM_MAX_TOKENS_RESEARCH
 from src.graph.state import TripState
 from src.mcp_servers.weather_tools import forecast_mcp_search
-from src.mcp_servers.web_search import tavily_mcp_search
+from src.mcp_servers.web_search import format_search_results, tavily_mcp_search
 from src.models.trip import Weather
 from src.utils.llm_calls import count_llm_calls
 
@@ -306,7 +306,8 @@ async def check_weather(state: TripState):
             if not weather_search_results:
                 raise RuntimeError(f"no climate search results for '{city}'")
             weather_data = (
-                f"{header}\nLive web search results:\n{weather_search_results}"
+                f"{header}\nLive web search results:\n"
+                f"{format_search_results(weather_search_results)}"
             )
             weather_source = "live_search"
         except Exception as e:

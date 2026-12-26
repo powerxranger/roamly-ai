@@ -6,7 +6,7 @@ from src.agents.prompts import FLIGHTS_PROMPT
 from src.clients.llm import get_structured_llm
 from src.config.settings import LLM_MAX_TOKENS_RESEARCH
 from src.graph.state import TripState
-from src.mcp_servers.web_search import tavily_mcp_search
+from src.mcp_servers.web_search import format_search_results, tavily_mcp_search
 from src.models.trip import TransitInfo
 from src.utils.llm_calls import count_llm_calls
 
@@ -35,7 +35,11 @@ async def find_flights(state: TripState):
 
     try:
         flight_search_results = await tavily_mcp_search(search_query)
-        search_context = str(flight_search_results) if flight_search_results else ""
+        search_context = (
+            format_search_results(flight_search_results)
+            if flight_search_results
+            else ""
+        )
     except Exception as search_err:
         print(f"[Flights] Live web search unavailable ({search_err}). Falling back to model transit intelligence...")
         search_context = f"Transit and local navigation options for {destination}."

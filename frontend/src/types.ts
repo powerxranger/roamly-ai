@@ -135,6 +135,16 @@ export interface MessageImageAssignment {
   placement: ImagePlacement;
 }
 
+export interface TravelUsage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  cached_tokens?: number;
+  llm_calls: number;
+  model?: string;
+  by_node?: Record<string, { prompt_tokens: number; completion_tokens: number }>;
+}
+
 export interface TravelSuccessResponse {
   success: true;
   thread_id: string;
@@ -150,6 +160,7 @@ export interface TravelSuccessResponse {
   image_query?: string | null;
   image_kind?: ImageKind | null;
   llm_calls: number;
+  usage?: TravelUsage;
 }
 
 /** A resolved destination photo plus the metadata needed to attribute it. */

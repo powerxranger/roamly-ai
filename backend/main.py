@@ -506,6 +506,7 @@ async def travel_planner(
                 "image_query": result.get("image_query"),
                 "image_kind": result.get("image_kind", "none"),
                 "llm_calls": result["llm_calls"],
+                "usage": result.get("usage"),
             }
         )
 
