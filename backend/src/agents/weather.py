@@ -49,12 +49,20 @@ _CONCRETE_RELATIVE_TERMS = _RELATIVE_WINDOW_TERMS + (
 )
 
 
+def _contains_word(text: str, term: str) -> bool:
+    """Whole-word/phrase match so 'fall' does not match 'waterfall' or 'rainfall'."""
+    return re.search(rf"(?<![a-z]){re.escape(term)}(?![a-z])", text) is not None
+
+
 def _has_concrete_timeline(timeline: str) -> bool:
     """True when the timeline names a date, month, season, or relative window.
 
     Bare duration words such as "weekend" (from "3-day weekend") are not dates.
     Treating them as dates makes live search return this week's forecast, so the
     plan ends up describing a season the traveler never mentioned.
+
+    This is the fallback when the router did not supply timeline_precision;
+    prefer the structured field when it is available.
     """
     if not timeline:
         return False
@@ -65,9 +73,22 @@ def _has_concrete_timeline(timeline: str) -> bool:
         return True
     if any(re.search(rf"\b{re.escape(name)}\b", text) for name in _MONTH_NAMES):
         return True
-    if any(word in text for word in _SEASON_WORDS):
+    if any(_contains_word(text, word) for word in _SEASON_WORDS):
         return True
-    return any(term in text for term in _CONCRETE_RELATIVE_TERMS)
+    return any(_contains_word(text, term) for term in _CONCRETE_RELATIVE_TERMS)
+
+
+def _timeline_is_concrete(timeline: str, precision: str | None) -> bool:
+    """Prefer the router's structured timeline_precision; fall back to heuristics.
+
+    Older checkpointed state may not carry the field, so a missing or unknown
+    value falls back to the word-boundary timeline heuristic.
+    """
+    if precision in {"exact", "month", "season"}:
+        return bool(timeline.strip())
+    if precision == "unspecified":
+        return False
+    return _has_concrete_timeline(timeline)
 
 
 def _forecast_covers_timeline(timeline: str, forecast_dates: list[str]) -> bool:
@@ -82,7 +103,7 @@ def _forecast_covers_timeline(timeline: str, forecast_dates: list[str]) -> bool:
         return False
 
     text = timeline.lower()
-    if any(term in text for term in _RELATIVE_WINDOW_TERMS):
+    if any(_contains_word(text, term) for term in _RELATIVE_WINDOW_TERMS):
         return True
 
     iso_pattern = r"\b\d{4}-\d{2}-\d{2}\b"
@@ -169,7 +190,10 @@ async def check_weather(state: TripState):
         raise RuntimeError("Weather requires a destination or primary city to retrieve weather data.")
 
     raw_timeline = intent.get("travel_dates") or state.get("travel_dates") or ""
-    timeline = raw_timeline if _has_concrete_timeline(raw_timeline) else ""
+    precision = intent.get("timeline_precision")
+    if not isinstance(precision, str):
+        precision = None
+    timeline = raw_timeline if _timeline_is_concrete(raw_timeline, precision) else ""
     weather_data = ""
     weather_source = ""
     data_note = ""

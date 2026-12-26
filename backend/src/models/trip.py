@@ -41,6 +41,18 @@ class Intent(BaseModel):
         default=None,
         description="Explicit travel dates, timeline, month, or season if specified by the user (e.g. 'next weekend', 'Dec 20 to Dec 25', 'December', 'in summer'). None if unspecified.",
     )
+    timeline_precision: Literal["exact", "month", "season", "unspecified"] = Field(
+        default="unspecified",
+        description=(
+            "How specific the travel timing is: 'exact' for concrete calendar dates or "
+            "near-term relative dates (e.g. 'May 10 to May 15', 'Dec 20-25', 'tomorrow', "
+            "'this weekend', 'next Friday'); 'month' for a named month or part of a month "
+            "(e.g. 'in April', 'late March', 'July 2027'); 'season' for a season or "
+            "multi-month span (e.g. 'late spring', 'winter', 'monsoon season'); "
+            "'unspecified' when no timing is given or the wording is only a trip length or "
+            "vague filler (e.g. '3-day weekend', 'a week', 'soon')."
+        ),
+    )
     needs_flights: bool = Field(
         default=False,
         description="True if flight research is needed.",

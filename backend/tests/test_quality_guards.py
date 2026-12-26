@@ -4,13 +4,19 @@ import asyncio
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from src.agents.prompts import HOTELS_PROMPT, ITINERARY_PROMPT, WEATHER_PROMPT
+from src.agents.prompts import (
+    HOTELS_PROMPT,
+    ITINERARY_PROMPT,
+    ROUTER_PROMPT,
+    WEATHER_PROMPT,
+)
 from src.agents.weather import (
     _forecast_covers_timeline,
     _has_concrete_timeline,
+    _timeline_is_concrete,
     check_weather,
 )
-from src.models.trip import Weather
+from src.models.trip import Intent, Weather
 
 
 class ForecastWindowTests(unittest.TestCase):
@@ -54,6 +60,72 @@ class ForecastWindowTests(unittest.TestCase):
         self.assertTrue(_has_concrete_timeline("May 10 to May 15"))
         self.assertTrue(_has_concrete_timeline("this weekend"))
         self.assertTrue(_has_concrete_timeline("next weekend"))
+
+    def test_short_season_words_need_word_boundaries(self):
+        # Substring matching used to treat "waterfall" / "rainfall" as "fall".
+        self.assertFalse(_has_concrete_timeline("waterfall tour"))
+        self.assertFalse(_has_concrete_timeline("rainfall data"))
+        self.assertFalse(_has_concrete_timeline("Springfield"))
+        self.assertTrue(_has_concrete_timeline("fall"))
+        self.assertTrue(_has_concrete_timeline("spring break"))
+        self.assertTrue(_has_concrete_timeline("winter"))
+
+
+class TimelinePrecisionTests(unittest.TestCase):
+    def test_precision_overrides_heuristic(self):
+        self.assertTrue(_timeline_is_concrete("late spring", "season"))
+        self.assertTrue(_timeline_is_concrete("May 10 to May 15", "exact"))
+        self.assertTrue(_timeline_is_concrete("in April", "month"))
+        # Router says the wording is not a date, even if a wordlist would match.
+        self.assertFalse(_timeline_is_concrete("April", "unspecified"))
+        self.assertFalse(_timeline_is_concrete("", "season"))
+        # Missing/unknown precision (older state) falls back to the heuristic.
+        self.assertFalse(_timeline_is_concrete("weekend", None))
+        self.assertTrue(_timeline_is_concrete("April", None))
+
+
+class RouterTimelinePrecisionTests(unittest.TestCase):
+    def test_intent_defaults_timeline_precision_to_unspecified(self):
+        self.assertEqual(
+            Intent(intent_type="off_topic").timeline_precision, "unspecified"
+        )
+
+    def test_router_prompt_requests_timeline_precision(self):
+        self.assertIn("timeline_precision", ROUTER_PROMPT)
+        self.assertIn("'3-day weekend'", ROUTER_PROMPT)
+
+    def test_router_returns_timeline_precision(self):
+        from src.agents.router import classify_intent
+
+        intent = Intent(
+            intent_type="new_trip",
+            destination="Tokyo & Kyoto, Japan",
+            origin="San Francisco",
+            duration_days=7,
+            travel_dates="late spring",
+            timeline_precision="season",
+            needs_flights=True,
+            needs_hotels=True,
+            needs_weather=True,
+            needs_itinerary=True,
+        )
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=intent)
+        state = {
+            "query": "Plan a 7-day trip from San Francisco to Tokyo and Kyoto in late spring",
+            "destination": "",
+            "origin": "",
+            "flights": "",
+            "hotels": "",
+            "itinerary_text": "",
+            "llm_calls": 0,
+        }
+        with patch("src.agents.router.get_structured_llm", return_value=llm):
+            result = asyncio.run(classify_intent(state))
+
+        self.assertEqual(result["intent"]["intent_type"], "new_trip")
+        self.assertEqual(result["intent"]["timeline_precision"], "season")
+        self.assertEqual(result["travel_dates"], "late spring")
 
 
 def _weather_llm() -> MagicMock:
@@ -199,6 +271,80 @@ class WeatherSeasonalRoutingTests(unittest.TestCase):
         self.assertIn("Not specified", prompt)
         self.assertNotIn("Daytime: 9.0°C", prompt)
         self.assertIn("by month", search.await_args.args[0])
+
+    def test_router_unspecified_precision_ignores_month_word(self):
+        state = {
+            "destination": "Rome",
+            "travel_dates": "April",
+            "intent": {
+                "primary_city": "Rome",
+                "needs_weather": True,
+                "travel_dates": "April",
+                "timeline_precision": "unspecified",
+            },
+            "llm_calls": 0,
+        }
+        forecast = {
+            "daily_forecast": [
+                {
+                    "date": "2026-12-27",
+                    "day": "Sunday",
+                    "temp_max": 9.0,
+                    "temp_min": 3.0,
+                    "weather": "Rain",
+                    "humidity": 85,
+                    "rain_probability": 80,
+                },
+            ]
+        }
+        llm = _weather_llm()
+        search = AsyncMock(return_value="Rome climate by month: mild springs and hot summers.")
+        with patch(
+            "src.agents.weather.forecast_mcp_search",
+            new=AsyncMock(return_value=forecast),
+        ), patch("src.agents.weather.tavily_mcp_search", new=search), patch(
+            "src.agents.weather.get_structured_llm", return_value=llm
+        ):
+            result = asyncio.run(check_weather(state))
+
+        # The router's structured field wins over the wordlist heuristic.
+        self.assertEqual(result["weather_data"]["source"], "live_search")
+        self.assertIsNone(result["weather_data"]["timeline"])
+        prompt = llm.ainvoke.await_args.args[0][1].content
+        self.assertIn("NO TRAVEL DATES", prompt)
+        self.assertIn("by month", search.await_args.args[0])
+
+    def test_router_season_precision_overrides_wordlist_miss(self):
+        state = {
+            "destination": "Tokyo",
+            "travel_dates": "hanami time",
+            "intent": {
+                "primary_city": "Tokyo",
+                "needs_weather": True,
+                "travel_dates": "hanami time",
+                "timeline_precision": "season",
+            },
+            "llm_calls": 0,
+        }
+        forecast = {"daily_forecast": []}
+        llm = _weather_llm()
+        search = AsyncMock(return_value="Tokyo hanami time: mild spring weather 10-20°C.")
+        with patch(
+            "src.agents.weather.forecast_mcp_search",
+            new=AsyncMock(return_value=forecast),
+        ), patch("src.agents.weather.tavily_mcp_search", new=search), patch(
+            "src.agents.weather.get_structured_llm", return_value=llm
+        ):
+            result = asyncio.run(check_weather(state))
+
+        # A word the heuristic does not know is still treated as a season
+        # because the router classified it as one.
+        self.assertEqual(result["weather_data"]["source"], "live_search")
+        self.assertEqual(result["weather_data"]["timeline"], "hanami time")
+        prompt = llm.ainvoke.await_args.args[0][1].content
+        self.assertIn("SEASONAL CLIMATE GUIDANCE", prompt)
+        self.assertIn("hanami time", prompt)
+        self.assertIn("hanami time", search.await_args.args[0])
 
     def test_live_forecast_is_used_when_dates_match_window(self):
         state = {

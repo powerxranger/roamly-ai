@@ -59,6 +59,11 @@ Instructions:
    - NEVER guess a default such as 5 or 7 days. If no duration can be determined, leave duration_days null so the user is asked for it.
 
 7. Extract travel_dates as a concise string if the user mentions when they plan to travel or a specific season or month (e.g. 'next weekend', 'Dec 20 to 25', 'in December', 'summer', 'April 2027'). Leave null if not specified.
+7b. Set timeline_precision from the travel timing the user gave, never from duration words alone:
+   - 'exact' for concrete calendar dates or near-term relative dates (e.g. 'May 10 to May 15', 'Dec 20-25', '2026-11-12', 'tomorrow', 'this weekend', 'next Friday').
+   - 'month' for a named month or part of a month (e.g. 'in April', 'late March', 'July 2027').
+   - 'season' for a season or multi-month span (e.g. 'late spring', 'winter', 'monsoon season').
+   - 'unspecified' when no timing is given, or the wording is only a trip length or vague filler (e.g. '3-day weekend', 'a week', 'soon'). Words like 'weekend' inside '3-day weekend' are durations, not dates.
 
 8. Provide a clear refinement_summary capturing traveler preferences, trip style, companions, budget tier, or adjustments (e.g. 'Family with young kids, moderate budget', 'Solo backpacking, budget hostels', 'Romantic honeymoon', 'Train travel preferred').
 
