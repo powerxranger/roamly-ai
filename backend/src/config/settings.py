@@ -97,6 +97,15 @@ CHECKPOINT_DB_PATH = os.getenv(
 # the checkpoint file so heavy checkpoint writes never contend with history.
 TRIPS_DB_PATH = os.getenv("TRIPS_DB_PATH", str(DATA_DIR / "trips.sqlite"))
 
+# Web-search result cache. Identical queries reuse stored Tavily results so
+# repeated plans and evaluation reruns do not spend search credits again.
+# TTL is in hours; 0 disables the cache. Uses DATABASE_URL (Postgres) in
+# production and a small SQLite file locally so entries survive restarts.
+SEARCH_CACHE_TTL_HOURS = float(os.getenv("SEARCH_CACHE_TTL_HOURS", "72"))
+SEARCH_CACHE_DB_PATH = os.getenv(
+    "SEARCH_CACHE_DB_PATH", str(DATA_DIR / "search_cache.sqlite")
+)
+
 
 # =========================
 # Cross-origin (CORS)

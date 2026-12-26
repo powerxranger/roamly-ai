@@ -28,6 +28,21 @@ NORMAL_PAYLOAD = [
 
 
 class SearchErrorDetectionTests(unittest.TestCase):
+    def setUp(self):
+        # Keep these payload tests independent of the persistent search cache.
+        self._get = patch(
+            "src.mcp_servers.web_search.get_cached_search",
+            new=AsyncMock(return_value=None),
+        )
+        self._set = patch(
+            "src.mcp_servers.web_search.set_cached_search",
+            new=AsyncMock(return_value=None),
+        )
+        self._get.start()
+        self._set.start()
+        self.addCleanup(self._get.stop)
+        self.addCleanup(self._set.stop)
+
     def test_usage_limit_payload_is_detected(self):
         message = _tavily_error_message(USAGE_LIMIT_PAYLOAD)
         self.assertIsNotNone(message)

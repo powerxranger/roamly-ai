@@ -300,7 +300,9 @@ async def check_weather(state: TripState):
                 f"[Weather] [Source: Tavily Live Search] Climate guidance for "
                 f"'{city}' ({timeline or 'undated'})..."
             )
-            weather_search_results = await tavily_mcp_search(search_query)
+            weather_search_results = await tavily_mcp_search(
+                search_query, cache_ttl_hours=168
+            )
             if not weather_search_results:
                 raise RuntimeError(f"no climate search results for '{city}'")
             weather_data = (

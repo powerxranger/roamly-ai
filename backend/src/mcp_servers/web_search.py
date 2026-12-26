@@ -2,10 +2,17 @@
 
 The session is kept open for the life of the process so each search reuses the
 MCP connection instead of paying a fresh session handshake per call.
+
+Successful results are cached in the persistent search cache (SQLite locally,
+Postgres in production) with a TTL so repeated queries - including evaluation
+reruns - do not spend Tavily credits again. Pass ``cache_ttl_hours=...`` to
+override the default TTL for a call or ``skip_cache=True`` to bypass it.
 """
 
 import json
 
+from src.config.settings import SEARCH_CACHE_TTL_HOURS
+from src.db.search_cache import get_cached_search, set_cached_search
 from src.mcp_servers.config import REMOTE_SERVERS, require_tools
 from src.mcp_servers.persistent import PersistentMcpServer
 
@@ -69,15 +76,29 @@ async def _get_search_tool():
 
 
 async def tavily_mcp_search(query: str, **options):
-    """Search the web via Tavily MCP, forwarding optional tool settings."""
+    """Search the web via Tavily MCP, using the persistent TTL cache."""
+    cache_ttl = options.pop("cache_ttl_hours", None)
+    skip_cache = bool(options.pop("skip_cache", False))
+    ttl_hours = SEARCH_CACHE_TTL_HOURS if cache_ttl is None else float(cache_ttl)
+
     payload = {
         "query": query,
         **{key: value for key, value in options.items() if value is not None},
     }
+
+    if not skip_cache and ttl_hours > 0:
+        cached = await get_cached_search(query, payload)
+        if cached is not None:
+            print(f"[SearchCache] hit: {query[:90]}")
+            return cached
+
     result = await _server.call(SEARCH_TOOL_NAME, payload)
     error = _tavily_error_message(result)
     if error:
         raise RuntimeError(f"Tavily search unavailable: {error}")
+
+    if not skip_cache and ttl_hours > 0:
+        await set_cached_search(query, payload, result, ttl_hours=ttl_hours)
     return result
 
 

@@ -38,6 +38,15 @@ async def _warm_weather_tools() -> None:
         print(f"[Warmup] Weather tool discovery skipped: {exc}")
 
 
+async def _warm_search_cache() -> None:
+    try:
+        from src.db.search_cache import init_search_cache
+
+        await asyncio.wait_for(init_search_cache(), timeout=10)
+    except Exception as exc:  # warm-up must never block startup
+        print(f"[Warmup] Search cache init skipped: {exc}")
+
+
 async def warm_runtime() -> None:
     """Build cached clients, graph, and MCP tool handles in parallel."""
     started = time.perf_counter()
@@ -45,6 +54,7 @@ async def warm_runtime() -> None:
         asyncio.to_thread(_warm_graph_and_llm_clients),
         _warm_tavily_tools(),
         _warm_weather_tools(),
+        _warm_search_cache(),
         return_exceptions=True,
     )
     for result in results:
@@ -67,3 +77,9 @@ async def close_runtime() -> None:
         await close_weather_tools()
     except Exception as exc:
         print(f"[Warmup] Weather session close skipped: {exc}")
+    try:
+        from src.db.search_cache import close_search_cache
+
+        await close_search_cache()
+    except Exception as exc:
+        print(f"[Warmup] Search cache close skipped: {exc}")

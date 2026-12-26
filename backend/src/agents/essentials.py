@@ -33,7 +33,7 @@ def _ground_emergency_contacts(contacts, context: str) -> list:
 async def _search(query: str, label: str, **options) -> str:
     """Run one live search without letting a failure break the planning run."""
     try:
-        results = await tavily_mcp_search(query, **options)
+        results = await tavily_mcp_search(query, cache_ttl_hours=168, **options)
         return str(results) if results else ""
     except Exception as search_err:
         print(f"[Essentials] {label} search unavailable ({search_err}).")
