@@ -88,7 +88,9 @@ export interface TravelPlanPayload {
   };
   hotels: {
     name: string;
-    tier: 'Luxury' | 'Boutique' | 'Value' | 'General';
+    tier: 'Luxury' | 'Boutique' | 'Value' | 'Recommended' | 'General';
+    city?: string | null;
+    nights?: number | null;
     price_range?: string;
     location?: string;
     amenities?: string[];
@@ -267,7 +269,9 @@ export type TransitPlanPayload = TravelPlanPayload['flights'];
 
 export interface ParsedHotelItem {
   name: string;
-  tier: 'Luxury' | 'Boutique' | 'Value' | 'General';
+  tier: 'Luxury' | 'Boutique' | 'Value' | 'Recommended' | 'General';
+  city?: string;
+  nights?: number;
   priceRange?: string;
   location?: string;
   amenities?: string[];

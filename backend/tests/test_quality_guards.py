@@ -16,7 +16,7 @@ from src.agents.weather import (
     _timeline_is_concrete,
     check_weather,
 )
-from src.models.trip import Intent, Weather
+from src.models.trip import Hotel, HotelList, Intent, Weather
 
 
 class ForecastWindowTests(unittest.TestCase):
@@ -388,10 +388,17 @@ class WeatherSeasonalRoutingTests(unittest.TestCase):
 
 
 class QualityPromptGuardTests(unittest.TestCase):
-    def test_hotels_prompt_distributes_multi_city_stays(self):
-        self.assertIn("distribute the stays across those places", HOTELS_PROMPT)
-        self.assertIn("each place gets at least one stay", HOTELS_PROMPT)
-        self.assertIn("name the city in each hotel's location field", HOTELS_PROMPT)
+    def test_hotels_prompt_groups_multi_city_stays_by_base_city(self):
+        self.assertIn("return exactly ONE recommended hotel per base city", HOTELS_PROMPT)
+        self.assertIn("in that same visiting order", HOTELS_PROMPT)
+        self.assertIn(
+            "never force a Luxury/Boutique/Value spread across different cities",
+            HOTELS_PROMPT,
+        )
+        self.assertIn("nights across all stays must sum", HOTELS_PROMPT)
+        self.assertIn("Set city to the city/base name", HOTELS_PROMPT)
+        self.assertIn("never combine two cities in one card's city field", HOTELS_PROMPT)
+        self.assertIn("Leave city empty and nights null", HOTELS_PROMPT)
         self.assertIn(
             "spread the stays along the route at sensible overnight stops", HOTELS_PROMPT
         )
@@ -399,6 +406,86 @@ class QualityPromptGuardTests(unittest.TestCase):
             "Do not list out-of-season amenities such as Northern Lights viewing in summer",
             HOTELS_PROMPT,
         )
+        self.assertIn(
+            "When the Accommodation Context lists one stay per city with nights",
+            ITINERARY_PROMPT,
+        )
+
+    def test_hotel_model_normalizes_optional_city_and_nights(self):
+        blank = Hotel(name="Example", city="  ", nights="0")
+        self.assertIsNone(blank.city)
+        self.assertIsNone(blank.nights)
+
+        stay = Hotel(name="Example", city=" Boston ", nights="4")
+        self.assertEqual(stay.city, "Boston")
+        self.assertEqual(stay.nights, 4)
+
+    def test_hotels_agent_preserves_city_nights_and_trip_nights(self):
+        from src.agents.hotels import find_hotels
+
+        state = {
+            "destination": "United States East Coast",
+            "query": "east coast and 15 days",
+            "intent": {
+                "needs_hotels": True,
+                "duration_days": 15,
+                "refinement_summary": "15-day East Coast route",
+                "hotel_search_query": "East Coast hotels",
+            },
+            "llm_calls": 0,
+        }
+        mock_hotels = HotelList(
+            hotels=[
+                Hotel(
+                    name="The Liberty Hotel",
+                    tier="Luxury",
+                    city="Boston",
+                    nights=4,
+                    price_range="$450 - $700/night",
+                    location="Beacon Hill, Boston, MA",
+                    description="Historic luxury hotel.",
+                ),
+                Hotel(
+                    name="Hotel Beacon",
+                    tier="Boutique",
+                    city="New York City",
+                    nights=5,
+                    price_range="$250 - $400/night",
+                    location="Upper West Side, New York City, NY",
+                    description="Boutique hotel near Central Park.",
+                ),
+                Hotel(
+                    name="Hampton Inn Washington, D.C./White House",
+                    tier="Value",
+                    city="Washington, D.C.",
+                    nights=5,
+                    price_range="$150 - $250/night",
+                    location="Downtown, Washington, D.C.",
+                    description="Value hotel near the White House.",
+                ),
+            ]
+        )
+        mock_structured_llm = MagicMock()
+        mock_structured_llm.ainvoke = AsyncMock(return_value=mock_hotels)
+
+        with patch(
+            "src.agents.hotels.tavily_mcp_search",
+            new=AsyncMock(return_value="context"),
+        ), patch(
+            "src.agents.hotels.get_structured_llm",
+            return_value=mock_structured_llm,
+        ):
+            result = asyncio.run(find_hotels(state))
+
+        prompt = mock_structured_llm.ainvoke.await_args.args[0][1].content
+        self.assertIn("15 days / 14 nights", prompt)
+        self.assertIn("total of 14 nights", prompt)
+        self.assertEqual(
+            [h["city"] for h in result["hotel_data"]],
+            ["Boston", "New York City", "Washington, D.C."],
+        )
+        self.assertEqual(sum(h["nights"] for h in result["hotel_data"]), 14)
+        self.assertIn("- Base: Boston (4 nights)", result["hotels"])
 
     def test_itinerary_prompt_has_pacing_seasonal_and_budget_rules(self):
         self.assertIn("Departure day (last day)", ITINERARY_PROMPT)

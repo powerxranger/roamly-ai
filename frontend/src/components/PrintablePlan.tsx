@@ -21,6 +21,7 @@ import { HotelDeck } from './HotelDeck';
 import { WeatherWidget } from './WeatherWidget';
 import { EssentialsPanel } from './EssentialsPanel';
 import { getPlanSectionAvailability } from '../utils/planSections';
+import { stayCityNames } from '../utils/hotelStays';
 
 interface PrintablePlanProps {
   plan: ParsedTripPlan;
@@ -65,6 +66,8 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
 
   const firstDay = plan.itineraryDays[0];
   const stayNights = nightsFromPlan(plan);
+  const stayCities = stayCityNames(plan.hotels);
+  const multiCityStays = stayCities.length > 1;
   const heroImage = useDestinationImage(plan.destinationTitle);
   const sections = getPlanSectionAvailability(plan, data);
   const hasQuickCards =
@@ -113,9 +116,13 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
               <Hotel className="h-3.5 w-3.5" />
               <span>Stays</span>
             </>,
-            `${plan.hotels.length} options`,
-            plan.hotels[0]?.name || 'Accommodations',
-            plan.hotels[0]?.location || plan.hotels[0]?.description.slice(0, 120) || '',
+            `${plan.hotels.length} ${multiCityStays ? (plan.hotels.length === 1 ? 'stay' : 'stays') : 'options'}`,
+            multiCityStays ? stayCities.join(' → ') : plan.hotels[0]?.name || 'Accommodations',
+            multiCityStays
+              ? plan.hotels
+                  .map((hotel) => `${hotel.city ? `${hotel.city}: ` : ''}${hotel.name}`)
+                  .join(' · ')
+              : plan.hotels[0]?.location || plan.hotels[0]?.description.slice(0, 120) || '',
             'Browse stays'
           )}
           {sections.weather && quickCard(

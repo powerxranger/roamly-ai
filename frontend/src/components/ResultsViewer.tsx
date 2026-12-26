@@ -24,6 +24,7 @@ import { DailyTimeline } from './DailyTimeline';
 import { WeatherWidget } from './WeatherWidget';
 import { EssentialsPanel } from './EssentialsPanel';
 import { getPlanSectionAvailability } from '../utils/planSections';
+import { stayCityNames } from '../utils/hotelStays';
 
 interface ResultsViewerProps {
   data: TravelSuccessResponse;
@@ -48,6 +49,8 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
 
   const parsedPlan = React.useMemo(() => parseTripResponse(query, data, baseQuery), [query, data, baseQuery]);
   const stayNights = React.useMemo(() => nightsFromPlan(parsedPlan), [parsedPlan]);
+  const stayCities = React.useMemo(() => stayCityNames(parsedPlan.hotels), [parsedPlan.hotels]);
+  const multiCityStays = stayCities.length > 1;
   const essentials = parsedPlan.essentials;
   const sections = React.useMemo(
     () => getPlanSectionAvailability(parsedPlan, data),
@@ -308,13 +311,27 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                       <Hotel className="h-3.5 w-3.5" />
                       <span>Stays</span>
                     </span>
-                    <span className="font-normal text-muted">{parsedPlan.hotels.length} options</span>
+                    <span className="font-normal text-muted">
+                      {multiCityStays
+                        ? `${parsedPlan.hotels.length} ${parsedPlan.hotels.length === 1 ? 'stay' : 'stays'}`
+                        : `${parsedPlan.hotels.length} options`}
+                    </span>
                   </div>
                   <h4 className="break-words font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
-                    {parsedPlan.hotels[0]?.name || 'Accommodations'}
+                    {multiCityStays
+                      ? stayCities.join(' → ')
+                      : parsedPlan.hotels[0]?.name || 'Accommodations'}
                   </h4>
                   <p className="mt-1 line-clamp-3 break-anywhere text-sm leading-relaxed text-muted">
-                    <InlineMarkdown content={parsedPlan.hotels[0]?.location || parsedPlan.hotels[0]?.description.slice(0, 120) || ''} />
+                    <InlineMarkdown
+                      content={
+                        multiCityStays
+                          ? parsedPlan.hotels
+                              .map((hotel) => `${hotel.city ? `${hotel.city}: ` : ''}${hotel.name}`)
+                              .join(' · ')
+                          : parsedPlan.hotels[0]?.location || parsedPlan.hotels[0]?.description.slice(0, 120) || ''
+                      }
+                    />
                   </p>
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs font-semibold text-terracotta transition-transform group-hover:translate-x-0.5">
