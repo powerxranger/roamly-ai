@@ -392,11 +392,19 @@ class QualityPromptGuardTests(unittest.TestCase):
         self.assertIn("distribute the stays across those places", HOTELS_PROMPT)
         self.assertIn("each place gets at least one stay", HOTELS_PROMPT)
         self.assertIn("name the city in each hotel's location field", HOTELS_PROMPT)
+        self.assertIn(
+            "spread the stays along the route at sensible overnight stops", HOTELS_PROMPT
+        )
+        self.assertIn(
+            "Do not list out-of-season amenities such as Northern Lights viewing in summer",
+            HOTELS_PROMPT,
+        )
 
     def test_itinerary_prompt_has_pacing_seasonal_and_budget_rules(self):
         self.assertIn("Departure day (last day)", ITINERARY_PROMPT)
-        self.assertIn("realistic regional route", ITINERARY_PROMPT)
+        self.assertIn("plan a well-paced regional route instead", ITINERARY_PROMPT)
         self.assertIn("cherry blossoms peak late March to early April", ITINERARY_PROMPT)
+        self.assertIn("midpoint of that stay's listed price_range", ITINERARY_PROMPT)
         self.assertIn("Total for 2 travelers", ITINERARY_PROMPT)
         self.assertIn("compact itemized breakdown", ITINERARY_PROMPT)
         self.assertIn(
@@ -415,9 +423,13 @@ class QualityPromptGuardTests(unittest.TestCase):
             ITINERARY_PROMPT,
         )
         self.assertIn("never pair a sunrise hike", ITINERARY_PROMPT)
-        self.assertIn("first try to honour the requested route", ITINERARY_PROMPT)
+        self.assertIn(
+            "never cram a route that needs more days than the traveler has",
+            ITINERARY_PROMPT,
+        )
+        self.assertIn("for a 6-day or shorter request", ITINERARY_PROMPT)
         self.assertIn("rename destination and destination_title", ITINERARY_PROMPT)
-        self.assertIn("never keep the original route name", ITINERARY_PROMPT)
+        self.assertIn("Never keep the original route name", ITINERARY_PROMPT)
         self.assertIn(
             "Keep overnight bases continuous and consistent", ITINERARY_PROMPT
         )
