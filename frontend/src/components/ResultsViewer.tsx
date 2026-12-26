@@ -22,7 +22,8 @@ import { FlightBoard } from './FlightBoard';
 import { HotelDeck } from './HotelDeck';
 import { DailyTimeline } from './DailyTimeline';
 import { WeatherWidget } from './WeatherWidget';
-import { EssentialsPanel, hasEssentialsContent } from './EssentialsPanel';
+import { EssentialsPanel } from './EssentialsPanel';
+import { getPlanSectionAvailability } from '../utils/planSections';
 
 interface ResultsViewerProps {
   data: TravelSuccessResponse;
@@ -48,10 +49,11 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
   const parsedPlan = React.useMemo(() => parseTripResponse(query, data, baseQuery), [query, data, baseQuery]);
   const stayNights = React.useMemo(() => nightsFromPlan(parsedPlan), [parsedPlan]);
   const essentials = parsedPlan.essentials;
-  const hasEssentials = React.useMemo(
-    () => hasEssentialsContent(essentials),
-    [essentials],
+  const sections = React.useMemo(
+    () => getPlanSectionAvailability(parsedPlan, data),
+    [parsedPlan, data],
   );
+  const hasEssentials = sections.essentials;
 
   const shareHandler = React.useMemo(() => {
     if (!shareEnabled || !data.thread_id) return undefined;
@@ -61,7 +63,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
     };
   }, [shareEnabled, data.thread_id]);
 
-  const tabs: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
+  const allTabs: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
     {
       id: 'overview',
       label: 'Trip Overview',
@@ -93,6 +95,26 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
       icon: <CloudSun className="h-4 w-4" />,
     },
   ];
+  // Hide tabs whose research agent returned nothing (for example Stays when
+  // the trip needs no accommodation).
+  const tabs = allTabs.filter((tab) => sections[tab.id]);
+  const currentTab: ActiveTab = tabs.some((tab) => tab.id === activeTab)
+    ? activeTab
+    : 'overview';
+  const highlightCount = [
+    sections.itinerary,
+    sections.flights,
+    sections.hotels,
+    sections.weather,
+  ].filter(Boolean).length;
+  const highlightGridClass =
+    highlightCount >= 4
+      ? 'sm:grid-cols-2 lg:grid-cols-4'
+      : highlightCount === 3
+        ? 'sm:grid-cols-2 lg:grid-cols-3'
+        : highlightCount === 2
+          ? 'sm:grid-cols-2'
+          : 'sm:grid-cols-1';
 
   return (
     <div className="w-full space-y-5 print:hidden">
@@ -112,7 +134,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
           role="tablist"
           aria-label="Trip plan sections"
           onKeyDown={(event) => {
-            const currentIndex = tabs.findIndex((tab) => tab.id === activeTab);
+            const currentIndex = tabs.findIndex((tab) => tab.id === currentTab);
             let nextIndex = currentIndex;
             if (event.key === 'ArrowRight') {
               nextIndex = (currentIndex + 1) % tabs.length;
@@ -133,7 +155,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
           className="flex min-w-max space-x-1.5"
         >
           {tabs.map((tab) => {
-            const isActive = activeTab === tab.id;
+            const isActive = currentTab === tab.id;
             return (
               <button
                 key={tab.id}
@@ -160,19 +182,22 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
 
       <div
         role="tabpanel"
-        id={`panel-${activeTab}`}
-        aria-labelledby={`tab-${activeTab}`}
+        id={`panel-${currentTab}`}
+        aria-labelledby={`tab-${currentTab}`}
         tabIndex={0}
         className="transition-all duration-300 print:hidden"
       >
-        {activeTab === 'overview' && (
+        {currentTab === 'overview' && (
           <div className="space-y-5">
             <TripOverview
               plan={parsedPlan}
-              onOpenItinerary={() => setActiveTab('itinerary')}
+              onOpenItinerary={
+                sections.itinerary ? () => setActiveTab('itinerary') : undefined
+              }
             />
 
             {/* Quick glimpse cards */}
+            {highlightCount > 0 && (
             <div className="space-y-3">
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-terracotta">
@@ -183,9 +208,10 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                 </h3>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className={`grid grid-cols-1 gap-4 ${highlightGridClass}`}>
 
               {/* Itinerary */}
+              {sections.itinerary && (
               <div
                 role="button"
                 tabIndex={0}
@@ -218,8 +244,10 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                   <ArrowRight className="h-3.5 w-3.5" />
                 </div>
               </div>
+              )}
 
               {/* Transit */}
+              {sections.flights && (
               <div
                 role="button"
                 tabIndex={0}
@@ -258,8 +286,10 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                   <ArrowRight className="h-3.5 w-3.5" />
                 </div>
               </div>
+              )}
 
               {/* Stays */}
+              {sections.hotels && (
               <div
                 role="button"
                 tabIndex={0}
@@ -292,8 +322,10 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                   <ArrowRight className="h-3.5 w-3.5" />
                 </div>
               </div>
+              )}
 
               {/* Climate */}
+              {sections.weather && (
               <div
                 role="button"
                 tabIndex={0}
@@ -328,9 +360,11 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                   <ArrowRight className="h-3.5 w-3.5" />
                 </div>
               </div>
+              )}
 
               </div>
             </div>
+            )}
 
             {/* Local essentials preview */}
             {hasEssentials && (
@@ -463,21 +497,21 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
           </div>
         )}
 
-        {activeTab === 'itinerary' && (
+        {currentTab === 'itinerary' && (
           <DailyTimeline
             days={parsedPlan.itineraryDays}
             rawText={data.itinerary}
           />
         )}
 
-        {activeTab === 'essentials' && (
+        {currentTab === 'essentials' && (
           <EssentialsPanel
             essentials={parsedPlan.essentials}
             destination={parsedPlan.destinationTitle}
           />
         )}
 
-        {activeTab === 'flights' && (
+        {currentTab === 'flights' && (
           <FlightBoard
             flights={parsedPlan.flights}
             destination={parsedPlan.destinationTitle}
@@ -485,7 +519,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
           />
         )}
 
-        {activeTab === 'hotels' && (
+        {currentTab === 'hotels' && (
           <HotelDeck
             hotels={parsedPlan.hotels}
             destination={parsedPlan.destinationTitle}
@@ -494,7 +528,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
           />
         )}
 
-        {activeTab === 'weather' && (
+        {currentTab === 'weather' && (
           <WeatherWidget
             weather={parsedPlan.weather}
             destination={parsedPlan.destinationTitle}

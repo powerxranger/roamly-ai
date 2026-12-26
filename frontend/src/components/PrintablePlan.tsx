@@ -19,7 +19,8 @@ import { TripOverview } from './TripOverview';
 import { FlightBoard } from './FlightBoard';
 import { HotelDeck } from './HotelDeck';
 import { WeatherWidget } from './WeatherWidget';
-import { EssentialsPanel, hasEssentialsContent } from './EssentialsPanel';
+import { EssentialsPanel } from './EssentialsPanel';
+import { getPlanSectionAvailability } from '../utils/planSections';
 
 interface PrintablePlanProps {
   plan: ParsedTripPlan;
@@ -65,6 +66,9 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
   const firstDay = plan.itineraryDays[0];
   const stayNights = nightsFromPlan(plan);
   const heroImage = useDestinationImage(plan.destinationTitle);
+  const sections = getPlanSectionAvailability(plan, data);
+  const hasQuickCards =
+    sections.itinerary || sections.flights || sections.hotels || sections.weather;
 
   return (
     <article className="print-only text-ink">
@@ -74,9 +78,10 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
         <TripOverview plan={plan} printMode />
       </div>
 
+      {hasQuickCards && (
       <section className="mt-5">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 print:grid-cols-2">
-          {quickCard(
+          {sections.itinerary && quickCard(
             <>
               <Calendar className="h-3.5 w-3.5" />
               <span>Itinerary</span>
@@ -86,7 +91,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
             firstDay?.morning || firstDay?.rawText.slice(0, 120),
             'Explore schedule'
           )}
-          {quickCard(
+          {sections.flights && quickCard(
             <>
               <Route className="h-3.5 w-3.5" />
               <span>{plan.flights.primaryMode ? `Transit (${plan.flights.primaryMode})` : 'Transit & Flights'}</span>
@@ -103,7 +108,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
               '',
             'View transit details'
           )}
-          {quickCard(
+          {sections.hotels && quickCard(
             <>
               <Hotel className="h-3.5 w-3.5" />
               <span>Stays</span>
@@ -113,7 +118,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
             plan.hotels[0]?.location || plan.hotels[0]?.description.slice(0, 120) || '',
             'Browse stays'
           )}
-          {quickCard(
+          {sections.weather && quickCard(
             <>
               <CloudSun className="h-3.5 w-3.5" />
               <span>Climate</span>
@@ -126,7 +131,9 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
           )}
         </div>
       </section>
+      )}
 
+      {sections.itinerary && (
       <section className="mt-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -229,7 +236,9 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
           )}
         </div>
       </section>
+      )}
 
+      {sections.flights && (
       <section className="mt-7">
         <FlightBoard
           flights={plan.flights}
@@ -238,7 +247,9 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
           printMode
         />
       </section>
+      )}
 
+      {sections.hotels && (
       <section className="mt-7">
         <HotelDeck
           hotels={plan.hotels}
@@ -247,7 +258,9 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
           nights={stayNights}
         />
       </section>
+      )}
 
+      {sections.weather && (
       <section className="mt-7">
         <WeatherWidget
           weather={plan.weather}
@@ -255,8 +268,9 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
           printMode
         />
       </section>
+      )}
 
-      {hasEssentialsContent(plan.essentials) && (
+      {sections.essentials && (
         <section className="print-avoid mt-7">
           <EssentialsPanel
             essentials={plan.essentials}
