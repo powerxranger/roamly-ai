@@ -25,12 +25,17 @@ CREDIT = "Wikimedia Commons"
 _THUMB_FILENAME = re.compile(r"^(?:\d+px-)(.+)$")
 _WORD = re.compile(r"[a-z0-9]+")
 
+# Wikipedia serves SVG thumbnails as "<name>.svg.png"; those files are vector
+# graphics (flags, locator maps, icons) and Special:FilePath 404s on the
+# double extension, so reject them too.
+_SVG_DERIVED = re.compile(r"\.svg(?:\.(?:png|jpe?g|webp))?$", re.IGNORECASE)
+
 # Lead images are sometimes flags, maps, or logos. Those are technically the
 # page image but make a destination look broken, so reject them.
 _LOW_QUALITY_FILENAME = re.compile(
-    r"(?:^|[_\-\s.])"
-    r"(flag|coat[_\-\s]?of[_\-\s]?arms|map|logo|icon|emblem|crest|locator|seal[_\-\s]of)"
-    r"(?:[_\-\s.]|$)",
+    r"(?:^|[_\-\s.(])"
+    r"(flag|coat[_\-\s]?of[_\-\s]?arms|map|logo|icon|emblem|crest|locator|marker|seal[_\-\s]of)"
+    r"(?:[_\-\s.)]|$)",
     re.IGNORECASE,
 )
 
@@ -83,7 +88,7 @@ def _file_page_url(source: str) -> str:
 
 def _is_low_quality(source: str) -> bool:
     filename = _source_filename(source)
-    if filename.lower().endswith(".svg"):
+    if _SVG_DERIVED.search(filename):
         return True
     return bool(_LOW_QUALITY_FILENAME.search(filename))
 
