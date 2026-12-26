@@ -4,11 +4,14 @@ import unittest
 from unittest.mock import patch
 
 from src.clients.destination_images import (
+    _fetch_sync,
     _file_page_url,
     _is_low_quality,
     _keywords,
+    _ordered_page_image,
     _page_image,
     _page_image_fallback,
+    _parse_images,
     _primary_place,
     _stable_url,
 )
@@ -206,6 +209,169 @@ class DestinationImageTests(unittest.TestCase):
         }
         with patch("src.clients.destination_images._wiki_get", return_value=data):
             self.assertIsNone(_page_image_fallback("Example"))
+
+    def test_parse_images_returns_empty_on_http_error(self):
+        class Response:
+            status_code = 429
+
+            def json(self):
+                raise AssertionError("should not parse a failed response")
+
+        with patch(
+            "src.clients.destination_images.requests.get", return_value=Response()
+        ):
+            self.assertEqual(_parse_images("Visakhapatnam"), [])
+
+    def test_ordered_page_image_picks_first_article_photo_over_pageimage(self):
+        # Wikipedia's pageimages lead for Visakhapatnam is a shipyard photo,
+        # while the first photo in the article is the city skyline panorama.
+        data = {
+            "query": {
+                "pages": [
+                    {
+                        "title": "File:What_is_Shipyard.jpg",
+                        "imageinfo": [
+                            {"width": 3008, "height": 2000, "mime": "image/jpeg"}
+                        ],
+                    },
+                    {
+                        "title": "File:Vizag_View_from_Kailasagiri.jpg",
+                        "imageinfo": [
+                            {"width": 4592, "height": 1658, "mime": "image/jpeg"}
+                        ],
+                    },
+                ]
+            }
+        }
+        with patch(
+            "src.clients.destination_images._parse_images",
+            return_value=[
+                "Semi-protection-shackle.svg",
+                "Vizag_View_from_Kailasagiri.jpg",
+                "What_is_Shipyard.jpg",
+            ],
+        ), patch("src.clients.destination_images._wiki_get", return_value=data) as wiki_get:
+            image = _ordered_page_image("Visakhapatnam", "Visakhapatnam")
+
+        self.assertIsNotNone(image)
+        assert image is not None
+        self.assertIn("Special:FilePath/Vizag_View_from_Kailasagiri.jpg", image["url"])
+        self.assertTrue(image["url"].endswith("?width=800"))
+        self.assertEqual(image["alt"], "Visakhapatnam")
+        self.assertEqual(image["credit"], "Wikimedia Commons")
+        self.assertIn("File:Vizag_View_from_Kailasagiri.jpg", image["credit_url"])
+        titles = wiki_get.call_args.args[0]["titles"]
+        self.assertNotIn("Semi-protection-shackle", titles)
+
+    def test_ordered_page_image_skips_non_images_and_low_quality(self):
+        data = {
+            "query": {
+                "pages": [
+                    {
+                        "title": "File:Pura_Penataran_Lempuyang_Bali.jpg",
+                        "imageinfo": [
+                            {"width": 1920, "height": 1280, "mime": "image/jpeg"}
+                        ],
+                    },
+                    {
+                        "title": "File:Official_seal_of_Bali.png",
+                        "imageinfo": [
+                            {"width": 1200, "height": 900, "mime": "image/png"}
+                        ],
+                    },
+                ]
+            }
+        }
+        with patch(
+            "src.clients.destination_images._parse_images",
+            return_value=[
+                "LL-Q1860_(eng)-Vealhurl-Bali.wav",
+                "Official_seal_of_Bali.png",
+                "Pura_Penataran_Lempuyang_Bali.jpg",
+            ],
+        ), patch("src.clients.destination_images._wiki_get", return_value=data):
+            image = _ordered_page_image("Bali", "Bali")
+
+        self.assertIsNotNone(image)
+        assert image is not None
+        self.assertIn("Pura_Penataran_Lempuyang_Bali.jpg", image["url"])
+
+    def test_fetch_sync_prefers_first_article_image_over_pageimage(self):
+        page_data = {
+            "query": {
+                "pages": [
+                    {
+                        "title": "Visakhapatnam",
+                        "thumbnail": {
+                            "source": (
+                                "https://thumb.wikimedia.org/wikipedia/commons/thumb/"
+                                "5/55/What_is_Shipyard.jpg/960px-What_is_Shipyard.jpg"
+                            )
+                        },
+                    }
+                ]
+            }
+        }
+        info_data = {
+            "query": {
+                "pages": [
+                    {
+                        "title": "File:Vizag_View_from_Kailasagiri.jpg",
+                        "imageinfo": [
+                            {"width": 4592, "height": 1658, "mime": "image/jpeg"}
+                        ],
+                    },
+                    {
+                        "title": "File:What_is_Shipyard.jpg",
+                        "imageinfo": [
+                            {"width": 3008, "height": 2000, "mime": "image/jpeg"}
+                        ],
+                    },
+                ]
+            }
+        }
+        with patch(
+            "src.clients.destination_images._parse_images",
+            return_value=[
+                "Vizag_View_from_Kailasagiri.jpg",
+                "What_is_Shipyard.jpg",
+            ],
+        ), patch(
+            "src.clients.destination_images._wiki_get",
+            side_effect=[page_data, info_data],
+        ):
+            image = _fetch_sync("Visakhapatnam")
+
+        self.assertIsNotNone(image)
+        assert image is not None
+        self.assertIn("Vizag_View_from_Kailasagiri.jpg", image["url"])
+
+    def test_fetch_sync_keeps_pageimage_when_parse_is_unavailable(self):
+        page_data = {
+            "query": {
+                "pages": [
+                    {
+                        "title": "Visakhapatnam",
+                        "thumbnail": {
+                            "source": (
+                                "https://thumb.wikimedia.org/wikipedia/commons/thumb/"
+                                "5/55/What_is_Shipyard.jpg/960px-What_is_Shipyard.jpg"
+                            )
+                        },
+                    }
+                ]
+            }
+        }
+        with patch(
+            "src.clients.destination_images._parse_images", return_value=[]
+        ), patch(
+            "src.clients.destination_images._wiki_get", return_value=page_data
+        ):
+            image = _fetch_sync("Visakhapatnam")
+
+        self.assertIsNotNone(image)
+        assert image is not None
+        self.assertIn("What_is_Shipyard.jpg", image["url"])
 
 
 if __name__ == "__main__":

@@ -124,6 +124,34 @@ def _wiki_get(params: dict) -> dict:
     return response.json()
 
 
+def _parse_images(page_title: str) -> list[str]:
+    """Return the article's image file names in the order they are shown."""
+    try:
+        response = requests.get(
+            WIKI_API_URL,
+            params={
+                "action": "parse",
+                "format": "json",
+                "formatversion": 2,
+                "page": page_title,
+                "prop": "images",
+                "redirects": 1,
+            },
+            headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+            timeout=REQUEST_TIMEOUT,
+        )
+    except requests.RequestException:
+        return []
+
+    if response.status_code != 200:
+        return []
+    try:
+        data = response.json()
+    except ValueError:
+        return []
+    return [str(name) for name in (data.get("parse") or {}).get("images") or []]
+
+
 def _page_image(page: dict, fallback_title: str) -> DestinationImage | None:
     source = (page.get("thumbnail") or {}).get("source")
     if not source:
@@ -151,6 +179,36 @@ def _fallback_rank(width: int, height: int) -> int:
             return 0 if width >= THUMBNAIL_WIDTH else 1
         return 2
     return 2
+
+
+def _ranked_image(
+    filename: str, details: dict, alt: str
+) -> tuple[int, DestinationImage] | None:
+    """Build a candidate image + layout rank, or None if it is unusable."""
+    if _is_low_quality(filename):
+        return None
+    mime = str(details.get("mime") or "").lower()
+    if mime and mime not in ALLOWED_IMAGE_MIME:
+        return None
+    try:
+        width = int(details.get("width") or 0)
+        height = int(details.get("height") or 0)
+    except (TypeError, ValueError):
+        width = height = 0
+    if width and width < MIN_IMAGE_WIDTH:
+        return None
+
+    encoded = quote(filename, safe="")
+    return (
+        _fallback_rank(width, height),
+        {
+            "url": COMMONS_FILEPATH_URL.format(filename=encoded)
+            + f"?width={THUMBNAIL_WIDTH}",
+            "alt": alt,
+            "credit": CREDIT,
+            "credit_url": COMMONS_FILE_PAGE_URL.format(filename=encoded),
+        },
+    )
 
 
 def _page_image_fallback(page_title: str) -> DestinationImage | None:
@@ -185,40 +243,88 @@ def _page_image_fallback(page_title: str) -> DestinationImage | None:
         filename = file_title[len("File:") :].strip().replace(" ", "_")
         if not filename.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
             continue
-        if _is_low_quality(filename):
-            continue
 
         details = (page.get("imageinfo") or [None])[0]
         details = details if isinstance(details, dict) else {}
-        mime = str(details.get("mime") or "").lower()
-        if mime and mime not in ALLOWED_IMAGE_MIME:
+        ranked = _ranked_image(filename, details, alt)
+        if ranked is None:
             continue
-
-        try:
-            width = int(details.get("width") or 0)
-            height = int(details.get("height") or 0)
-        except (TypeError, ValueError):
-            width = height = 0
-        if width and width < MIN_IMAGE_WIDTH:
-            continue
-
-        rank = _fallback_rank(width, height)
+        rank, image = ranked
         if best is not None and rank >= best[0]:
             continue
-
-        encoded = quote(filename, safe="")
-        best = (
-            rank,
-            {
-                "url": COMMONS_FILEPATH_URL.format(filename=encoded)
-                + f"?width={THUMBNAIL_WIDTH}",
-                "alt": alt,
-                "credit": CREDIT,
-                "credit_url": COMMONS_FILE_PAGE_URL.format(filename=encoded),
-            },
-        )
+        best = (rank, image)
 
     return best[1] if best is not None else None
+
+
+def _ordered_page_image(
+    page_title: str, alt: str, limit: int = 20
+) -> DestinationImage | None:
+    """Pick the first usable landscape photo in the article's image order.
+
+    ``pageimages`` is chosen by a MediaWiki extension, which can pass over the
+    first photo of an infobox collage (Visakhapatnam's 3:1 skyline panorama is
+    skipped for a shipyard photo). Walking the article's own image order keeps
+    the hero aligned with what a reader sees first.
+    """
+    candidates: list[str] = []
+    for raw in _parse_images(page_title):
+        filename = raw.strip().replace(" ", "_")
+        if not filename.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+            continue
+        if _is_low_quality(filename):
+            continue
+        candidates.append(filename)
+        if len(candidates) >= limit:
+            break
+    if not candidates:
+        return None
+
+    data = _wiki_get(
+        {
+            "titles": "|".join(f"File:{name}" for name in candidates),
+            "prop": "imageinfo",
+            "iiprop": "size|mime",
+        }
+    )
+    info: dict[str, dict] = {}
+    for page in (data.get("query") or {}).get("pages") or []:
+        file_title = str(page.get("title") or "")
+        if not file_title.startswith("File:"):
+            continue
+        filename = file_title[len("File:") :].strip().replace(" ", "_")
+        details = (page.get("imageinfo") or [None])[0]
+        if isinstance(details, dict):
+            info[filename] = details
+
+    label = alt.strip() or str(page_title).strip()
+    best: tuple[int, DestinationImage] | None = None
+    # Iterate in article order; strictly better layout rank wins, so earlier
+    # images win ties.
+    for filename in candidates:
+        details = info.get(filename)
+        if not details:
+            continue
+        ranked = _ranked_image(filename, details, label)
+        if ranked is None:
+            continue
+        rank, image = ranked
+        if best is not None and rank >= best[0]:
+            continue
+        best = (rank, image)
+
+    return best[1] if best is not None else None
+
+
+def _resolve_page_image(page: dict, place: str) -> DestinationImage | None:
+    title = str(page.get("title") or place)
+    ordered = _ordered_page_image(title, place)
+    if ordered:
+        return ordered
+    image = _page_image(page, place)
+    if image:
+        return image
+    return _page_image_fallback(title)
 
 
 def _fetch_sync(name: str) -> DestinationImage | None:
@@ -229,12 +335,9 @@ def _fetch_sync(name: str) -> DestinationImage | None:
     exact = _wiki_get({"titles": place, "redirects": 1})
     pages = (exact.get("query") or {}).get("pages") or []
     if pages:
-        image = _page_image(pages[0], place)
+        image = _resolve_page_image(pages[0], place)
         if image:
             return image
-        fallback = _page_image_fallback(str(pages[0].get("title") or place))
-        if fallback:
-            return fallback
 
     # Topic queries ("Marine Drive Mumbai", "Tsukiji Outer Market") often do
     # not match a page title exactly. Fall back to the best search result, but
@@ -257,12 +360,9 @@ def _fetch_sync(name: str) -> DestinationImage | None:
         title = str(page.get("title") or "")
         if not (wanted & _keywords(title)):
             continue
-        image = _page_image(page, place)
+        image = _resolve_page_image(page, place)
         if image:
             return image
-        fallback = _page_image_fallback(title)
-        if fallback:
-            return fallback
 
     return None
 
