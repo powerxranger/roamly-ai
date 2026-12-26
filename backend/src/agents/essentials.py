@@ -10,7 +10,7 @@ from src.agents.prompts import ESSENTIALS_PROMPT
 from src.clients.llm import get_structured_llm
 from src.config.settings import LLM_MAX_TOKENS_ESSENTIALS
 from src.graph.state import TripState
-from src.mcp_servers.web_search import format_search_results, tavily_mcp_search
+from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import Essentials
 from src.utils.llm_calls import count_llm_calls
 
@@ -34,7 +34,7 @@ async def _search(query: str, label: str, **options) -> str:
     """Run one live search without letting a failure break the planning run."""
     try:
         results = await tavily_mcp_search(query, cache_ttl_hours=168, **options)
-        return format_search_results(results) if results else ""
+        return str(results) if results else ""
     except Exception as search_err:
         print(f"[Essentials] {label} search unavailable ({search_err}).")
         return ""

@@ -6,7 +6,7 @@ from src.agents.prompts import ADVICE_PROMPT, NO_DESTINATION_ADVICE_PROMPT
 from src.clients.llm import get_llm, get_structured_llm
 from src.config.settings import LLM_MAX_TOKENS_ADVICE
 from src.graph.state import TripState
-from src.mcp_servers.web_search import format_search_results, tavily_mcp_search
+from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import Advice, IMAGE_KINDS
 from src.utils.llm_calls import count_llm_calls
 
@@ -78,9 +78,7 @@ async def answer_question(state: TripState) -> dict:
     try:
         search_query = f"{destination} {query} recommendations authentic top spots"
         search_results = await tavily_mcp_search(search_query)
-        search_context = (
-            format_search_results(search_results) if search_results else ""
-        )
+        search_context = str(search_results) if search_results else ""
     except Exception as search_err:
         print(f"[Advice] Live web search unavailable ({search_err}). Falling back to local knowledge...")
         search_context = f"Local knowledge and recommendations for {destination} regarding: {query}."

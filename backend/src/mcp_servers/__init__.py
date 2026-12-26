@@ -20,7 +20,7 @@ from src.mcp_servers.weather_tools import (
     forecast_mcp_search,
     weather_mcp_search,
 )
-from src.mcp_servers.web_search import format_search_results, tavily_mcp_search
+from src.mcp_servers.web_search import tavily_mcp_search
 
 __all__ = [
     "LOCAL_SERVERS",
@@ -28,7 +28,6 @@ __all__ = [
     "REMOTE_SERVERS",
     "check_servers",
     "forecast_mcp_search",
-    "format_search_results",
     "get_all_tools",
     "get_client",
     "load_tools",

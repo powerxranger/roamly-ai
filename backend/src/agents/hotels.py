@@ -6,7 +6,7 @@ from src.agents.prompts import HOTELS_PROMPT
 from src.clients.llm import get_structured_llm
 from src.config.settings import LLM_MAX_TOKENS_RESEARCH
 from src.graph.state import TripState
-from src.mcp_servers.web_search import format_search_results, tavily_mcp_search
+from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import HotelList, Hotel
 from src.utils.llm_calls import count_llm_calls
 
@@ -42,11 +42,7 @@ async def find_hotels(state: TripState):
 
     try:
         hotel_search_results = await tavily_mcp_search(search_query)
-        search_context = (
-            format_search_results(hotel_search_results)
-            if hotel_search_results
-            else ""
-        )
+        search_context = str(hotel_search_results) if hotel_search_results else ""
     except Exception as search_err:
         print(f"[Hotels] Live web search unavailable ({search_err}). Falling back to model accommodation knowledge...")
         search_context = f"Top accommodations, luxury stays, and boutique hotels in {destination}."

@@ -42,67 +42,6 @@ def _payload_texts(result) -> list[str]:
     return []
 
 
-def _clip_text(text: str, limit: int) -> str:
-    if len(text) <= limit:
-        return text
-    return text[: max(1, limit - 1)].rstrip() + "…"
-
-
-def format_search_results(
-    result,
-    *,
-    max_results: int = 4,
-    max_content_chars: int = 700,
-) -> str:
-    """Return a compact text view of a Tavily payload for LLM prompts.
-
-    Raw MCP payloads include long snippets and metadata; keeping the top few
-    results with clipped content cuts input tokens without losing grounding.
-    Plain-string payloads (tests, custom tools) pass through clipped.
-    """
-    payload = None
-    for text in _payload_texts(result):
-        try:
-            parsed = json.loads(text)
-        except Exception:
-            continue
-        if isinstance(parsed, dict) and ("results" in parsed or "answer" in parsed):
-            payload = parsed
-            break
-
-    if not isinstance(payload, dict):
-        plain = " ".join(t.strip() for t in _payload_texts(result) if t and t.strip())
-        return _clip_text(plain, max_results * (max_content_chars + 200))
-
-    lines: list[str] = []
-    answer = payload.get("answer")
-    if isinstance(answer, str) and answer.strip():
-        lines.append(
-            "Summary: " + _clip_text(" ".join(answer.split()), max_content_chars)
-        )
-
-    items = payload.get("results")
-    if isinstance(items, list):
-        for index, item in enumerate(items[:max_results], start=1):
-            if not isinstance(item, dict):
-                continue
-            title = _clip_text(str(item.get("title") or "").strip(), 140)
-            url = str(item.get("url") or "").strip()
-            content = " ".join(str(item.get("content") or "").split())
-            content = _clip_text(content, max_content_chars)
-            block = f"{index}. {title}"
-            if url:
-                block += f" ({url})"
-            if content:
-                block += f"\n   {content}"
-            lines.append(block)
-
-    if not lines:
-        plain = " ".join(t.strip() for t in _payload_texts(result) if t and t.strip())
-        return _clip_text(plain, max_results * (max_content_chars + 200))
-    return "\n".join(lines)
-
-
 def _tavily_error_message(result) -> str | None:
     """Return an error message when Tavily answers with an error payload.
 
