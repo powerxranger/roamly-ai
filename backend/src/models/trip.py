@@ -179,7 +179,16 @@ class Hotel(BaseModel):
 
     name: str = Field(..., description="Hotel name")
     tier: str = Field(
-        default="General", description="Accommodation tier: 'Luxury', 'Boutique', 'Value', or style"
+        default="General",
+        description="Accommodation tier: 'Luxury', 'Boutique', 'Value', 'Recommended', or style",
+    )
+    city: Optional[str] = Field(
+        default=None,
+        description="City or base this stay belongs to on a multi-city trip (e.g. 'Boston'); None for single-city stays.",
+    )
+    nights: Optional[int] = Field(
+        default=None,
+        description="Planned nights at this base city on a multi-city trip; None otherwise.",
     )
     price_range: Optional[str] = Field(default=None, description="Estimated nightly rate in local or requested currency, e.g. '$150/night' or '₹10,000/night'")
     location: Optional[str] = Field(default=None, description="Neighborhood or area")
@@ -192,6 +201,25 @@ class Hotel(BaseModel):
         if not v:
             return "General"
         return str(v).strip().title()
+
+    @field_validator("city", mode="before")
+    @classmethod
+    def coerce_city(cls, v):
+        if v is None:
+            return None
+        text = str(v).strip()
+        return text or None
+
+    @field_validator("nights", mode="before")
+    @classmethod
+    def coerce_nights(cls, v):
+        if v is None or v == "":
+            return None
+        try:
+            nights = int(v)
+        except (TypeError, ValueError):
+            return None
+        return nights if nights > 0 else None
 
     @field_validator("amenities", mode="before")
     @classmethod

@@ -26,6 +26,15 @@ async def find_hotels(state: TripState):
     refinement = intent.get("refinement_summary", "")
     stay_preferences = refinement or query or "Balanced options across tiers"
 
+    duration_days = intent.get("duration_days")
+    total_nights = duration_days - 1 if isinstance(duration_days, int) and duration_days > 1 else None
+    if total_nights:
+        trip_length = f"{duration_days} days / {total_nights} nights"
+        nights_rule = f"the trip's total of {total_nights} nights"
+    else:
+        trip_length = "not specified"
+        nights_rule = "the trip's total nights"
+
     search_context = ""
     search_query = intent.get("hotel_search_query")
     if not search_query:
@@ -44,6 +53,8 @@ async def find_hotels(state: TripState):
         )
         prompt = HOTELS_PROMPT.format(
             destination=destination,
+            trip_length=trip_length,
+            nights_rule=nights_rule,
             stay_preferences=stay_preferences,
             hotel_data=search_context,
         )
@@ -66,6 +77,9 @@ async def find_hotels(state: TripState):
     hotel_blocks = []
     for h in hotels:
         h_lines = [f"### {h.tier}: **{h.name}**"]
+        if h.city:
+            base = f"{h.city} ({h.nights} nights)" if h.nights else h.city
+            h_lines.append(f"- Base: {base}")
         if h.price_range:
             h_lines.append(f"- Nightly Rate: {h.price_range}")
         if h.location:

@@ -150,23 +150,29 @@ Provide:
 """
 
 HOTELS_PROMPT = """Analyze the real-time accommodation search results for {destination}.
-Recommend 3 curated accommodation options taking into account traveler preferences:
+Trip length: {trip_length}
+Recommend curated accommodation options taking into account traveler preferences:
 - Traveler Stay Preferences: {stay_preferences}
 
 Guidelines:
-1. If the traveler specified a preferred style or tier (e.g. budget, boutique, luxury, family-friendly, or resort), prioritize options matching that preference.
-2. Cover every place the trip visits. If the destination or the traveler's request names multiple cities or bases (e.g. 'Tokyo & Kyoto, Japan' or 'Bangkok, Phuket, and Koh Lanta'), distribute the stays across those places in visiting order so each place gets at least one stay before any place gets a second option.
-3. For a single-city destination, provide balanced coverage across tiers:
+1. If the traveler specified a preferred style or tier (e.g. budget, boutique, luxury, family-friendly, or resort), match every recommended stay to that preference.
+2. Single-city trip: return 3 hotels in that one city with balanced tier coverage:
    - One Luxury property (upscale amenities, prime location)
    - One Boutique property (character, local charm, mid-to-high tier)
    - One Value property (practical, comfortable, well-reviewed budget or value stay)
-4. When the trip covers multiple cities, name the city in each hotel's location field so travelers can see which base each stay belongs to.
-5. For road trips, loops, or island-hopping routes, spread the stays along the route at sensible overnight stops instead of concentrating all three in the arrival city, and name the town in each hotel's location field. Do not list out-of-season amenities such as Northern Lights viewing in summer.
+   Leave city empty and nights null for these same-city options.
+3. Multi-city trip: when the destination or request names or implies multiple cities or bases (e.g. 'Tokyo & Kyoto, Japan', 'Bangkok, Phuket, and Koh Lanta', or 'United States East Coast'), identify the base cities the route visits in a logical visiting order and return exactly ONE recommended hotel per base city, in that same visiting order.
+   - Group by overnight base, not by tier: never force a Luxury/Boutique/Value spread across different cities. Pick each city's stay to match the traveler's stated style and budget (or a balanced, well-located mid-range pick when none is stated). Set tier to the property's actual style ('Luxury', 'Boutique', 'Value', or 'Recommended').
+   - Set city to the city/base name (e.g. 'Boston') and nights to the planned nights at that base. The nights across all stays must sum to {nights_rule}.
+   - Each hotel belongs to exactly one base city; never combine two cities in one card's city field.
+   - Also name the city in the hotel's location field (e.g. 'Beacon Hill, Boston, MA').
+4. For road trips, loops, or island-hopping routes, spread the stays along the route at sensible overnight stops instead of concentrating all three in the arrival city, and name the town in each hotel's location field. Do not list out-of-season amenities such as Northern Lights viewing in summer.
+5. If a city has multiple stays, every alternative for that city must stay in that same city.
 
 Search Context:
 {hotel_data}
 
-Return a list of 3 hotels with accurate name, tier ('Luxury', 'Boutique', or 'Value'), estimated nightly price_range quoted in the relevant local or requested currency (e.g. '$180 - $260/night', '€140 - €210/night', '₹6,000 - ₹11,000/night'), neighborhood location, up to 4 key amenities, and a 1 to 2 sentence plain-prose description with no markdown headings or bullet lists.
+Return a list of hotels with accurate name, tier ('Luxury', 'Boutique', 'Value', or 'Recommended'), city, nights, estimated nightly price_range quoted in the relevant local or requested currency (e.g. '$180 - $260/night', '€140 - €210/night', '₹6,000 - ₹11,000/night'), neighborhood location, up to 4 key amenities, and a 1 to 2 sentence plain-prose description with no markdown headings or bullet lists.
 """
 
 ITINERARY_PROMPT = """Create or refine a structured day-by-day travel itinerary and complete trip synthesis for {destination}.
@@ -218,7 +224,7 @@ For each day:
    - Group each day by neighborhood to minimise transit. Schedule at most 2-3 anchor activities per day with realistic travel and meal time; never pair a sunrise hike or full-day tour with another demanding activity that day.
    - Hard pacing limit: never combine more than 3 hours of driving with a multi-hour hike, glacier walk, or several sights in the same day. If a transfer or return leg takes more than 3 hours, make that day a transfer day with only short roadside stops (under an hour of walking) and no major hikes.
    - Road trips and famously long loops: never cram a route that needs more days than the traveler has. For example, Iceland's full Ring Road is about 1,300 km and needs at least 7-8 comfortable days; for a 6-day or shorter request, plan a well-paced regional route instead (for example Reykjavik, the Golden Circle, and the South Coast as far as Jökulsárlón, with at most 3-4 hours of driving per day). Whenever you narrow or shorten a requested route, rename destination and destination_title to the route you actually plan (e.g. 'Iceland: South Coast & Golden Circle'). Begin overview_summary with the actual route and the reason (for example 'This 6-day plan covers Iceland's South Coast and Golden Circle; the full Ring Road comfortably needs 7-8 days.'), and repeat that trade-off in one recommendation. Never keep the original route name (such as 'Ring Road') in destination_title for a partial route.
-   - Multi-city trips: visit the cities in a logical order and keep at least 2 nights per base when the duration allows. The suggested stays should cover every base city the itinerary visits.
+   - Multi-city trips: visit the cities in a logical order and keep at least 2 nights per base when the duration allows. The suggested stays should cover every base city the itinerary visits. When the Accommodation Context lists one stay per city with nights, follow those city names and night counts so check-ins fall on the right days.
    - Keep overnight bases continuous and consistent: each day starts from the previous day's overnight base, name that base in the day title or evening text, and never contradict overnight locations between the itinerary days and the hotel list.
    - Departure day (last day): if the traveler travels home that day, keep it light. Book the final night within about 1.5-2 hours of the departure airport or in the departure city, plan at most about 2 hours of driving plus one nearby low-effort stop on the final day, and never schedule another far city, a multi-hour transfer, or a major hike on departure day. Allow at least 3 hours at the airport before an international flight plus transfer time. Never plan to return a rental car before the last drive is finished. If the traveler explicitly asks for an activity or day trip on the final day (e.g. 'add a day trip to Pompeii on Day 3'), honour the request and make it logistically realistic: give the departure and return timing, plan a late flight or note in recommendations that an extra night may be needed, and include the day-trip cost in the budget.
    - For road trips, keep each day's stated driving legs consistent with the previous and next overnight bases. If you are unsure of an exact drive time, describe the route without inventing precise minutes.

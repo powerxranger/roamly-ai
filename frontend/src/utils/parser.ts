@@ -57,6 +57,8 @@ export function parseTripResponse(
       hotels: (data.plan.hotels || []).map(h => ({
         name: h.name,
         tier: h.tier,
+        city: h.city || undefined,
+        nights: h.nights ?? undefined,
         priceRange: h.price_range,
         location: h.location,
         amenities: h.amenities,
