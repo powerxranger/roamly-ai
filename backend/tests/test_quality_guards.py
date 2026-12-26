@@ -405,6 +405,12 @@ class QualityPromptGuardTests(unittest.TestCase):
         self.assertIn("plan a well-paced regional route instead", ITINERARY_PROMPT)
         self.assertIn("cherry blossoms peak late March to early April", ITINERARY_PROMPT)
         self.assertIn("midpoint of that stay's listed price_range", ITINERARY_PROMPT)
+        self.assertIn("a 6-day trip has 5 nights", ITINERARY_PROMPT)
+        self.assertIn("make that day a transfer day", ITINERARY_PROMPT)
+        self.assertIn(
+            "Begin overview_summary with the actual route and the reason",
+            ITINERARY_PROMPT,
+        )
         self.assertIn("Total for 2 travelers", ITINERARY_PROMPT)
         self.assertIn("compact itemized breakdown", ITINERARY_PROMPT)
         self.assertIn(
