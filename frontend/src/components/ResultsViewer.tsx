@@ -26,6 +26,7 @@ import { WeatherWidget } from './WeatherWidget';
 import { EssentialsPanel } from './EssentialsPanel';
 import { getPlanSectionAvailability } from '../utils/planSections';
 import { stayCityNames } from '../utils/hotelStays';
+import { transitQuickCard } from '../utils/quickCards';
 
 interface ResultsViewerProps {
   data: TravelSuccessResponse;
@@ -52,6 +53,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
   const stayNights = React.useMemo(() => nightsFromPlan(parsedPlan), [parsedPlan]);
   const stayCities = React.useMemo(() => stayCityNames(parsedPlan.hotels), [parsedPlan.hotels]);
   const multiCityStays = stayCities.length > 1;
+  const transitPreview = transitQuickCard(parsedPlan);
   const essentials = parsedPlan.essentials;
   const sections = React.useMemo(
     () => getPlanSectionAvailability(parsedPlan, data),
@@ -277,12 +279,10 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                     )}
                   </div>
                   <h4 className="break-words font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-terracotta">
-                    {parsedPlan.flights.modeRecommendation
-                      ? (parsedPlan.flights.primaryMode ? `Recommended: ${parsedPlan.flights.primaryMode}` : parsedPlan.flights.duration || 'Transit Route')
-                      : parsedPlan.flights.duration || 'Transit Information'}
+                    {transitPreview.title}
                   </h4>
                   <p className="mt-1 line-clamp-3 break-anywhere text-sm leading-relaxed text-muted">
-                    <InlineMarkdown content={parsedPlan.flights.modeRecommendation || parsedPlan.flights.airlines?.join(', ') || parsedPlan.flights.seasonTips || ''} />
+                    <InlineMarkdown content={transitPreview.body} />
                   </p>
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs font-semibold text-terracotta transition-transform group-hover:translate-x-0.5">
@@ -314,7 +314,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                     </span>
                     <span className="font-normal text-muted">
                       {multiCityStays
-                        ? `${parsedPlan.hotels.length} ${parsedPlan.hotels.length === 1 ? 'stay' : 'stays'}`
+                        ? `${stayCities.length} ${stayCities.length === 1 ? 'stay' : 'stays'}`
                         : `${parsedPlan.hotels.length} options`}
                     </span>
                   </div>
@@ -323,17 +323,37 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                       ? stayCities.join(' → ')
                       : parsedPlan.hotels[0]?.name || 'Accommodations'}
                   </h4>
-                  <p className="mt-1 line-clamp-3 break-anywhere text-sm leading-relaxed text-muted">
-                    <InlineMarkdown
-                      content={
-                        multiCityStays
-                          ? parsedPlan.hotels
-                              .map((hotel) => `${hotel.city ? `${hotel.city}: ` : ''}${hotel.name}`)
-                              .join(' · ')
-                          : parsedPlan.hotels[0]?.location || parsedPlan.hotels[0]?.description.slice(0, 120) || ''
-                      }
-                    />
-                  </p>
+                  {multiCityStays ? (
+                    <ul className="mt-1.5 space-y-0.5 text-xs leading-relaxed text-muted sm:text-sm">
+                      {parsedPlan.hotels.slice(0, 3).map((hotel, index) => (
+                        <li
+                          key={`${hotel.city || ''}-${hotel.name}-${index}`}
+                          className="flex min-w-0 items-baseline gap-1.5"
+                        >
+                          <span className="shrink-0 font-medium text-ink/80">
+                            {hotel.city || 'Stay'}
+                          </span>
+                          <span className="shrink-0 text-muted/60">·</span>
+                          <span className="min-w-0 truncate" title={hotel.name}>
+                            {hotel.name}
+                          </span>
+                        </li>
+                      ))}
+                      {parsedPlan.hotels.length > 3 && (
+                        <li className="text-[11px] text-muted">
+                          +{parsedPlan.hotels.length - 3} more
+                        </li>
+                      )}
+                    </ul>
+                  ) : (
+                    <p className="mt-1 line-clamp-3 break-anywhere text-sm leading-relaxed text-muted">
+                      <InlineMarkdown
+                        content={
+                          parsedPlan.hotels[0]?.location || parsedPlan.hotels[0]?.description.slice(0, 120) || ''
+                        }
+                      />
+                    </p>
+                  )}
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs font-semibold text-terracotta transition-transform group-hover:translate-x-0.5">
                   <span>Browse stays</span>

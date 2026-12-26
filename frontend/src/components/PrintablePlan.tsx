@@ -22,6 +22,7 @@ import { WeatherWidget } from './WeatherWidget';
 import { EssentialsPanel } from './EssentialsPanel';
 import { getPlanSectionAvailability } from '../utils/planSections';
 import { stayCityNames } from '../utils/hotelStays';
+import { transitQuickCard } from '../utils/quickCards';
 
 interface PrintablePlanProps {
   plan: ParsedTripPlan;
@@ -32,7 +33,7 @@ const quickCard = (
   label: React.ReactNode,
   aside: React.ReactNode,
   title: string,
-  body?: string,
+  body?: React.ReactNode,
   action?: string
 ) => (
   <div className="print-avoid flex flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper">
@@ -43,9 +44,13 @@ const quickCard = (
       </div>
       <h3 className="break-words font-display text-lg font-semibold leading-snug text-ink">{title}</h3>
       {body && (
-        <p className="mt-1 line-clamp-3 break-anywhere text-xs leading-relaxed text-muted print:line-clamp-none">
-          <InlineMarkdown content={body} />
-        </p>
+        typeof body === 'string' ? (
+          <p className="mt-1 line-clamp-3 break-anywhere text-xs leading-relaxed text-muted print:line-clamp-none">
+            <InlineMarkdown content={body} />
+          </p>
+        ) : (
+          body
+        )
       )}
     </div>
     {action && (
@@ -68,6 +73,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
   const stayNights = nightsFromPlan(plan);
   const stayCities = stayCityNames(plan.hotels);
   const multiCityStays = stayCities.length > 1;
+  const transitPreview = transitQuickCard(plan);
   const heroImage = useDestinationImage(plan.destinationTitle);
   const sections = getPlanSectionAvailability(plan, data);
   const hasQuickCards =
@@ -100,15 +106,8 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
               <span>{plan.flights.primaryMode ? `Transit (${plan.flights.primaryMode})` : 'Transit & Flights'}</span>
             </>,
             plan.flights.fareRange || plan.flights.trainOption?.fareRange,
-            plan.flights.modeRecommendation
-              ? plan.flights.primaryMode
-                ? `Recommended: ${plan.flights.primaryMode}`
-                : plan.flights.duration || 'Transit Route'
-              : plan.flights.duration || 'Transit Information',
-            plan.flights.modeRecommendation ||
-              plan.flights.airlines?.join(', ') ||
-              plan.flights.seasonTips ||
-              '',
+            transitPreview.title,
+            transitPreview.body,
             'View transit details'
           )}
           {sections.hotels && quickCard(
@@ -116,13 +115,33 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
               <Hotel className="h-3.5 w-3.5" />
               <span>Stays</span>
             </>,
-            `${plan.hotels.length} ${multiCityStays ? (plan.hotels.length === 1 ? 'stay' : 'stays') : 'options'}`,
+            `${multiCityStays ? stayCities.length : plan.hotels.length} ${multiCityStays ? (stayCities.length === 1 ? 'stay' : 'stays') : 'options'}`,
             multiCityStays ? stayCities.join(' → ') : plan.hotels[0]?.name || 'Accommodations',
-            multiCityStays
-              ? plan.hotels
-                  .map((hotel) => `${hotel.city ? `${hotel.city}: ` : ''}${hotel.name}`)
-                  .join(' · ')
-              : plan.hotels[0]?.location || plan.hotels[0]?.description.slice(0, 120) || '',
+            multiCityStays ? (
+              <ul className="mt-1 space-y-0.5 text-xs leading-relaxed text-muted">
+                {plan.hotels.slice(0, 3).map((hotel, index) => (
+                  <li
+                    key={`${hotel.city || ''}-${hotel.name}-${index}`}
+                    className="flex min-w-0 items-baseline gap-1.5"
+                  >
+                    <span className="shrink-0 font-medium text-ink/80">
+                      {hotel.city || 'Stay'}
+                    </span>
+                    <span className="shrink-0 text-muted/60">·</span>
+                    <span className="min-w-0 truncate" title={hotel.name}>
+                      {hotel.name}
+                    </span>
+                  </li>
+                ))}
+                {plan.hotels.length > 3 && (
+                  <li className="text-[11px] text-muted">
+                    +{plan.hotels.length - 3} more
+                  </li>
+                )}
+              </ul>
+            ) : (
+              plan.hotels[0]?.location || plan.hotels[0]?.description.slice(0, 120) || ''
+            ),
             'Browse stays'
           )}
           {sections.weather && quickCard(
