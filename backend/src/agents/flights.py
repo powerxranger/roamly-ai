@@ -8,7 +8,7 @@ from src.config.settings import LLM_MAX_TOKENS_RESEARCH
 from src.graph.state import TripState
 from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import TransitInfo
-from src.utils.currency import currency_rule, preferred_currency
+from src.utils.currency import currency_rule, resolve_currency
 from src.utils.llm_calls import count_llm_calls
 
 
@@ -28,7 +28,7 @@ async def find_flights(state: TripState):
     transit_preferences = refinement or query or "Balanced transit options"
     if refinement and query and query not in refinement:
         transit_preferences = f"{refinement}. Traveler request: {query}"
-    currency = preferred_currency(query=query, origin=origin, destination=destination)
+    currency = resolve_currency(intent.get("currency_code"), query=query)
 
     search_context = ""
     search_query = intent.get("flight_search_query")

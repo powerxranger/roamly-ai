@@ -66,6 +66,10 @@ Instructions:
    - 'unspecified' when no timing is given, or the wording is only a trip length or vague filler (e.g. '3-day weekend', 'a week', 'soon'). Words like 'weekend' inside '3-day weekend' are durations, not dates.
 
 8. Provide a clear refinement_summary capturing traveler preferences, trip style, companions, budget tier, or adjustments (e.g. 'Family with young kids, moderate budget', 'Solo backpacking, budget hostels', 'Romantic honeymoon', 'Train travel preferred').
+8b. Set currency_code to the ISO 4217 currency code for prices in this trip (e.g. 'USD', 'AUD', 'GBP', 'EUR', 'JPY', 'SGD', 'INR'), or null when no planning is involved:
+   - Use the currency the traveler names, as a code or as an amount with a symbol (e.g. 'AUD 1,300' -> 'AUD', '£730' -> 'GBP', '€1,500' -> 'EUR', '₹40,000' -> 'INR').
+   - A bare '$' amount takes the traveler's origin currency when the origin is in a dollar country (e.g. Sydney -> 'AUD', Toronto -> 'CAD', Singapore -> 'SGD', New York -> 'USD'); otherwise 'USD'.
+   - If no currency or amount is named, use the origin country's usual currency when the origin is known (e.g. Sydney -> 'AUD', London -> 'GBP', San Francisco -> 'USD', Singapore -> 'SGD', Delhi -> 'INR'), otherwise the destination country's currency when clear (e.g. Paris -> 'EUR', Tokyo -> 'JPY').
 
 9. When needs_flights is true, generate flight_search_query as a targeted 3 to 8 word search query:
    - For intercity routes: door-to-door transit, flights, trains, road routes based on origin and destination (e.g. 'Delhi to Bangalore flights train options fare').

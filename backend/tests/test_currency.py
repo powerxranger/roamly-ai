@@ -1,75 +1,92 @@
-"""Tests for currency hints and budget normalization."""
+"""Tests for currency hints, router currency extraction, and budget normalization."""
 
 import asyncio
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from src.models.trip import Itinerary, ItineraryDay
+from src.agents.prompts import ROUTER_PROMPT
+from src.models.trip import Intent, Itinerary, ItineraryDay, TransitInfo
 from src.utils.currency import (
     currency_rule,
+    detect_currency,
     normalize_budget_currency,
-    preferred_currency,
+    resolve_currency,
 )
 
 
-class PreferredCurrencyTests(unittest.TestCase):
-    def test_explicit_code_in_request_wins(self):
+class RouterCurrencyExtractionTests(unittest.TestCase):
+    def test_router_prompt_defines_currency_code(self):
+        self.assertIn("Set currency_code to the ISO 4217 currency code", ROUTER_PROMPT)
+        self.assertIn(
+            "A bare '$' amount takes the traveler's origin currency", ROUTER_PROMPT
+        )
+        self.assertIn("the destination country's currency", ROUTER_PROMPT)
+
+    def test_intent_coerces_currency_code(self):
+        self.assertEqual(Intent(currency_code=" aud ").currency_code, "AUD")
+        self.assertIsNone(Intent(currency_code="dollars").currency_code)
+        self.assertIsNone(Intent().currency_code)
+
+    def test_router_intent_carries_currency_into_state(self):
+        from src.agents.router import classify_intent
+
+        intent = Intent(
+            currency_code="AUD",
+            intent_type="new_trip",
+            destination="Bali",
+            origin="Sydney",
+            duration_days=5,
+            needs_flights=True,
+            needs_hotels=True,
+            needs_weather=True,
+            needs_itinerary=True,
+        )
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=intent)
+        with patch("src.agents.router.get_structured_llm", return_value=llm):
+            result = asyncio.run(
+                classify_intent(
+                    {"query": "Plan 5 days in Bali from Sydney", "messages": []}
+                )
+            )
+        self.assertEqual(result["intent"]["currency_code"], "AUD")
+
+
+class CurrencyResolutionTests(unittest.TestCase):
+    def test_router_code_wins(self):
+        self.assertEqual(resolve_currency(" aud ", query="Budget $2,800"), "AUD")
+        self.assertEqual(resolve_currency("GBP"), "GBP")
+
+    def test_fallback_reads_explicit_code_or_symbol(self):
         self.assertEqual(
-            preferred_currency(
-                query="Trip to Japan with a budget of SGD 4,000",
-                origin="Sydney",
-            ),
+            resolve_currency(None, query="Trip to Japan with a budget of SGD 4,000"),
             "SGD",
         )
+        self.assertEqual(resolve_currency("not-a-code", query="Budget £730"), "GBP")
+        self.assertEqual(resolve_currency(None, query="Around €1,600 total"), "EUR")
+        self.assertEqual(resolve_currency(None, query="Budget ₹40,000"), "INR")
 
-    def test_dollar_amount_uses_origin_currency(self):
-        self.assertEqual(
-            preferred_currency(
-                query="Trip for two with about $2,800 total",
-                origin="Sydney",
-                destination="Bali",
-            ),
-            "AUD",
-        )
-        self.assertEqual(
-            preferred_currency(
-                query="Trip for two with about $2,800 total",
-                origin="New York",
-                destination="Paris",
-            ),
-            "USD",
+    def test_ambiguous_dollar_without_router_is_undecided(self):
+        self.assertIsNone(detect_currency("Trip for two with about $2,800 total"))
+        self.assertIsNone(
+            resolve_currency(
+                "not-a-code", query="Trip for two with about $2,800 total"
+            )
         )
 
-    def test_pound_euro_and_rupee_symbols(self):
-        self.assertEqual(preferred_currency(query="Budget £730", origin="London"), "GBP")
-        self.assertEqual(
-            preferred_currency(query="Around €1,600 total", origin="London"), "EUR"
-        )
-        self.assertEqual(preferred_currency(query="Budget ₹40,000", origin="Delhi"), "INR")
 
-    def test_origin_maps_when_no_amount_is_given(self):
-        self.assertEqual(
-            preferred_currency(query="Plan a trip", origin="Sydney", destination="Thailand"),
-            "AUD",
-        )
-        self.assertEqual(
-            preferred_currency(query="Plan a trip", origin="Singapore", destination="Japan"),
-            "SGD",
-        )
-
-    def test_destination_fallback(self):
-        self.assertEqual(
-            preferred_currency(query="Plan a trip", destination="Rome, Italy"), "EUR"
-        )
-        self.assertIsNone(preferred_currency(query="Plan a trip"))
-
-    def test_currency_rule_names_code_and_warns_about_bare_dollar(self):
+class CurrencyRuleTests(unittest.TestCase):
+    def test_dollar_codes_are_spelled_out(self):
         rule = currency_rule("AUD")
         self.assertIn("Quote every price in AUD", rule)
-        self.assertIn("not a bare '$'", rule)
+        self.assertIn("write 'AUD', not a bare '$'", rule)
         self.assertIn("Never mix currencies", rule)
-        self.assertIn("ONE clear currency", currency_rule(None))
+
+    def test_symbol_currencies_and_generic_fallback(self):
+        self.assertIn("Quote every price in USD ($).", currency_rule("USD"))
         self.assertIn("Quote every price in EUR (€).", currency_rule("EUR"))
+        self.assertIn("Quote every price in THB.", currency_rule("THB"))
+        self.assertIn("ONE clear currency", currency_rule(None))
 
 
 class NormalizeBudgetCurrencyTests(unittest.TestCase):
@@ -117,8 +134,8 @@ class NormalizeBudgetCurrencyTests(unittest.TestCase):
         self.assertIsNone(normalize_budget_currency(None, "AUD"))
 
 
-class ItineraryCurrencyIntegrationTests(unittest.TestCase):
-    def test_itinerary_prompt_and_budget_use_one_currency(self):
+class AgentCurrencyIntegrationTests(unittest.TestCase):
+    def test_itinerary_prompt_and_budget_use_router_currency(self):
         from src.agents.itinerary import plan_itinerary
 
         itinerary = Itinerary(
@@ -148,7 +165,11 @@ class ItineraryCurrencyIntegrationTests(unittest.TestCase):
             "destination": "Bali",
             "origin": "Sydney",
             "query": "Plan a 3-day budget trip to Bali from Sydney",
-            "intent": {"duration_days": 3, "needs_itinerary": True},
+            "intent": {
+                "duration_days": 3,
+                "needs_itinerary": True,
+                "currency_code": "AUD",
+            },
         }
         with patch("src.agents.itinerary.get_structured_llm", return_value=llm):
             result = asyncio.run(plan_itinerary(state))
@@ -163,6 +184,34 @@ class ItineraryCurrencyIntegrationTests(unittest.TestCase):
             "Total Estimated Budget: Per person: AUD 1,300 = flights AUD 700",
             result["messages"][0].content,
         )
+
+    def test_flights_prompt_uses_router_currency_and_keeps_request(self):
+        from src.agents.flights import find_flights
+
+        transit = TransitInfo(origin="New York", destination="Paris", summary="Fly nonstop.")
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=transit)
+        query = "Plan a 5-day trip to Paris from New York with $2,800 total"
+        state = {
+            "destination": "Paris",
+            "origin": "New York",
+            "query": query,
+            "intent": {
+                "needs_flights": True,
+                "currency_code": "USD",
+                "refinement_summary": "Couple, mid-range",
+            },
+            "llm_calls": 0,
+        }
+        with patch(
+            "src.agents.flights.tavily_mcp_search",
+            new=AsyncMock(return_value="search context"),
+        ), patch("src.agents.flights.get_structured_llm", return_value=llm):
+            asyncio.run(find_flights(state))
+
+        prompt = llm.ainvoke.await_args.args[0][1].content
+        self.assertIn("Currency Rule: Quote every price in USD ($).", prompt)
+        self.assertIn(f"Traveler request: {query}", prompt)
 
 
 if __name__ == "__main__":

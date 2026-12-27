@@ -1,15 +1,16 @@
-"""Currency hints and budget normalization so every planner agent agrees on one currency.
+"""Currency hints and budget normalization so planner agents agree on one currency.
 
-Travel plans used to mix currencies: flights quoted in pounds, hotels in euros,
-and the budget total in Australian dollars with bare '$' components. The
-helpers here pick one currency for the trip and normalise the budget line so
-every amount carries the same label.
+The router LLM picks the trip currency from the traveler's request and origin
+(``Intent.currency_code``). This module turns that code into prompt wording,
+offers a small regex fallback for explicit amounts, and normalizes the itemised
+budget line so every component carries the same currency label as its total.
 """
 
 from __future__ import annotations
 
 import re
 
+# Common ISO 4217 codes recognised next to amounts (the router may return others).
 CURRENCY_CODES = (
     "AUD",
     "CAD",
@@ -32,128 +33,18 @@ CURRENCY_CODES = (
     "ISK",
     "ZAR",
 )
-_DOLLAR_CODES = {"AUD", "CAD", "NZD", "SGD", "HKD", "USD"}
 
-# How to name the currency in prompts. Dollar-style codes are spelled out
-# because a bare '$' is ambiguous across USD, AUD, CAD, NZD, and SGD.
-_DISPLAY = {
-    "USD": "USD ($)",
-    "AUD": "AUD (label amounts as 'AUD', not a bare '$')",
-    "CAD": "CAD (label amounts as 'CAD', not a bare '$')",
-    "NZD": "NZD (label amounts as 'NZD', not a bare '$')",
-    "SGD": "SGD (label amounts as 'SGD', not a bare '$')",
-    "HKD": "HKD (label amounts as 'HKD', not a bare '$')",
-    "GBP": "GBP (£)",
-    "EUR": "EUR (€)",
-    "JPY": "JPY (¥)",
-    "INR": "INR (₹)",
-}
-_SYMBOL_FOR_CODE = {
-    "USD": "$",
-    "GBP": "£",
-    "EUR": "€",
-    "JPY": "¥",
-    "INR": "₹",
-}
+# Currency symbols we can recognise next to an amount. Dollar-style codes share
+# '$', so a named code (AUD, CAD, ...) always wins over a bare dollar symbol.
+SYMBOLS = {"$": "USD", "£": "GBP", "€": "EUR", "¥": "JPY", "₹": "INR"}
+SYMBOL_FOR_CODE = {code: symbol for symbol, code in SYMBOLS.items()}
+DOLLAR_CODES = frozenset({"USD", "AUD", "CAD", "NZD", "SGD", "HKD"})
 
-_ORIGIN_CURRENCY = {
-    "sydney": "AUD",
-    "melbourne": "AUD",
-    "brisbane": "AUD",
-    "perth": "AUD",
-    "adelaide": "AUD",
-    "auckland": "NZD",
-    "wellington": "NZD",
-    "london": "GBP",
-    "manchester": "GBP",
-    "edinburgh": "GBP",
-    "glasgow": "GBP",
-    "new york": "USD",
-    "new york city": "USD",
-    "nyc": "USD",
-    "boston": "USD",
-    "san francisco": "USD",
-    "los angeles": "USD",
-    "chicago": "USD",
-    "seattle": "USD",
-    "washington": "USD",
-    "miami": "USD",
-    "houston": "USD",
-    "dallas": "USD",
-    "toronto": "CAD",
-    "vancouver": "CAD",
-    "montreal": "CAD",
-    "singapore": "SGD",
-    "delhi": "INR",
-    "new delhi": "INR",
-    "mumbai": "INR",
-    "bangalore": "INR",
-    "bengaluru": "INR",
-    "jaipur": "INR",
-    "goa": "INR",
-    "kolkata": "INR",
-    "chennai": "INR",
-    "hyderabad": "INR",
-    "pune": "INR",
-    "ahmedabad": "INR",
-    "tokyo": "JPY",
-    "osaka": "JPY",
-    "kyoto": "JPY",
-    "paris": "EUR",
-    "rome": "EUR",
-    "lisbon": "EUR",
-    "porto": "EUR",
-    "madrid": "EUR",
-    "barcelona": "EUR",
-    "amsterdam": "EUR",
-    "berlin": "EUR",
-    "munich": "EUR",
-    "dubai": "AED",
-    "abu dhabi": "AED",
-}
-
-_DESTINATION_CURRENCY = {
-    "paris": "EUR",
-    "france": "EUR",
-    "rome": "EUR",
-    "italy": "EUR",
-    "lisbon": "EUR",
-    "porto": "EUR",
-    "portugal": "EUR",
-    "madrid": "EUR",
-    "spain": "EUR",
-    "amsterdam": "EUR",
-    "netherlands": "EUR",
-    "berlin": "EUR",
-    "germany": "EUR",
-    "tokyo": "JPY",
-    "kyoto": "JPY",
-    "osaka": "JPY",
-    "japan": "JPY",
-    "bangkok": "THB",
-    "phuket": "THB",
-    "thailand": "THB",
-    "bali": "IDR",
-    "indonesia": "IDR",
-    "jakarta": "IDR",
-    "london": "GBP",
-    "edinburgh": "GBP",
-    "united kingdom": "GBP",
-    "new york": "USD",
-    "nyc": "USD",
-    "united states": "USD",
-    "singapore": "SGD",
-    "dubai": "AED",
-    "delhi": "INR",
-    "new delhi": "INR",
-    "mumbai": "INR",
-    "jaipur": "INR",
-    "india": "INR",
-    "goa": "INR",
-}
-
-_CODE_IN_TEXT_RE = re.compile(r"\b(" + "|".join(CURRENCY_CODES) + r")\b", re.I)
-_PREFIX_DOLLAR_RE = re.compile(r"(?<![A-Za-z])(AU|A|CA|C|SG|S|NZ|US|HK)\$\s*(?=\d)", re.I)
+_CODE_ALT = "|".join(CURRENCY_CODES)
+_CODE_IN_TEXT_RE = re.compile(rf"\b({_CODE_ALT})\b", re.I)
+_PREFIX_DOLLAR_RE = re.compile(
+    r"(?<![A-Za-z])(AU|A|CA|C|SG|S|NZ|US|HK)\$\s*(?=\d)"
+)
 _PREFIX_DOLLAR_CODES = {
     "AU": "AUD",
     "A": "AUD",
@@ -169,81 +60,49 @@ _SYMBOL_AMOUNT_RE = re.compile(r"(?<![A-Za-z])([$£€¥₹])\s*(?=\d)")
 
 # A currency marker immediately before an amount in the itemised breakdown.
 _CURRENCY_TOKEN_RE = re.compile(
-    r"(?<![A-Za-z])(?:"
-    r"(?:AUD|CAD|NZD|SGD|HKD|USD|GBP|EUR|JPY|INR|CHF|AED|THB|IDR|MYR|SEK|NOK|DKK|ISK|ZAR)(?:\s*\$)?"
-    r"|(?:AU|A|CA|C|SG|S|NZ|US|HK)\$"
-    r"|\$|£|€|¥|₹"
-    r")\s*(?=\d)",
+    rf"(?<![A-Za-z])(?:(?:{_CODE_ALT})(?:\s*\$)?|(?:AU|A|CA|C|SG|S|NZ|US|HK)\$|[$£€¥₹])\s*(?=\d)",
     re.I,
 )
 
 
-def _normalize_text(text: object) -> str:
-    return " ".join(str(text or "").lower().replace(",", " ").split())
+def resolve_currency(code: str | None, *, query: str = "") -> str | None:
+    """Use the router's ISO code when valid, otherwise read an explicit amount."""
+    if code:
+        cleaned = str(code).strip().upper()
+        if len(cleaned) == 3 and cleaned.isalpha():
+            return cleaned
+    return detect_currency(query)
 
 
-def _origin_code(origin: str) -> str | None:
-    cleaned = _normalize_text(origin)
-    if not cleaned:
-        return None
-    for city, code in _ORIGIN_CURRENCY.items():
-        if city in cleaned:
-            return code
-    return None
-
-
-def preferred_currency(
-    *, query: str = "", origin: str = "", destination: str = ""
-) -> str | None:
-    """Pick one ISO currency code for prices in this trip.
-
-    Priority: an explicit ISO code in the request, then a currency symbol with
-    an origin-aware dollar choice, then the origin city's currency, then a
-    small destination-country map.
-    """
-    text = str(query or "")
-    code_match = _CODE_IN_TEXT_RE.search(text)
+def detect_currency(text: str | None) -> str | None:
+    """Fallback when the router returned no code: read an explicit code or symbol."""
+    raw = str(text or "")
+    code_match = _CODE_IN_TEXT_RE.search(raw)
     if code_match:
         return code_match.group(1).upper()
-
-    origin_code = _origin_code(origin)
-    if "$" in text:
-        if origin_code in _DOLLAR_CODES:
-            return origin_code
-        return "USD"
-    for symbol, code in (("£", "GBP"), ("€", "EUR"), ("₹", "INR"), ("¥", "JPY")):
-        if symbol in text:
-            return code
-
-    if origin_code:
-        return origin_code
-
-    destination_text = _normalize_text(destination)
-    if destination_text:
-        for place, code in _DESTINATION_CURRENCY.items():
-            if place in destination_text:
-                return code
+    for symbol in ("£", "€", "¥", "₹"):
+        if re.search(rf"{re.escape(symbol)}\s*\d", raw):
+            return SYMBOLS[symbol]
+    # A bare '$' is ambiguous (USD, AUD, CAD, ...); let the router decide.
     return None
 
 
 def currency_rule(code: str | None) -> str:
     """One-line prompt instruction so every agent quotes the same currency."""
-    if code:
-        normalized = code.upper()
-        if normalized in _DISPLAY:
-            return (
-                f"Quote every price in {_DISPLAY[normalized]}. Never mix currencies "
-                "within the plan."
-            )
+    if not code:
         return (
-            f"Quote every price in {normalized}, labelled with that currency code. "
-            "Never mix currencies within the plan."
+            "Use ONE clear currency for every price — the traveler's stated currency "
+            "when they named one, otherwise the local currency — and label it with the "
+            "same symbol or code each time. Never mix currencies within the plan."
         )
-    return (
-        "Use ONE clear currency for every price — the traveler's stated currency when "
-        "they named one, otherwise the local currency — and label it with the same "
-        "symbol or code each time. Never mix currencies within the plan."
-    )
+    normalized = str(code).strip().upper()
+    if normalized in DOLLAR_CODES and normalized != "USD":
+        label = f"{normalized} (write '{normalized}', not a bare '$')"
+    elif normalized in SYMBOL_FOR_CODE:
+        label = f"{normalized} ({SYMBOL_FOR_CODE[normalized]})"
+    else:
+        label = normalized
+    return f"Quote every price in {label}. Never mix currencies within the plan."
 
 
 def _target(total: str, currency_hint: str | None) -> tuple[str, bool]:
@@ -261,7 +120,7 @@ def _target(total: str, currency_hint: str | None) -> tuple[str, bool]:
         symbol = symbol_match.group(1)
         if symbol == "$":
             hint = (currency_hint or "").upper()
-            if hint in _DOLLAR_CODES and hint != "USD":
+            if hint in DOLLAR_CODES and hint != "USD":
                 return hint, True
         return symbol, False
 
@@ -269,8 +128,8 @@ def _target(total: str, currency_hint: str | None) -> tuple[str, bool]:
     if hint:
         if hint == "USD":
             return "$", False
-        if hint in _SYMBOL_FOR_CODE:
-            return _SYMBOL_FOR_CODE[hint], False
+        if hint in SYMBOL_FOR_CODE:
+            return SYMBOL_FOR_CODE[hint], False
         return hint, True
     return "$", False
 
@@ -300,14 +159,8 @@ def normalize_budget_currency(
         )
 
     new_total = total
-    if is_code and target in _DOLLAR_CODES and target != "USD":
+    if is_code and target in DOLLAR_CODES and target != "USD":
         # Upgrade ambiguous bare '$' (and A$/AU$/US$ forms) to the explicit code.
-        new_total = re.sub(
-            r"(?<![A-Za-z])\$\s*(?=\d)", f"{target} ", new_total
-        )
-        new_total = re.sub(
-            r"(?<![A-Za-z])(?:AU|A|CA|C|SG|S|NZ|US|HK)\$\s*(?=\d)",
-            f"{target} ",
-            new_total,
-        )
+        new_total = _PREFIX_DOLLAR_RE.sub(f"{target} ", total)
+        new_total = re.sub(r"(?<![A-Za-z])\$\s*(?=\d)", f"{target} ", new_total)
     return f"{new_total}={new_breakdown}"

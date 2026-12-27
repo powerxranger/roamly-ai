@@ -519,6 +519,7 @@ class QualityPromptGuardTests(unittest.TestCase):
             "intent": {
                 "needs_hotels": True,
                 "duration_days": 15,
+                "currency_code": "USD",
                 "refinement_summary": "15-day East Coast route",
                 "hotel_search_query": "East Coast hotels",
             },

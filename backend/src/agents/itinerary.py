@@ -14,7 +14,7 @@ from src.models.trip import Itinerary, ItineraryDay
 from src.utils.currency import (
     currency_rule,
     normalize_budget_currency,
-    preferred_currency,
+    resolve_currency,
 )
 from src.utils.llm_calls import count_llm_calls
 from src.utils.place import is_place_like, normalize_place
@@ -90,10 +90,8 @@ async def plan_itinerary(state: TripState):
         elif intent.get("refinement_summary"):
             refinement_context = f"Traveler style, companions, and preferences: '{intent.get('refinement_summary')}'. Tailor daily pace, activities, and dining accordingly."
 
-        currency = preferred_currency(
-            query=state.get("query", ""),
-            origin=origin,
-            destination=prompt_destination,
+        currency = resolve_currency(
+            intent.get("currency_code"), query=state.get("query", "")
         )
 
         try:

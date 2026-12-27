@@ -8,7 +8,7 @@ from src.config.settings import LLM_MAX_TOKENS_RESEARCH
 from src.graph.state import TripState
 from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import HotelList, Hotel
-from src.utils.currency import currency_rule, preferred_currency
+from src.utils.currency import currency_rule, resolve_currency
 from src.utils.llm_calls import count_llm_calls
 
 
@@ -23,13 +23,12 @@ async def find_hotels(state: TripState):
         return {}
 
     destination = state.get("destination") or state.get("query", "")
-    origin = state.get("origin") or intent.get("origin") or ""
     query = state.get("query", "")
     refinement = intent.get("refinement_summary", "")
     stay_preferences = refinement or query or "Balanced options across tiers"
     if refinement and query and query not in refinement:
         stay_preferences = f"{refinement}. Traveler request: {query}"
-    currency = preferred_currency(query=query, origin=origin, destination=destination)
+    currency = resolve_currency(intent.get("currency_code"), query=query)
 
     duration_days = intent.get("duration_days")
     total_nights = duration_days - 1 if isinstance(duration_days, int) and duration_days > 1 else None
