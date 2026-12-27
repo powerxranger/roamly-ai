@@ -1,6 +1,7 @@
 import {
   DestinationImage,
   HealthResponse,
+  SharedLinkSummary,
   SharedTrip,
   StreamEvent,
   TravelPlanPayload,
@@ -304,6 +305,59 @@ export async function createShareLink(
   }
 
   return data.share_token as string;
+}
+
+export async function listShareLinks(threadId: string): Promise<SharedLinkSummary[]> {
+  const response = await authFetch(
+    `${BASE_URL}/api/trips/${encodeURIComponent(threadId)}/share`
+  );
+
+  let data: any;
+  try {
+    data = await response.json();
+  } catch {
+    throw new ApiError('Could not load shared links. Please try again.', response.status);
+  }
+
+  if (!response.ok || !data?.success) {
+    throw new ApiError(data?.error || 'Could not load shared links.', response.status);
+  }
+
+  return (data.links || []) as SharedLinkSummary[];
+}
+
+export async function revokeShareLink(threadId: string, token: string): Promise<void> {
+  const response = await authFetch(
+    `${BASE_URL}/api/trips/${encodeURIComponent(threadId)}/share/${encodeURIComponent(token)}`,
+    { method: 'DELETE' }
+  );
+
+  if (!response.ok) {
+    let data: any;
+    try {
+      data = await response.json();
+    } catch {
+      // ignore
+    }
+    throw new ApiError(data?.error || 'Could not revoke this link.', response.status);
+  }
+}
+
+export async function revokeAllShareLinks(threadId: string): Promise<void> {
+  const response = await authFetch(
+    `${BASE_URL}/api/trips/${encodeURIComponent(threadId)}/share`,
+    { method: 'DELETE' }
+  );
+
+  if (!response.ok) {
+    let data: any;
+    try {
+      data = await response.json();
+    } catch {
+      // ignore
+    }
+    throw new ApiError(data?.error || 'Could not stop sharing.', response.status);
+  }
 }
 
 export async function getSharedTrip(token: string): Promise<SharedTrip | null> {

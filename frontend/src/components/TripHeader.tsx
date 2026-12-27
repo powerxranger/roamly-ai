@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   Copy,
   Check,
+  Link2,
   Printer,
   Share2,
   Plane,
@@ -17,6 +18,7 @@ interface TripHeaderProps {
   plan: ParsedTripPlan;
   rawResponse: TravelSuccessResponse;
   onShare?: () => Promise<string>;
+  onManageSharing?: () => void;
   showCopy?: boolean;
   heroImage?: DestinationImage | null;
 }
@@ -25,6 +27,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
   plan,
   rawResponse,
   onShare,
+  onManageSharing,
   showCopy = true,
   heroImage,
 }) => {
@@ -256,6 +259,18 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
                 {shareStatus === 'copied' ? 'Public share link copied to clipboard' : ''}
               </span>
             </>
+          )}
+
+          {onManageSharing && (
+            <button
+              type="button"
+              onClick={onManageSharing}
+              title="Copy or revoke shared links for this trip"
+              className="flex grow basis-[calc(50%-0.3125rem)] items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30"
+            >
+              <Link2 aria-hidden="true" className="h-3.5 w-3.5 text-terracotta" />
+              <span className="whitespace-nowrap">Manage links</span>
+            </button>
           )}
 
           <button

@@ -24,6 +24,7 @@ import { HotelDeck } from './HotelDeck';
 import { DailyTimeline } from './DailyTimeline';
 import { WeatherWidget } from './WeatherWidget';
 import { EssentialsPanel } from './EssentialsPanel';
+import { ShareLinksDialog } from './ShareLinksDialog';
 import { getPlanSectionAvailability } from '../utils/planSections';
 import { stayCityNames } from '../utils/hotelStays';
 import { transitQuickCard } from '../utils/quickCards';
@@ -48,6 +49,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
   heroImage,
 }) => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [shareManagerOpen, setShareManagerOpen] = useState(false);
 
   const parsedPlan = React.useMemo(() => parseTripResponse(query, data, baseQuery), [query, data, baseQuery]);
   const stayNights = React.useMemo(() => nightsFromPlan(parsedPlan), [parsedPlan]);
@@ -130,6 +132,11 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
           plan={parsedPlan}
           rawResponse={data}
           onShare={shareHandler}
+          onManageSharing={
+            shareEnabled && data.thread_id
+              ? () => setShareManagerOpen(true)
+              : undefined
+          }
           showCopy={!readOnly}
           heroImage={heroImage}
         />
@@ -593,6 +600,15 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
           />
         )}
       </div>
+
+      {shareEnabled && data.thread_id && (
+        <ShareLinksDialog
+          isOpen={shareManagerOpen}
+          onClose={() => setShareManagerOpen(false)}
+          threadId={data.thread_id}
+          destination={parsedPlan.destinationTitle}
+        />
+      )}
     </div>
   );
 };

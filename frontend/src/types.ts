@@ -424,4 +424,11 @@ export interface SharedTrip {
   updated_at: string;
 }
 
+export interface SharedLinkSummary {
+  token: string;
+  destination: string;
+  duration_label?: string | null;
+  created_at?: string | null;
+}
+
 

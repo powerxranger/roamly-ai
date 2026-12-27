@@ -578,6 +578,99 @@ async def create_share_link(
         return token
 
 
+async def list_share_links(
+    thread_id: str, user_id: str
+) -> list[dict[str, Any]] | None:
+    """List active share links for one of this guest's trips, newest first."""
+    conn = _get_connection()
+    if conn is None or not user_id:
+        return None
+
+    async with _get_lock():
+        cursor = await conn.execute(
+            "SELECT thread_id, destination, duration_label, share_token, "
+            "shared_at, updated_at FROM trips "
+            "WHERE thread_id = ? AND user_id = ?",
+            (thread_id, user_id),
+        )
+        trip_row = await cursor.fetchone()
+        await cursor.close()
+        if trip_row is None:
+            return None
+
+        cursor = await conn.execute(
+            "SELECT token, snapshot_json, created_at FROM shared_plans "
+            "WHERE thread_id = ? AND user_id = ? "
+            "ORDER BY created_at DESC",
+            (thread_id, user_id),
+        )
+        snapshot_rows = await cursor.fetchall()
+        await cursor.close()
+
+    trip = dict(trip_row)
+    links: list[dict[str, Any]] = []
+
+    for row in snapshot_rows:
+        snapshot = _parse_json(_row_value(row, "snapshot_json", 1), {})
+        if not isinstance(snapshot, dict):
+            snapshot = {}
+        links.append(
+            {
+                "token": str(_row_value(row, "token", 0)),
+                "destination": snapshot.get("destination")
+                or trip.get("destination")
+                or "Trip",
+                "duration_label": snapshot.get("duration_label")
+                or trip.get("duration_label"),
+                "created_at": snapshot.get("created_at")
+                or _row_value(row, "created_at", 2)
+                or trip.get("updated_at"),
+            }
+        )
+
+    legacy_token = trip.get("share_token")
+    if legacy_token:
+        links.append(
+            {
+                "token": str(legacy_token),
+                "destination": trip.get("destination") or "Trip",
+                "duration_label": trip.get("duration_label"),
+                "created_at": trip.get("shared_at") or trip.get("updated_at"),
+            }
+        )
+
+    links.sort(key=lambda link: link.get("created_at") or "", reverse=True)
+    return links
+
+
+async def revoke_share_token(
+    thread_id: str, user_id: str, token: str
+) -> bool:
+    """Disable one shared link for a trip without touching its other links."""
+    conn = _get_connection()
+    if conn is None or not user_id or not token:
+        return False
+
+    async with _get_lock():
+        cursor = await conn.execute(
+            "DELETE FROM shared_plans "
+            "WHERE token = ? AND thread_id = ? AND user_id = ?",
+            (token, thread_id, user_id),
+        )
+        removed_snapshot = cursor.rowcount > 0
+        await cursor.close()
+
+        cursor = await conn.execute(
+            "UPDATE trips SET share_token = NULL, shared_at = NULL "
+            "WHERE thread_id = ? AND user_id = ? AND share_token = ?",
+            (thread_id, user_id, token),
+        )
+        removed_legacy = cursor.rowcount > 0
+        await cursor.close()
+        await conn.commit()
+        return removed_snapshot or removed_legacy
+
+
 async def revoke_share_link(thread_id: str, user_id: str) -> bool:
     """Disable all public share links for a trip without deleting it."""
     conn = _get_connection()

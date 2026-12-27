@@ -28,9 +28,11 @@ from src.db.trips import (
     get_trips_backend,
     get_user_by_token,
     init_trips_db,
+    list_share_links,
     list_trips,
     ping_trips_db,
     revoke_share_link,
+    revoke_share_token,
 )
 from src.config.settings import (
     CORS_ORIGINS,
@@ -639,9 +641,34 @@ async def share_trip(
     return {"success": True, "share_token": token}
 
 
+@app.get("/api/trips/{thread_id}/share")
+async def get_trip_share_links(thread_id: str, user=Depends(require_user)):
+    """List active public links for one of this guest's trips."""
+    links = await list_share_links(thread_id, user["id"])
+    if links is None:
+        return JSONResponse(
+            status_code=404,
+            content={"success": False, "error": "Trip not found."},
+        )
+    return {"success": True, "links": links}
+
+
+@app.delete("/api/trips/{thread_id}/share/{token}")
+async def revoke_trip_share_token(
+    thread_id: str, token: str, user=Depends(require_user)
+):
+    """Disable one shared link for this trip."""
+    if not await revoke_share_token(thread_id, user["id"], token):
+        return JSONResponse(
+            status_code=404,
+            content={"success": False, "error": "Shared link not found."},
+        )
+    return {"success": True}
+
+
 @app.delete("/api/trips/{thread_id}/share")
 async def unshare_trip(thread_id: str, user=Depends(require_user)):
-    """Disable this trip's public link without deleting the trip."""
+    """Disable this trip's public links without deleting the trip."""
     if not await revoke_share_link(thread_id, user["id"]):
         return JSONResponse(
             status_code=404,
