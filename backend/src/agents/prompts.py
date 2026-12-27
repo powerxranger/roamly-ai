@@ -209,6 +209,9 @@ Trip Parameters:
 Traveler Style & Refinement Context:
 {refinement_context}
 
+Existing Itinerary (baseline for edits and refinements):
+{existing_context}
+
 Instructions:
 0. Set destination: the canonical city, region, or route this itinerary covers, using the transit, accommodation, and climate context. Return a place name only (e.g. 'Mumbai', 'Tokyo & Kyoto, Japan'); never a question, instruction, or full user sentence.
 1. Set duration_days to the exact User-Specified Duration count shown above, and emit exactly that many days (Day 1 through Day N). Never choose a different duration or default length on your own. If the duration is missing, that is an upstream error; still keep the days list consistent with duration_days.
@@ -236,6 +239,7 @@ For each day:
 - afternoon: afternoon activity, neighborhood stroll, or scenic spot
 - evening: dinner recommendation or evening leisure
 - highlights: 2 to 3 concise bullet highlights
+7b. Edits and refinements: when an Existing Itinerary is provided, treat it as the baseline. Keep unaffected days and the traveler's original stated interests (for example art, food, or pacing) intact; adding or replacing a day must not drop another original interest. For a full-day excursion on the final day, give explicit departure and return timing and either a late flight or an extra night — never pair a full-day trip with an early flight.
 8. Transit Duration and Arrival Pacing:
    - For long-haul or international journeys (long flight times or major time zone changes, e.g. Delhi to Boston or London to Tokyo): Day 1 morning and afternoon must be dedicated to arrival logistics, airport transit, hotel check-in, and settling in; evening is reserved for a relaxed local dinner and early rest. Day 2 should begin with a gentle, relaxed morning to accommodate jet lag recovery. Do not schedule major sights on Day 1.
    - For short domestic or regional journeys (short flight or ground transit under 4-5 hours, e.g. San Francisco to Boston or Delhi to Jaipur): Day 1 should still stay light: check-in plus at most one relaxed neighborhood walk or a single nearby sight, with full activities beginning on Day 2. Keep multi-stop sightseeing (such as the Colosseum and Forum together) off arrival day.
