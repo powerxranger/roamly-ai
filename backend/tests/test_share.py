@@ -20,12 +20,18 @@ def _plan():
     }
 
 
-async def _save(thread_id="share-thread", user_id=USER, plan=None):
+async def _save(
+    thread_id="share-thread",
+    user_id=USER,
+    plan=None,
+    query="Plan Kyoto",
+    answer="Here is your plan.",
+):
     await trips_db.save_trip_from_result(
         {
             "thread_id": thread_id,
-            "query": "Plan Kyoto",
-            "answer": "Here is your plan.",
+            "query": query,
+            "answer": answer,
             "llm_calls": 5,
             "plan": plan if plan is not None else _plan(),
         },
@@ -57,8 +63,68 @@ class ShareLinkTests(unittest.IsolatedAsyncioTestCase):
         again = await trips_db.create_share_link("share-thread", USER)
         self.assertEqual(again, token)
 
+    async def test_shared_snapshot_stays_frozen_after_trip_is_edited(self):
+        original = _plan()
+        token_a = await trips_db.create_share_link("share-thread", USER, original)
+        self.assertTrue(token_a)
+
+        edited = {
+            **_plan(),
+            "destination_title": "Kyoto & Nara",
+            "duration_label": "7 Days",
+        }
+        await _save(
+            plan=edited,
+            query="Make it 7 days and add Nara",
+            answer="Updated plan with Nara.",
+        )
+
+        shared_a = await trips_db.get_shared_trip(token_a)
+        self.assertEqual(shared_a["plan"]["destination_title"], "Kyoto")
+        self.assertEqual(shared_a["plan"]["duration_label"], "5 Days")
+        self.assertEqual(shared_a["query"], "Plan Kyoto")
+
+        # Re-sharing the original plan reuses its existing snapshot token.
+        self.assertEqual(
+            await trips_db.create_share_link("share-thread", USER, original),
+            token_a,
+        )
+
+        # Sharing the edited plan creates a separate snapshot token.
+        token_b = await trips_db.create_share_link("share-thread", USER, edited)
+        self.assertTrue(token_b)
+        self.assertNotEqual(token_b, token_a)
+        shared_b = await trips_db.get_shared_trip(token_b)
+        self.assertEqual(shared_b["plan"]["destination_title"], "Kyoto & Nara")
+        self.assertEqual(shared_b["duration_label"], "7 Days")
+        self.assertEqual(shared_b["query"], "Make it 7 days and add Nara")
+        self.assertEqual(shared_b["answer"], "Updated plan with Nara.")
+
+    async def test_unknown_plan_cannot_be_shared(self):
+        token = await trips_db.create_share_link(
+            "share-thread", USER, {"destination_title": "Somewhere else"}
+        )
+        self.assertIsNone(token)
+
+    async def test_legacy_trip_share_token_still_resolves(self):
+        conn = trips_db._get_connection()
+        await conn.execute(
+            "UPDATE trips SET share_token = ? WHERE thread_id = ?",
+            ("legacy-token", "share-thread"),
+        )
+        await conn.commit()
+
+        shared = await trips_db.get_shared_trip("legacy-token")
+        self.assertIsNotNone(shared)
+        self.assertEqual(shared["plan"]["destination_title"], "Kyoto")
+
     async def test_only_the_owner_can_share(self):
         token = await trips_db.create_share_link("share-thread", "someone-else")
+        self.assertIsNone(token)
+
+        token = await trips_db.create_share_link(
+            "share-thread", "someone-else", _plan()
+        )
         self.assertIsNone(token)
 
     async def test_revoke_disables_the_public_link(self):

@@ -3,6 +3,7 @@ import {
   HealthResponse,
   SharedTrip,
   StreamEvent,
+  TravelPlanPayload,
   TravelRequest,
   TravelSuccessResponse,
   TripRecord,
@@ -276,10 +277,19 @@ export async function deleteTrip(threadId: string): Promise<void> {
   }
 }
 
-export async function createShareLink(threadId: string): Promise<string> {
+export async function createShareLink(
+  threadId: string,
+  plan?: TravelPlanPayload
+): Promise<string> {
   const response = await authFetch(
     `${BASE_URL}/api/trips/${encodeURIComponent(threadId)}/share`,
-    { method: 'POST' }
+    plan
+      ? {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ plan }),
+        }
+      : { method: 'POST' }
   );
 
   let data: any;
