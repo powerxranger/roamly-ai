@@ -29,6 +29,14 @@ class Intent(BaseModel):
         default=None,
         description="The departure city or origin if specified by the user (e.g. 'Delhi' from 'delhi to bangalore', 'Mumbai', 'New York'). None if unspecified.",
     )
+    arrival_city: Optional[str] = Field(
+        default=None,
+        description="City where the trip starts (e.g. 'Lisbon' for Lisbon-to-Porto, 'Bangkok' for Bangkok, Phuket & Koh Lanta, or the single destination city).",
+    )
+    return_city: Optional[str] = Field(
+        default=None,
+        description="Last city of the trip where the traveler flies home from, with a practical commercial airport (e.g. 'Porto' for Lisbon-to-Porto, 'Phuket' for Bangkok, Phuket & Koh Lanta, or the destination city for round trips).",
+    )
     primary_city: str = Field(
         default="",
         description="The primary single city or municipality for weather forecast querying (e.g. 'Tokyo', 'Rome', 'Paris').",
@@ -117,6 +125,14 @@ class Intent(BaseModel):
         code = str(v).strip().upper()
         return code if len(code) == 3 and code.isalpha() else None
 
+    @field_validator("arrival_city", "return_city", mode="before")
+    @classmethod
+    def coerce_route_cities(cls, v):
+        if v is None:
+            return None
+        text = str(v).strip()
+        return text or None
+
 
 class TransitOption(BaseModel):
     """Details for an alternative travel medium like train, car, or road bus."""
@@ -158,6 +174,10 @@ class TransitInfo(BaseModel):
     arrival_airport: Optional[str] = Field(
         default=None,
         description="Serving commercial arrival airport (e.g. 'HND', 'CDG', 'BLR', or nearest regional airport if destination has no commercial airport)",
+    )
+    return_city: Optional[str] = Field(
+        default=None,
+        description="City the traveler flies home from at the end of the trip (the router's departure city when flying is viable, e.g. 'Porto', 'Phuket', 'Tokyo').",
     )
     origin_to_airport_transit: Optional[str] = Field(
         default=None,

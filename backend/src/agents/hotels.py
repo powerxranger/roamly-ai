@@ -10,6 +10,7 @@ from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import HotelList, Hotel
 from src.utils.currency import currency_rule, resolve_currency
 from src.utils.llm_calls import count_llm_calls
+from src.utils.logistics import align_hotels_to_route, route_constraint
 
 
 async def find_hotels(state: TripState):
@@ -29,6 +30,13 @@ async def find_hotels(state: TripState):
     if refinement and query and query not in refinement:
         stay_preferences = f"{refinement}. Traveler request: {query}"
     currency = resolve_currency(intent.get("currency_code"), query=query)
+    arrival_city = str(intent.get("arrival_city") or "").strip()
+    return_city = str(intent.get("return_city") or "").strip()
+    route_text = route_constraint(
+        destination,
+        arrival_city=arrival_city or None,
+        return_city=return_city or None,
+    )
 
     duration_days = intent.get("duration_days")
     total_nights = duration_days - 1 if isinstance(duration_days, int) and duration_days > 1 else None
@@ -61,6 +69,7 @@ async def find_hotels(state: TripState):
             nights_rule=nights_rule,
             stay_preferences=stay_preferences,
             currency_rule=currency_rule(currency),
+            route_constraint=route_text,
             hotel_data=search_context,
         )
 
@@ -69,7 +78,17 @@ async def find_hotels(state: TripState):
             HumanMessage(content=prompt),
         ])
 
-        hotels = result.hotels
+        hotel_dicts, reordered = align_hotels_to_route(
+            [h.model_dump() for h in result.hotels],
+            arrival_city=arrival_city or None,
+            return_city=return_city or None,
+        )
+        if reordered:
+            print(
+                "[Hotels] Reordered stays to match route endpoints "
+                f"({arrival_city or '?'} -> {return_city or '?'})."
+            )
+        hotels = [Hotel(**h) for h in hotel_dicts]
 
     except Exception as e:
         if existing_model and intent_type != "new_trip":

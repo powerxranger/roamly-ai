@@ -643,6 +643,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             hotels="Downtown stays.",
             weather="Mild autumn weather.",
             currency_rule="Quote every price in USD ($).",
+            route_constraint="Treat Boston as the trip's main endpoint.",
             refinement_context="Initial planning.",
         )
         self.assertIn("Current Request: Add a day trip to Salem", prompt)

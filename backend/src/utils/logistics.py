@@ -1,0 +1,159 @@
+"""Deterministic route-logistics helpers for multi-city stays.
+
+The router pins each trip's arrival city and flight-home city up front so
+flights, hotels, and itinerary run in parallel with the same endpoints. These
+helpers turn those endpoints into a prompt constraint, reorder stays if the
+model still puts the wrong city first or last, and give tests/evals a
+deterministic consistency check.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from typing import Any
+
+
+def _fold(text: Any) -> str:
+    raw = unicodedata.normalize("NFKD", str(text or ""))
+    ascii_text = "".join(ch for ch in raw if not unicodedata.combining(ch))
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", ascii_text.lower()).split())
+
+
+def first_destination_city(destination: str | None) -> str:
+    """Leading city of a destination string (e.g. 'Lisbon' from 'Lisbon & Porto')."""
+    raw = str(destination or "").strip()
+    if not raw:
+        return ""
+    head = re.split(r"\s*(?:&|,|/|\band\b|\bto\b)\s*", raw, maxsplit=1, flags=re.I)[0]
+    return head.strip()
+
+
+def route_constraint(
+    destination: str | None = None,
+    *,
+    arrival_city: str | None = None,
+    return_city: str | None = None,
+) -> str:
+    """Prompt clause pinning the first stay to the arrival city and the last to the flight-home city."""
+    start = str(arrival_city or "").strip()
+    end = str(return_city or "").strip()
+    if not start and not end:
+        start = first_destination_city(destination)
+    if not start and not end:
+        return (
+            "Start the trip in the first destination city and end in the final destination "
+            "city (the flight-home city); never finish at an earlier side base."
+        )
+    if start and end and _fold(start) == _fold(end):
+        return (
+            f"The trip starts and ends in {end}. Order the overnight bases so the first "
+            f"stay is in {end} and the last base is either in {end} or within about 2 hours "
+            f"of {end}'s airport, so the departure-day transfer is short."
+        )
+    if start and end:
+        return (
+            f"The trip starts in {start} and the traveler flies home from {end}. Order the "
+            f"overnight bases so the first stay is in {start} and the last overnight stay is "
+            f"in {end}; never place another base after {end}. If {end} is not one of the "
+            f"bases, end in the closest final base and name the departure-day transfer to "
+            f"{end}'s airport."
+        )
+    if start:
+        return (
+            f"The trip starts in {start}. End the final overnight base at the trip's last "
+            "city (the flight-home city); never finish at an earlier side base or backtrack "
+            "on departure day."
+        )
+    return (
+        f"The traveler flies home from {end}. If {end} is one of the trip's bases, make "
+        f"the last overnight stay {end}; otherwise end in the closest final base and name "
+        f"the departure-day transfer to {end}'s airport."
+    )
+
+
+def hotel_matches_city(hotel: dict[str, Any], city: str | None) -> bool:
+    """True when a stay's city or location names the given city."""
+    target = _fold(city)
+    if not target:
+        return False
+    for value in (hotel.get("city"), hotel.get("location")):
+        folded = _fold(value)
+        if folded and (target in folded or folded in target):
+            return True
+    return False
+
+
+def final_overnight_city(hotel_data: list[dict[str, Any]] | None) -> str | None:
+    """City of the last overnight base; None for single-city alternative lists."""
+    stays = [hotel for hotel in (hotel_data or []) if hotel.get("nights")]
+    if not stays:
+        return None
+    last = stays[-1]
+    return str(last.get("city") or last.get("location") or "").strip() or None
+
+
+def align_hotels_to_route(
+    hotel_data: list[dict[str, Any]] | None,
+    *,
+    arrival_city: str | None = None,
+    return_city: str | None = None,
+) -> tuple[list[dict[str, Any]], bool]:
+    """Order multi-city stays to start at the arrival city and end at the flight-home city.
+
+    Only reorders when the named city is already one of the stays (matched by
+    city or location); night counts stay as emitted. A round-trip hub (arrival
+    city == departure city and already the first stay) is left in place.
+    """
+    hotels = list(hotel_data or [])
+
+    def _stay_indices() -> list[int]:
+        return [i for i, hotel in enumerate(hotels) if hotel.get("nights")]
+
+    stays = _stay_indices()
+    if len(stays) < 2:
+        return hotels, False
+    reordered = False
+
+    start = str(arrival_city or "").strip()
+    if start and not hotel_matches_city(hotels[stays[0]], start):
+        matches = [i for i in stays if hotel_matches_city(hotels[i], start)]
+        if matches:
+            moved = hotels.pop(matches[0])
+            hotels.insert(stays[0], moved)
+            reordered = True
+
+    stays = _stay_indices()
+    end = str(return_city or "").strip()
+    if end and not hotel_matches_city(hotels[stays[-1]], end):
+        matches = [i for i in stays if hotel_matches_city(hotels[i], end)]
+        if matches and matches[0] != stays[0]:
+            # Skip round-trip hubs where the return city is already the first base.
+            moved = hotels.pop(matches[-1])
+            hotels.append(moved)
+            reordered = True
+
+    return hotels, reordered
+
+
+def return_logistics_ok(
+    flight_data: dict[str, Any] | None,
+    hotel_data: list[dict[str, Any]] | None,
+) -> bool | None:
+    """Check that multi-city stays end in the flight-home city when it is a base.
+
+    Returns None when the return city is unknown or the stays are single-city.
+    A return city that is the first base (round-trip hub) or is not one of the
+    bases is allowed; the departure-day transfer handles those cases.
+    """
+    return_city = (flight_data or {}).get("return_city")
+    if not return_city:
+        return None
+    stays = [hotel for hotel in (hotel_data or []) if hotel.get("nights")]
+    if len(stays) < 2:
+        return True
+    if hotel_matches_city(stays[-1], return_city):
+        return True
+    if hotel_matches_city(stays[0], return_city):
+        return True
+    return not any(hotel_matches_city(hotel, return_city) for hotel in stays)

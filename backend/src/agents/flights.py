@@ -29,6 +29,19 @@ async def find_flights(state: TripState):
     if refinement and query and query not in refinement:
         transit_preferences = f"{refinement}. Traveler request: {query}"
     currency = resolve_currency(intent.get("currency_code"), query=query)
+    arrival_city = str(intent.get("arrival_city") or "").strip()
+    return_city = str(intent.get("return_city") or "").strip()
+    if arrival_city or return_city:
+        route_context = (
+            f"The trip starts in {arrival_city or destination} and the traveler flies home "
+            f"from {return_city or arrival_city or destination}. Use the arrival city "
+            "for the inbound airport and the flight-home city for the return airport."
+        )
+    else:
+        route_context = (
+            f"No route endpoints were given; infer the arrival city and the flight-home "
+            f"city from the request and destination ({destination})."
+        )
 
     search_context = ""
     search_query = intent.get("flight_search_query")
@@ -54,6 +67,7 @@ async def find_flights(state: TripState):
             destination=destination,
             transit_preferences=transit_preferences,
             currency_rule=currency_rule(currency),
+            route_context=route_context,
             flight_data=search_context,
         )
 
@@ -77,11 +91,16 @@ async def find_flights(state: TripState):
                 flight_info.fare_range = None
                 flight_info.airlines = []
                 flight_info.airports = []
+                flight_info.return_city = None
 
         # If no flight duration or airports were generated, ground transfers to airports do not apply
         if not flight_info.duration and not flight_info.departure_airport:
             flight_info.origin_to_airport_transit = None
             flight_info.airport_to_destination_transit = None
+            flight_info.return_city = None
+        elif return_city:
+            # The router already pinned the flight-home city for hotels/itinerary.
+            flight_info.return_city = return_city
 
     except Exception as e:
         if existing_model and intent_type != "new_trip":
@@ -113,6 +132,8 @@ async def find_flights(state: TripState):
         flight_lines.append(f"Arrival Airport: {flight_info.arrival_airport}")
     if flight_info.airport_to_destination_transit:
         flight_lines.append(f"Arrival Ground Transfer: {flight_info.airport_to_destination_transit}")
+    if flight_info.return_city:
+        flight_lines.append(f"Return City: {flight_info.return_city}")
     if flight_info.train_option:
         train = flight_info.train_option
         flight_lines.append(f"Train Option: {train.duration or ''} (Fare: {train.fare_range or ''}) via {', '.join(train.operators) if train.operators else 'Express Train'} - {train.details or ''}")

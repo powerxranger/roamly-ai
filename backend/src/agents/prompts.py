@@ -6,6 +6,8 @@ Analyze the user's travel request semantically to determine the required agent a
 Existing Trip State:
 - Established Destination: {existing_destination}
 - Established Origin: {existing_origin}
+- Established Arrival City: {existing_arrival}
+- Established Return City: {existing_return}
 - Existing Flights Planned: {has_flights}
 - Existing Hotels Planned: {has_hotels}
 - Existing Itinerary Planned: {has_itinerary}
@@ -49,6 +51,11 @@ Instructions:
    - For 'question', extract a destination only when the question itself names a concrete place; otherwise keep the established destination or leave it empty.
 
 4. Extract origin as the departure city if specified by the user (e.g. 'Delhi' from 'delhi to bangalore', 'Mumbai' from 'trip from Mumbai to Goa', 'San Francisco' from 'I will be flying from San Francisco'). If the user indicates they live at the destination or are already located there, set origin to the destination city (e.g. 'Boston (Local)' or 'Tokyo'). Keep established origin unless user changes it. Leave null if no departure city was provided.
+4b. Set arrival_city and return_city for the trip's route so flights, hotels, and itinerary stay aligned:
+   - arrival_city: the city where the trip starts (e.g. 'Lisbon' for a 'Lisbon and Porto' trip, 'Bangkok' for 'Bangkok, Phuket, and Koh Lanta', or the single destination city).
+   - return_city: the last city of the trip, where the traveler flies home from. It must be a city with a practical commercial airport: for round trips and single-city trips it matches arrival_city; for multi-city routes use the final city with an airport or its nearest gateway (e.g. 'Porto' for Lisbon and Porto; 'Phuket' or 'Krabi' for Bangkok, Phuket, and Koh Lanta — never a city without an airport when a gateway is nearby).
+   - Keep the established arrival_city and return_city on follow-ups and edits unless the user changes the main destination or route.
+   - Leave both null when no planning is involved (off_topic or question), unless the destination city is clear.
 
 5. Extract primary_city as the single main municipality for weather lookups (e.g. 'Tokyo' if destination is 'Tokyo & Kyoto, Japan', 'Bangalore' if destination is 'Bangalore').
 
@@ -93,6 +100,7 @@ Evaluate all viable transit mediums between these locations: flights, train/rail
 Traveler Transit Preferences:
 {transit_preferences}
 Currency Rule: {currency_rule}
+Route Endpoints: {route_context}
 
 Travel Evaluation Instructions:
 0. Traveler Mode Preferences:
@@ -159,6 +167,7 @@ Trip length: {trip_length}
 Recommend curated accommodation options taking into account traveler preferences:
 - Traveler Stay Preferences: {stay_preferences}
 - Currency Rule: {currency_rule}
+- Route Constraint: {route_constraint}
 
 Guidelines:
 1. If the traveler specified a preferred style or tier (e.g. budget, boutique, luxury, family-friendly, or resort), match every recommended stay to that preference.
@@ -176,6 +185,7 @@ Guidelines:
 5. If a city has multiple stays, every alternative for that city must stay in that same city.
 6. Currency: quote every nightly price_range according to the Currency Rule above and use the same currency label on every card. Convert rates from the search context into that currency when needed, and never mix symbols or codes across cards (for example, do not show '$' rates in a plan budgeted in AUD or GBP).
 7. Budget fit: when the traveler states a total or per-person budget, every recommended option must be affordable within the stay share of that budget for the trip length. Drop any tier (including the Luxury option) the traveler cannot afford instead of listing an over-budget property.
+8. Route constraint: {route_constraint} When several bases are visited, list the stays in visiting order and make the first and last bases satisfy the route constraint above.
 
 Search Context:
 {hotel_data}
@@ -194,6 +204,7 @@ Trip Parameters:
 - Accommodation Context: {hotels}
 - Climate Forecast: {weather}
 - Currency Rule: {currency_rule}
+- Route Constraint: {route_constraint}
 
 Traveler Style & Refinement Context:
 {refinement_context}
@@ -238,7 +249,7 @@ For each day:
    - Keep overnight bases continuous and consistent: each day starts from the previous day's overnight base, name that base in the day title or evening text, and never contradict overnight locations between the itinerary days and the hotel list.
    - Departure day (last day): if the traveler travels home that day, keep it light. Book the final night within about 1.5-2 hours of the departure airport or in the departure city, plan at most about 2 hours of driving plus one nearby low-effort stop on the final day, and never schedule another far city, a multi-hour transfer, or a major hike on departure day. Allow at least 3 hours at the airport before an international flight plus transfer time. Never plan to return a rental car before the last drive is finished. If the traveler explicitly asks for an activity or day trip on the final day (e.g. 'add a day trip to Pompeii on Day 3'), honour the request and make it logistically realistic: give the departure and return timing, plan a late flight or note in recommendations that an extra night may be needed, and include the day-trip cost in the budget.
    - Return logistics: resolve the return flight explicitly. Pick one return airport or route (for example, fly home from Osaka as an open-jaw, or take the Shinkansen back to Tokyo) and use it consistently in the summary and the final day; never leave the return as an unresolved either/or such as 'Osaka or Tokyo' for the traveler to decide. Name the return airport and the final airport transfer.
-   - Final overnight base: the last night must be in the city the traveler flies home from (or the city of the departure airport), and the final day must name the transfer to that airport. Never end the trip in a different city that requires backtracking to an earlier city to depart (for example, if the return flight leaves Porto, stay the last night in Porto rather than Aveiro after Porto). If the final base is more than about 2 hours from the departure airport, move the last night to the departure or airport city instead of planning a same-day multi-hour transfer before an international flight. The hotel list, summary, and itinerary must agree on the final overnight base.
+   - Final overnight base: the last night must be in the city the traveler flies home from (or the city of the departure airport), and the final day must name the transfer to that airport. Never end the trip in a different city that requires backtracking to an earlier city to depart (for example, if the return flight leaves Porto, stay the last night in Porto rather than Aveiro after Porto). If the final base is more than about 2 hours from the departure airport, move the last night to the departure or airport city instead of planning a same-day multi-hour transfer before an international flight. The hotel list, summary, and itinerary must agree on the final overnight base. The Route Constraint above is binding: when it names route cities, the first and last overnight bases and hotel stays must follow it, and the final day must start in the flight-home city (or the allowed near-airport base) and name the transfer to its airport.
    - For road trips, keep each day's stated driving legs consistent with the previous and next overnight bases. If you are unsure of an exact drive time, describe the route without inventing precise minutes.
 10. Seasonal and factual accuracy:
    - Align seasonal highlights with the stated travel dates (for example Tokyo cherry blossoms peak late March to early April, not in late spring or May). If a requested interest conflicts with the travel dates, say so briefly in recommendations and suggest the closest realistic alternative instead of promising out-of-season events. When the traveler names a season and an activity that conflict (for example 'late spring' and 'cherry blossoms' in Japan), keep the stated season, say plainly that cherry blossoms peak in late March to early April, and suggest the closest in-season alternative — never silently rewrite the dates to make the activity fit.
