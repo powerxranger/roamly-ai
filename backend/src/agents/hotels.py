@@ -10,7 +10,7 @@ from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import HotelList, Hotel
 from src.utils.currency import currency_rule, resolve_currency
 from src.utils.llm_calls import count_llm_calls
-from src.utils.logistics import align_hotels_to_return_city, return_city_constraint
+from src.utils.logistics import align_hotels_to_route, route_constraint
 
 
 async def find_hotels(state: TripState):
@@ -30,9 +30,13 @@ async def find_hotels(state: TripState):
     if refinement and query and query not in refinement:
         stay_preferences = f"{refinement}. Traveler request: {query}"
     currency = resolve_currency(intent.get("currency_code"), query=query)
-    flight_data = state.get("flight_data") or {}
-    return_city = flight_data.get("return_city")
-    return_constraint = return_city_constraint(destination, return_city)
+    arrival_city = str(intent.get("arrival_city") or "").strip()
+    departure_city = str(intent.get("departure_city") or "").strip()
+    route_text = route_constraint(
+        destination,
+        arrival_city=arrival_city or None,
+        departure_city=departure_city or None,
+    )
 
     duration_days = intent.get("duration_days")
     total_nights = duration_days - 1 if isinstance(duration_days, int) and duration_days > 1 else None
@@ -65,7 +69,7 @@ async def find_hotels(state: TripState):
             nights_rule=nights_rule,
             stay_preferences=stay_preferences,
             currency_rule=currency_rule(currency),
-            return_constraint=return_constraint,
+            route_constraint=route_text,
             hotel_data=search_context,
         )
 
@@ -74,11 +78,16 @@ async def find_hotels(state: TripState):
             HumanMessage(content=prompt),
         ])
 
-        hotel_dicts, reordered = align_hotels_to_return_city(
-            [h.model_dump() for h in result.hotels], return_city
+        hotel_dicts, reordered = align_hotels_to_route(
+            [h.model_dump() for h in result.hotels],
+            arrival_city=arrival_city or None,
+            departure_city=departure_city or None,
         )
         if reordered:
-            print(f"[Hotels] Reordered stays so the final base is {return_city}.")
+            print(
+                "[Hotels] Reordered stays to match route endpoints "
+                f"({arrival_city or '?'} -> {departure_city or '?'})."
+            )
         hotels = [Hotel(**h) for h in hotel_dicts]
 
     except Exception as e:

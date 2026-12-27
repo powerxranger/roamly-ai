@@ -2,14 +2,15 @@
 
 Planning runs two lanes in parallel from the same starting point:
 
-* trip_branch (subgraph): flights + weather first, then hotels (which needs the
-  flight-home city to place the final stay), then itinerary
+* trip_branch (subgraph): flights, hotels, and weather in parallel, then itinerary
 * essentials lane: destination essentials research
 
-``essentials`` starts at the same time as the research agents and runs for the
-whole pipeline. ``itinerary`` only runs once flights, hotels, and weather are
-ready. The final ``finalize`` node joins both lanes and attaches essentials to
-the plan.
+The router pins the route's arrival city and flight-home city up front, so
+flights, hotels, and the itinerary all receive the same endpoints without
+waiting for each other. ``essentials`` starts at the same time as the research
+agents and runs for the whole pipeline. ``itinerary`` only runs once flights,
+hotels, and weather are ready. The final ``finalize`` node joins both lanes and
+attaches essentials to the plan.
 """
 
 from functools import lru_cache
@@ -87,11 +88,7 @@ async def finalize_plan(state: TripState) -> dict:
 
 
 def build_trip_branch() -> StateGraph:
-    """Build the trip-plan branch: flights + weather, then hotels, then itinerary.
-
-    Hotels waits for flights so it knows the flight-home city and can order
-    multi-city stays to end there; weather stays parallel with flights.
-    """
+    """Build the trip-plan branch: flights/hotels/weather in parallel, then itinerary."""
     branch = StateGraph(PlanBranchState, input_schema=PlanBranchInput)
 
     branch.add_node("flights", find_flights)
@@ -100,8 +97,8 @@ def build_trip_branch() -> StateGraph:
     branch.add_node("itinerary", plan_itinerary)
 
     branch.add_edge(START, "flights")
+    branch.add_edge(START, "hotels")
     branch.add_edge(START, "weather")
-    branch.add_edge("flights", "hotels")
     branch.add_edge("flights", "itinerary")
     branch.add_edge("hotels", "itinerary")
     branch.add_edge("weather", "itinerary")

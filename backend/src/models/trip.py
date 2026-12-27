@@ -29,6 +29,14 @@ class Intent(BaseModel):
         default=None,
         description="The departure city or origin if specified by the user (e.g. 'Delhi' from 'delhi to bangalore', 'Mumbai', 'New York'). None if unspecified.",
     )
+    arrival_city: Optional[str] = Field(
+        default=None,
+        description="City where the traveler first arrives on this trip (e.g. 'Lisbon' for a Lisbon-to-Porto route, 'Bangkok' for Bangkok, Phuket & Koh Lanta, or the single destination city).",
+    )
+    departure_city: Optional[str] = Field(
+        default=None,
+        description="City from which the traveler flies home at the end of the trip, with a practical commercial airport (e.g. 'Porto' for Lisbon-to-Porto, 'Phuket' for Bangkok, Phuket & Koh Lanta, or the single destination city for round trips).",
+    )
     primary_city: str = Field(
         default="",
         description="The primary single city or municipality for weather forecast querying (e.g. 'Tokyo', 'Rome', 'Paris').",
@@ -116,6 +124,14 @@ class Intent(BaseModel):
             return None
         code = str(v).strip().upper()
         return code if len(code) == 3 and code.isalpha() else None
+
+    @field_validator("arrival_city", "departure_city", mode="before")
+    @classmethod
+    def coerce_route_cities(cls, v):
+        if v is None:
+            return None
+        text = str(v).strip()
+        return text or None
 
 
 class TransitOption(BaseModel):

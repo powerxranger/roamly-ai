@@ -17,7 +17,7 @@ from src.utils.currency import (
     resolve_currency,
 )
 from src.utils.llm_calls import count_llm_calls
-from src.utils.logistics import return_city_constraint
+from src.utils.logistics import route_constraint
 from src.utils.place import is_place_like, normalize_place
 from src.utils.plan_builder import build_trip_plan
 
@@ -95,9 +95,12 @@ async def plan_itinerary(state: TripState):
             intent.get("currency_code"), query=state.get("query", "")
         )
         flight_data = state.get("flight_data") or {}
-        return_constraint = return_city_constraint(
+        route_text = route_constraint(
             prompt_destination or state.get("destination", ""),
-            flight_data.get("return_city"),
+            arrival_city=intent.get("arrival_city"),
+            departure_city=(
+                intent.get("departure_city") or flight_data.get("return_city")
+            ),
         )
 
         try:
@@ -117,7 +120,7 @@ async def plan_itinerary(state: TripState):
                 hotels=state.get("hotels", "") or "Standard accommodations.",
                 weather=state.get("weather", "") or "Seasonal climate.",
                 currency_rule=currency_rule(currency),
-                return_constraint=return_constraint,
+                route_constraint=route_text,
                 refinement_context=refinement_context or "Initial planning.",
             )
 
