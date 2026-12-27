@@ -136,7 +136,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
         </div>
 
         {/* Actions */}
-        <div className="flex w-full flex-wrap gap-2.5 self-start print:hidden sm:max-w-md lg:w-[19rem] lg:max-w-none">
+        <div className="flex w-full flex-wrap items-start gap-2.5 self-start print:hidden sm:max-w-md lg:w-[19rem] lg:max-w-none">
           {primaryFlightLink && (
             <a
               href={primaryFlightLink.url}
@@ -167,38 +167,54 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             </a>
           )}
 
-          {onShare && (
-            <>
-              <button
-                type="button"
-                onClick={handleShare}
-                disabled={shareStatus === 'copying'}
-                title={
-                  shareStatus === 'idle' || shareStatus === 'error'
-                    ? 'Create or copy a public read-only link to this plan'
-                    : 'Working on your share link'
-                }
-                className="flex grow basis-[calc(50%-0.3125rem)] items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {shareStatus === 'copied' ? (
-                  <Check aria-hidden="true" className="h-3.5 w-3.5 text-forest" />
-                ) : (
-                  <Share2 aria-hidden="true" className="h-3.5 w-3.5 text-terracotta" />
-                )}
-                <span className="whitespace-nowrap">
-                  {shareStatus === 'copying'
-                    ? 'Sharing...'
-                    : shareStatus === 'copied'
-                    ? 'Link copied'
-                    : shareStatus === 'error'
-                    ? 'Try again'
-                    : 'Share'}
-                </span>
-              </button>
-              <span className="sr-only" role="status" aria-live="polite">
-                {shareStatus === 'copied' ? 'Public share link copied to clipboard' : ''}
-              </span>
-            </>
+          {(onShare || onManageSharing) && (
+            <div className="flex grow basis-[calc(50%-0.3125rem)] flex-col gap-1">
+              {onShare && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleShare}
+                    disabled={shareStatus === 'copying'}
+                    title={
+                      shareStatus === 'idle' || shareStatus === 'error'
+                        ? 'Create or copy a public read-only link to this plan'
+                        : 'Working on your share link'
+                    }
+                    className="flex w-full items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {shareStatus === 'copied' ? (
+                      <Check aria-hidden="true" className="h-3.5 w-3.5 text-forest" />
+                    ) : (
+                      <Share2 aria-hidden="true" className="h-3.5 w-3.5 text-terracotta" />
+                    )}
+                    <span className="whitespace-nowrap">
+                      {shareStatus === 'copying'
+                        ? 'Sharing...'
+                        : shareStatus === 'copied'
+                        ? 'Link copied'
+                        : shareStatus === 'error'
+                        ? 'Try again'
+                        : 'Share'}
+                    </span>
+                  </button>
+                  <span className="sr-only" role="status" aria-live="polite">
+                    {shareStatus === 'copied' ? 'Public share link copied to clipboard' : ''}
+                  </span>
+                </>
+              )}
+
+              {onManageSharing && (
+                <button
+                  type="button"
+                  onClick={onManageSharing}
+                  title="Copy, open or revoke shared links for this trip"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-semibold leading-snug text-muted transition hover:text-terracotta"
+                >
+                  <Link2 aria-hidden="true" className="h-3 w-3 shrink-0" />
+                  <span>Manage shared links</span>
+                </button>
+              )}
+            </div>
           )}
 
           <button
@@ -210,18 +226,6 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             <Printer aria-hidden="true" className="h-3.5 w-3.5" />
             <span className="whitespace-nowrap">Save as PDF</span>
           </button>
-
-          {onManageSharing && (
-            <button
-              type="button"
-              onClick={onManageSharing}
-              title="Copy, open or revoke shared links for this trip"
-              className="flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-muted transition hover:text-terracotta"
-            >
-              <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>Shared links</span>
-            </button>
-          )}
         </div>
       </div>
     </div>
