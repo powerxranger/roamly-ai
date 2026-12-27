@@ -157,6 +157,10 @@ class TravelRequest(BaseModel):
     stream: bool = False
 
 
+class ShareRequest(BaseModel):
+    plan: dict | None = None
+
+
 async def require_user(authorization: str | None = Header(default=None)) -> dict:
     """Resolve the browser-scoped guest token on protected endpoints."""
     if not authorization or not authorization.lower().startswith("bearer "):
@@ -616,9 +620,14 @@ async def remove_trip(thread_id: str, user=Depends(require_user)):
 
 
 @app.post("/api/trips/{thread_id}/share")
-async def share_trip(thread_id: str, user=Depends(require_user)):
-    """Create or return a public share token for this guest's trip."""
-    token = await create_share_link(thread_id, user["id"])
+async def share_trip(
+    thread_id: str,
+    payload: ShareRequest | None = None,
+    user=Depends(require_user),
+):
+    """Create or return a public snapshot token for one trip plan version."""
+    plan = payload.plan if payload else None
+    token = await create_share_link(thread_id, user["id"], plan)
     if token is None:
         return JSONResponse(
             status_code=404,

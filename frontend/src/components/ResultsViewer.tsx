@@ -62,12 +62,13 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
   const hasEssentials = sections.essentials;
 
   const shareHandler = React.useMemo(() => {
-    if (!shareEnabled || !data.thread_id) return undefined;
+    if (!shareEnabled || !data.thread_id || !data.plan) return undefined;
+    const planSnapshot = data.plan;
     return async () => {
-      const token = await createShareLink(data.thread_id);
+      const token = await createShareLink(data.thread_id, planSnapshot);
       return `${window.location.origin}/share/${token}`;
     };
-  }, [shareEnabled, data.thread_id]);
+  }, [shareEnabled, data.thread_id, data.plan]);
 
   const allTabs: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
     {

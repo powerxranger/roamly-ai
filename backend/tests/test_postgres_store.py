@@ -45,6 +45,7 @@ class PostgresTripStoreTests(unittest.IsolatedAsyncioTestCase):
             PG_URL, autocommit=True
         ) as conn:
             await conn.execute("DELETE FROM trips")
+            await conn.execute("DELETE FROM shared_plans")
             await conn.execute("DELETE FROM users")
 
     async def test_guest_and_trip_round_trip(self):

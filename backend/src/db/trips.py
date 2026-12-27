@@ -56,6 +56,17 @@ CREATE TABLE IF NOT EXISTS trips (
 );
 CREATE INDEX IF NOT EXISTS idx_trips_updated_at ON trips (updated_at DESC);
 
+CREATE TABLE IF NOT EXISTS shared_plans (
+    token TEXT PRIMARY KEY,
+    thread_id TEXT NOT NULL,
+    user_id TEXT,
+    snapshot_hash TEXT NOT NULL,
+    snapshot_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_shared_plans_thread_hash
+ON shared_plans (thread_id, snapshot_hash);
+
 CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
     is_guest INTEGER NOT NULL DEFAULT 1,
@@ -429,16 +440,105 @@ async def get_trip(
     return trip
 
 
-async def create_share_link(thread_id: str, user_id: str) -> str | None:
-    """Create or return a public share token for one of this guest's trips."""
+def _json_fingerprint(value: Any) -> str:
+    canonical = json.dumps(
+        value, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _build_plan_snapshot(
+    row: dict[str, Any],
+    plan: dict[str, Any],
+    *,
+    query: str | None = None,
+    answer: str | None = None,
+    llm_calls: Any = None,
+    timestamp: str | None = None,
+) -> dict[str, Any]:
+    """Freeze one plan version into the public share payload shape."""
+    now = datetime.now(timezone.utc).isoformat()
+    destination = plan.get("destination_title") or row.get("destination") or "Trip"
+    return {
+        "thread_id": row.get("thread_id"),
+        "title": destination,
+        "destination": destination,
+        "origin": plan.get("origin") or row.get("origin"),
+        "duration_label": plan.get("duration_label") or row.get("duration_label"),
+        "estimated_budget": plan.get("estimated_budget") or row.get("estimated_budget"),
+        "query": query if query is not None else row.get("query"),
+        "answer": answer if answer is not None else (row.get("answer") or ""),
+        "llm_calls": int(
+            llm_calls if llm_calls is not None else (row.get("llm_calls") or 0)
+        ),
+        "plan": plan,
+        "created_at": timestamp or row.get("created_at") or now,
+        "updated_at": timestamp or row.get("updated_at") or now,
+    }
+
+
+def _snapshot_for_plan(
+    row: dict[str, Any], requested_plan: Any
+) -> dict[str, Any] | None:
+    """Resolve a plan version from this trip's history into a share snapshot.
+
+    With no requested plan, share the current saved plan. With a plan payload,
+    match it against the stored assistant turns so links stay pinned to the
+    exact itinerary the traveller clicked Share on.
+    """
+    current_plan = _parse_json(row.get("plan_json"), None)
+
+    if requested_plan is None:
+        if isinstance(current_plan, dict) and current_plan:
+            return _build_plan_snapshot(row, current_plan)
+        return None
+
+    if not isinstance(requested_plan, dict) or not requested_plan:
+        return None
+
+    target_hash = _json_fingerprint(requested_plan)
+    messages = _parse_json(row.get("messages_json"), [])
+    if isinstance(messages, list):
+        for index in range(len(messages) - 1, -1, -1):
+            turn = messages[index]
+            if not isinstance(turn, dict) or turn.get("role") != "assistant":
+                continue
+            turn_plan = turn.get("plan")
+            if not isinstance(turn_plan, dict) or _json_fingerprint(turn_plan) != target_hash:
+                continue
+            preceding_query = next(
+                (
+                    earlier.get("content")
+                    for earlier in reversed(messages[:index])
+                    if isinstance(earlier, dict) and earlier.get("role") == "user"
+                ),
+                row.get("query"),
+            )
+            return _build_plan_snapshot(
+                row,
+                turn_plan,
+                query=preceding_query,
+                answer=turn.get("content") or "",
+                llm_calls=turn.get("llm_calls"),
+                timestamp=turn.get("ts") or row.get("updated_at"),
+            )
+
+    if isinstance(current_plan, dict) and _json_fingerprint(current_plan) == target_hash:
+        return _build_plan_snapshot(row, current_plan)
+    return None
+
+
+async def create_share_link(
+    thread_id: str, user_id: str, plan: Any = None
+) -> str | None:
+    """Create or return a public read-only snapshot link for a trip plan version."""
     conn = _get_connection()
     if conn is None or not user_id:
         return None
 
     async with _get_lock():
         cursor = await conn.execute(
-            "SELECT plan_json, share_token FROM trips "
-            "WHERE thread_id = ? AND user_id = ?",
+            "SELECT * FROM trips WHERE thread_id = ? AND user_id = ?",
             (thread_id, user_id),
         )
         row = await cursor.fetchone()
@@ -447,20 +547,31 @@ async def create_share_link(thread_id: str, user_id: str) -> str | None:
         if row is None:
             return None
 
-        plan = _parse_json(_row_value(row, "plan_json", 0), None)
-        if not plan:
+        trip = dict(row)
+        snapshot = _snapshot_for_plan(trip, plan)
+        if snapshot is None:
             return None
 
-        existing = _row_value(row, "share_token", 1)
-        if existing:
-            return str(existing)
+        snapshot_json = json.dumps(snapshot, ensure_ascii=False)
+        snapshot_hash = _json_fingerprint(snapshot)
+
+        cursor = await conn.execute(
+            "SELECT token FROM shared_plans "
+            "WHERE thread_id = ? AND snapshot_hash = ?",
+            (thread_id, snapshot_hash),
+        )
+        existing_row = await cursor.fetchone()
+        await cursor.close()
+        if existing_row is not None:
+            return str(_row_value(existing_row, "token", 0))
 
         token = secrets.token_urlsafe(24)
         now = datetime.now(timezone.utc).isoformat()
         cursor = await conn.execute(
-            "UPDATE trips SET share_token = ?, shared_at = ? "
-            "WHERE thread_id = ? AND user_id = ?",
-            (token, now, thread_id, user_id),
+            "INSERT INTO shared_plans "
+            "(token, thread_id, user_id, snapshot_hash, snapshot_json, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (token, thread_id, user_id, snapshot_hash, snapshot_json, now),
         )
         await cursor.close()
         await conn.commit()
@@ -468,22 +579,37 @@ async def create_share_link(thread_id: str, user_id: str) -> str | None:
 
 
 async def revoke_share_link(thread_id: str, user_id: str) -> bool:
-    """Disable a public share link without deleting the trip."""
+    """Disable all public share links for a trip without deleting it."""
     conn = _get_connection()
     if conn is None or not user_id:
         return False
 
     async with _get_lock():
         cursor = await conn.execute(
+            "SELECT share_token FROM trips WHERE thread_id = ? AND user_id = ?",
+            (thread_id, user_id),
+        )
+        row = await cursor.fetchone()
+        await cursor.close()
+        if row is None:
+            return False
+
+        cursor = await conn.execute(
+            "DELETE FROM shared_plans WHERE thread_id = ? AND user_id = ?",
+            (thread_id, user_id),
+        )
+        removed_snapshots = cursor.rowcount > 0
+        await cursor.close()
+
+        cursor = await conn.execute(
             "UPDATE trips SET share_token = NULL, shared_at = NULL "
             "WHERE thread_id = ? AND user_id = ?",
             (thread_id, user_id),
         )
-        await conn.commit()
-        removed = cursor.rowcount > 0
+        removed_legacy = cursor.rowcount > 0
         await cursor.close()
-
-    return removed
+        await conn.commit()
+        return removed_snapshots or removed_legacy
 
 
 async def get_shared_trip(token: str) -> dict[str, Any] | None:
@@ -493,6 +619,20 @@ async def get_shared_trip(token: str) -> dict[str, Any] | None:
         return None
 
     async with _get_lock():
+        cursor = await conn.execute(
+            "SELECT snapshot_json FROM shared_plans WHERE token = ?",
+            (token,),
+        )
+        snapshot_row = await cursor.fetchone()
+        await cursor.close()
+
+        if snapshot_row is not None:
+            snapshot = _parse_json(_row_value(snapshot_row, "snapshot_json", 0), None)
+            if isinstance(snapshot, dict) and isinstance(snapshot.get("plan"), dict):
+                return snapshot
+            return None
+
+        # Legacy links created before plan snapshots read the trip's current plan.
         cursor = await conn.execute(
             """
             SELECT thread_id, title, destination, origin, duration_label,
@@ -572,9 +712,15 @@ async def delete_trip(thread_id: str, user_id: str | None = None) -> bool:
 
     async with _get_lock():
         cursor = await conn.execute(query, params)
-        await conn.commit()
         removed = cursor.rowcount > 0
         await cursor.close()
+        if removed:
+            cursor = await conn.execute(
+                "DELETE FROM shared_plans WHERE thread_id = ?",
+                (thread_id,),
+            )
+            await cursor.close()
+        await conn.commit()
 
     return removed
 
