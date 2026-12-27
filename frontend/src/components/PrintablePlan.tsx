@@ -81,7 +81,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
 
   return (
     <article className="print-only text-ink">
-      <TripHeader plan={plan} rawResponse={data} heroImage={heroImage} />
+      <TripHeader plan={plan} heroImage={heroImage} />
 
       <div className="mt-5">
         <TripOverview plan={plan} printMode />

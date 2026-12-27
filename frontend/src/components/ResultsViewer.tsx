@@ -35,7 +35,6 @@ interface ResultsViewerProps {
   baseQuery?: string;
   onSelectPrompt?: (prompt: string) => void;
   shareEnabled?: boolean;
-  readOnly?: boolean;
   heroImage?: DestinationImage | null;
 }
 
@@ -45,7 +44,6 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
   baseQuery,
   onSelectPrompt,
   shareEnabled = true,
-  readOnly = false,
   heroImage,
 }) => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -130,14 +128,12 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
       <div className="print:hidden">
         <TripHeader
           plan={parsedPlan}
-          rawResponse={data}
           onShare={shareHandler}
           onManageSharing={
             shareEnabled && data.thread_id
               ? () => setShareManagerOpen(true)
               : undefined
           }
-          showCopy={!readOnly}
           heroImage={heroImage}
         />
       </div>
