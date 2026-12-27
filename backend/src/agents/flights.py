@@ -91,14 +91,12 @@ async def find_flights(state: TripState):
                 flight_info.fare_range = None
                 flight_info.airlines = []
                 flight_info.airports = []
-                flight_info.return_airport = None
                 flight_info.return_city = None
 
         # If no flight duration or airports were generated, ground transfers to airports do not apply
         if not flight_info.duration and not flight_info.departure_airport:
             flight_info.origin_to_airport_transit = None
             flight_info.airport_to_destination_transit = None
-            flight_info.return_airport = None
             flight_info.return_city = None
         elif departure_city:
             # The router already pinned the flight-home city for hotels/itinerary.
@@ -134,8 +132,6 @@ async def find_flights(state: TripState):
         flight_lines.append(f"Arrival Airport: {flight_info.arrival_airport}")
     if flight_info.airport_to_destination_transit:
         flight_lines.append(f"Arrival Ground Transfer: {flight_info.airport_to_destination_transit}")
-    if flight_info.return_airport:
-        flight_lines.append(f"Return Airport: {flight_info.return_airport}")
     if flight_info.return_city:
         flight_lines.append(f"Return City: {flight_info.return_city}")
     if flight_info.train_option:

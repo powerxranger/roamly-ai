@@ -140,8 +140,6 @@ Provide:
 7. airports: Departure and arrival airport codes/names (e.g. ['DEL', 'BLR']). Include the return airport too when the traveler returns from a different city (open-jaw), e.g. ['SIN', 'HND', 'KIX']. If not applicable, provide empty list [] or null.
 8. departure_airport: Serving departure airport ONLY if flying is part of the journey. Leave null if the journey is purely by road or train, or if flying is impractical.
 9. arrival_airport: Serving arrival airport ONLY if flying is part of the journey. Leave null if the journey is purely by road or train, or if flying is impractical.
-9b. return_airport: Airport code for the flight home when flying is viable, serving the flight-home city in Route Endpoints (same as arrival_airport for a round trip; the home airport code for an open-jaw route, e.g. 'KIX' when flying into Tokyo and home from Osaka). Leave null when flying is not viable.
-9c. return_city: City the traveler departs from at the end of the trip, matching return_airport and the flight-home city in Route Endpoints (e.g. 'Tokyo', 'Osaka', 'Porto', 'Phuket'). Leave null when flying is not viable.
 10. origin_to_airport_transit: Ground travel guidance from {origin} to departure airport ONLY if flying is part of a multi-modal flight journey and {origin} lacks an airport. Leave null if origin has its own airport, or if the entire journey is by road or train.
 11. airport_to_destination_transit: Ground travel guidance from arrival airport to {destination} ONLY if flying is part of a multi-modal flight journey and {destination} lacks an airport. Leave null if destination has its own airport, or if the entire journey is by road or train.
 12. train_option: If train travel is viable, provide:

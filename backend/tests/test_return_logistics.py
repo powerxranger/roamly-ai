@@ -114,8 +114,7 @@ class RouteConstraintTests(unittest.TestCase):
 
     def test_prompts_carry_route_constraints(self):
         self.assertIn("Route Endpoints: {route_context}", FLIGHTS_PROMPT)
-        self.assertIn("return_airport: Airport code for the flight home", FLIGHTS_PROMPT)
-        self.assertIn("return_city: City the traveler departs from at the end of the trip", FLIGHTS_PROMPT)
+        self.assertIn("Include the return airport too", FLIGHTS_PROMPT)
         self.assertIn("Route Constraint: {route_constraint}", HOTELS_PROMPT)
         self.assertIn("make the first and last bases satisfy the route constraint above", HOTELS_PROMPT)
         self.assertIn("Route Constraint: {route_constraint}", ITINERARY_PROMPT)
@@ -238,7 +237,6 @@ class RouteEndpointAgentTests(unittest.TestCase):
             destination="Portugal",
             departure_airport="LHR",
             arrival_airport="LIS",
-            return_airport="OPO",
             return_city=None,
             duration="2h 40m",
             summary="Fly into Lisbon and home from Porto.",
@@ -271,9 +269,8 @@ class RouteEndpointAgentTests(unittest.TestCase):
             prompt,
         )
         self.assertEqual(result["flight_data"]["return_city"], "Porto")
-        self.assertEqual(result["flight_data"]["return_airport"], "OPO")
+        self.assertIn("OPO", result["flight_data"]["airports"])
         self.assertIn("Return City: Porto", result["flights"])
-        self.assertIn("Return Airport: OPO", result["flights"])
 
     def test_hotels_agent_uses_route_endpoints_and_aligns_stays(self):
         hotel_list = HotelList(
@@ -373,7 +370,7 @@ class RouteEndpointAgentTests(unittest.TestCase):
                 "arrival_city": "Lisbon",
                 "departure_city": "Porto",
             },
-            "flight_data": {"return_city": "Porto", "return_airport": "OPO"},
+            "flight_data": {"return_city": "Porto"},
         }
         with patch("src.agents.itinerary.get_structured_llm", return_value=llm):
             asyncio.run(plan_itinerary(state))
