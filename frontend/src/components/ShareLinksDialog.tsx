@@ -22,6 +22,7 @@ interface ShareLinksDialogProps {
   onClose: () => void;
   threadId: string;
   destination: string;
+  onLinksChange?: (hasLinks: boolean) => void;
 }
 
 const formatDate = (iso?: string | null) => {
@@ -42,6 +43,7 @@ export const ShareLinksDialog: React.FC<ShareLinksDialogProps> = ({
   onClose,
   threadId,
   destination,
+  onLinksChange,
 }) => {
   const [links, setLinks] = useState<SharedLinkSummary[]>([]);
   const [loading, setLoading] = useState(false);
@@ -57,13 +59,15 @@ export const ShareLinksDialog: React.FC<ShareLinksDialogProps> = ({
     setLoading(true);
     setError(null);
     try {
-      setLinks(await listShareLinks(threadId));
+      const nextLinks = await listShareLinks(threadId);
+      setLinks(nextLinks);
+      onLinksChange?.(nextLinks.length > 0);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load shared links.');
     } finally {
       setLoading(false);
     }
-  }, [threadId]);
+  }, [threadId, onLinksChange]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -108,7 +112,9 @@ export const ShareLinksDialog: React.FC<ShareLinksDialogProps> = ({
     setError(null);
     try {
       await revokeShareLink(threadId, link.token);
-      setLinks((prev) => prev.filter((item) => item.token !== link.token));
+      const remaining = links.filter((item) => item.token !== link.token);
+      setLinks(remaining);
+      onLinksChange?.(remaining.length > 0);
       if (copiedToken === link.token) {
         setCopiedToken(null);
       }
@@ -126,6 +132,7 @@ export const ShareLinksDialog: React.FC<ShareLinksDialogProps> = ({
       await revokeAllShareLinks(threadId);
       setLinks([]);
       setCopiedToken(null);
+      onLinksChange?.(false);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not stop sharing.');
     } finally {

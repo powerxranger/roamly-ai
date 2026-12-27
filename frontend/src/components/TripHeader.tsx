@@ -215,11 +215,11 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             <button
               type="button"
               onClick={onManageSharing}
-              title="Copy or revoke shared links for this trip"
+              title="Copy, open or revoke shared links for this trip"
               className="flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-muted transition hover:text-terracotta"
             >
               <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>Manage shared links</span>
+              <span>Shared links</span>
             </button>
           )}
         </div>
