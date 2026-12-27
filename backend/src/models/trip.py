@@ -53,6 +53,16 @@ class Intent(BaseModel):
             "vague filler (e.g. '3-day weekend', 'a week', 'soon')."
         ),
     )
+    currency_code: Optional[str] = Field(
+        default=None,
+        description=(
+            "ISO 4217 currency code to quote prices in for this trip (e.g. 'USD', "
+            "'AUD', 'GBP', 'EUR', 'JPY', 'SGD', 'INR'), or null if it cannot be "
+            "inferred. Use the currency the traveler names, or their origin country's "
+            "usual currency when no currency is named (e.g. Sydney -> 'AUD', London -> "
+            "'GBP', New York -> 'USD', Singapore -> 'SGD', Delhi -> 'INR')."
+        ),
+    )
     needs_flights: bool = Field(
         default=False,
         description="True if flight research is needed.",
@@ -98,6 +108,14 @@ class Intent(BaseModel):
         # Treat that as "not specified" instead of failing schema validation
         # and needlessly falling back to the next provider.
         return "" if v is None else str(v).strip()
+
+    @field_validator("currency_code", mode="before")
+    @classmethod
+    def coerce_currency_code(cls, v):
+        if v is None:
+            return None
+        code = str(v).strip().upper()
+        return code if len(code) == 3 and code.isalpha() else None
 
 
 class TransitOption(BaseModel):
