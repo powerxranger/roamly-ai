@@ -132,6 +132,8 @@ Provide:
 7. airports: Departure and arrival airport codes/names (e.g. ['DEL', 'BLR']). Include the return airport too when the traveler returns from a different city (open-jaw), e.g. ['SIN', 'HND', 'KIX']. If not applicable, provide empty list [] or null.
 8. departure_airport: Serving departure airport ONLY if flying is part of the journey. Leave null if the journey is purely by road or train, or if flying is impractical.
 9. arrival_airport: Serving arrival airport ONLY if flying is part of the journey. Leave null if the journey is purely by road or train, or if flying is impractical.
+9b. return_airport: Airport code for the flight home when flying is viable (same as arrival_airport for a round trip; the home airport code for an open-jaw route, e.g. 'KIX' when flying into Tokyo and home from Osaka). Leave null when flying is not viable.
+9c. return_city: City the traveler departs from at the end of the trip, matching return_airport (e.g. 'Tokyo', 'Osaka', 'Porto', 'Phuket'). Leave null when flying is not viable.
 10. origin_to_airport_transit: Ground travel guidance from {origin} to departure airport ONLY if flying is part of a multi-modal flight journey and {origin} lacks an airport. Leave null if origin has its own airport, or if the entire journey is by road or train.
 11. airport_to_destination_transit: Ground travel guidance from arrival airport to {destination} ONLY if flying is part of a multi-modal flight journey and {destination} lacks an airport. Leave null if destination has its own airport, or if the entire journey is by road or train.
 12. train_option: If train travel is viable, provide:
@@ -159,6 +161,7 @@ Trip length: {trip_length}
 Recommend curated accommodation options taking into account traveler preferences:
 - Traveler Stay Preferences: {stay_preferences}
 - Currency Rule: {currency_rule}
+- Return-City Constraint: {return_constraint}
 
 Guidelines:
 1. If the traveler specified a preferred style or tier (e.g. budget, boutique, luxury, family-friendly, or resort), match every recommended stay to that preference.
@@ -176,6 +179,7 @@ Guidelines:
 5. If a city has multiple stays, every alternative for that city must stay in that same city.
 6. Currency: quote every nightly price_range according to the Currency Rule above and use the same currency label on every card. Convert rates from the search context into that currency when needed, and never mix symbols or codes across cards (for example, do not show '$' rates in a plan budgeted in AUD or GBP).
 7. Budget fit: when the traveler states a total or per-person budget, every recommended option must be affordable within the stay share of that budget for the trip length. Drop any tier (including the Luxury option) the traveler cannot afford instead of listing an over-budget property.
+8. Return-city constraint: {return_constraint} When several bases are visited, list the stays in visiting order and make the last base satisfy the return-city constraint above.
 
 Search Context:
 {hotel_data}
@@ -194,6 +198,7 @@ Trip Parameters:
 - Accommodation Context: {hotels}
 - Climate Forecast: {weather}
 - Currency Rule: {currency_rule}
+- Return City Constraint: {return_constraint}
 
 Traveler Style & Refinement Context:
 {refinement_context}
@@ -238,7 +243,7 @@ For each day:
    - Keep overnight bases continuous and consistent: each day starts from the previous day's overnight base, name that base in the day title or evening text, and never contradict overnight locations between the itinerary days and the hotel list.
    - Departure day (last day): if the traveler travels home that day, keep it light. Book the final night within about 1.5-2 hours of the departure airport or in the departure city, plan at most about 2 hours of driving plus one nearby low-effort stop on the final day, and never schedule another far city, a multi-hour transfer, or a major hike on departure day. Allow at least 3 hours at the airport before an international flight plus transfer time. Never plan to return a rental car before the last drive is finished. If the traveler explicitly asks for an activity or day trip on the final day (e.g. 'add a day trip to Pompeii on Day 3'), honour the request and make it logistically realistic: give the departure and return timing, plan a late flight or note in recommendations that an extra night may be needed, and include the day-trip cost in the budget.
    - Return logistics: resolve the return flight explicitly. Pick one return airport or route (for example, fly home from Osaka as an open-jaw, or take the Shinkansen back to Tokyo) and use it consistently in the summary and the final day; never leave the return as an unresolved either/or such as 'Osaka or Tokyo' for the traveler to decide. Name the return airport and the final airport transfer.
-   - Final overnight base: the last night must be in the city the traveler flies home from (or the city of the departure airport), and the final day must name the transfer to that airport. Never end the trip in a different city that requires backtracking to an earlier city to depart (for example, if the return flight leaves Porto, stay the last night in Porto rather than Aveiro after Porto). If the final base is more than about 2 hours from the departure airport, move the last night to the departure or airport city instead of planning a same-day multi-hour transfer before an international flight. The hotel list, summary, and itinerary must agree on the final overnight base.
+   - Final overnight base: the last night must be in the city the traveler flies home from (or the city of the departure airport), and the final day must name the transfer to that airport. Never end the trip in a different city that requires backtracking to an earlier city to depart (for example, if the return flight leaves Porto, stay the last night in Porto rather than Aveiro after Porto). If the final base is more than about 2 hours from the departure airport, move the last night to the departure or airport city instead of planning a same-day multi-hour transfer before an international flight. The hotel list, summary, and itinerary must agree on the final overnight base. The Return City Constraint above is binding: when it names a return city, the last overnight base and the final hotel stay must be that city (or the stated near-airport exception), and the final day must start there and name the transfer to its airport.
    - For road trips, keep each day's stated driving legs consistent with the previous and next overnight bases. If you are unsure of an exact drive time, describe the route without inventing precise minutes.
 10. Seasonal and factual accuracy:
    - Align seasonal highlights with the stated travel dates (for example Tokyo cherry blossoms peak late March to early April, not in late spring or May). If a requested interest conflicts with the travel dates, say so briefly in recommendations and suggest the closest realistic alternative instead of promising out-of-season events. When the traveler names a season and an activity that conflict (for example 'late spring' and 'cherry blossoms' in Japan), keep the stated season, say plainly that cherry blossoms peak in late March to early April, and suggest the closest in-season alternative — never silently rewrite the dates to make the activity fit.

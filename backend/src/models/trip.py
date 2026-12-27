@@ -159,6 +159,14 @@ class TransitInfo(BaseModel):
         default=None,
         description="Serving commercial arrival airport (e.g. 'HND', 'CDG', 'BLR', or nearest regional airport if destination has no commercial airport)",
     )
+    return_airport: Optional[str] = Field(
+        default=None,
+        description="Airport code for the flight home when flying is viable (same as arrival_airport for a round trip; the home airport code for an open-jaw route, e.g. 'KIX').",
+    )
+    return_city: Optional[str] = Field(
+        default=None,
+        description="City the traveler departs from at the end of the trip, matching return_airport (e.g. 'Tokyo', 'Osaka', 'Porto', 'Phuket').",
+    )
     origin_to_airport_transit: Optional[str] = Field(
         default=None,
         description="Ground transit from origin city to departure airport if origin city has no airport (e.g. 'Cab or shuttle to nearest regional airport (~35 km, 45 mins)')",
