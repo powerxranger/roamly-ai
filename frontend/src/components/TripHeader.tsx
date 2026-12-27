@@ -30,7 +30,6 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [shareStatus, setShareStatus] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle');
-  const [hasShared, setHasShared] = useState(false);
   const shareResetTimerRef = useRef<number | undefined>(undefined);
 
   const { flights: flightBookingLinks, stays: stayBookingLinks } = React.useMemo(
@@ -112,7 +111,6 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
       } catch {
         window.prompt('Copy this share link', url);
       }
-      setHasShared(true);
       setShareStatus('copied');
       shareResetTimerRef.current = window.setTimeout(() => {
         shareResetTimerRef.current = undefined;
@@ -233,16 +231,14 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
                 onClick={handleShare}
                 disabled={shareStatus === 'copying'}
                 title={
-                  hasShared
-                    ? 'Copy the public share link again'
-                    : 'Create a public read-only link to this plan'
+                  shareStatus === 'idle' || shareStatus === 'error'
+                    ? 'Create or copy a public read-only link to this plan'
+                    : 'Working on your share link'
                 }
                 className="flex grow basis-[calc(50%-0.3125rem)] items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {shareStatus === 'copied' ? (
                   <Check aria-hidden="true" className="h-3.5 w-3.5 text-forest" />
-                ) : hasShared ? (
-                  <Copy aria-hidden="true" className="h-3.5 w-3.5 text-terracotta" />
                 ) : (
                   <Share2 aria-hidden="true" className="h-3.5 w-3.5 text-terracotta" />
                 )}
@@ -253,8 +249,6 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
                     ? 'Link copied'
                     : shareStatus === 'error'
                     ? 'Try again'
-                    : hasShared
-                    ? 'Copy link'
                     : 'Share'}
                 </span>
               </button>
