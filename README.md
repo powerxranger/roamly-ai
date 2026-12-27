@@ -63,6 +63,18 @@ A semantic router decides what kind of request it is, then either asks a clarify
 
 ---
 
+## 📊 Evaluated with Verdict
+
+Roamly is evaluated with **[Verdict](https://github.com/powerxranger/verdict)**, an open-source evaluation harness for LLM agents that I built alongside this project.
+
+- **17-task live suite:** routing and clarification turns, multi-turn edits, day/destination/section checks, plus an LLM judge with a fixed rubric scoring itinerary quality, grounding, personalization, completeness, and clarity.
+- **What the eval caught:** a missing-origin guardrail slip (fixed with a code-level clarification guard), plus weather provenance, pacing, multi-city stays, budget reconciliation, and road-trip honesty gaps, all fixed and verified with `verdict compare`.
+- **Judge calibration study:** a strict 12-plan human review exposed a lenient judge (mean 4.05 vs human 3.17; Spearman -0.28). Tightening the rubric anchors and capping scores for material defects lifted agreement to 75% within one point and Spearman 0.53 on the same saved plans.
+
+**Live reports:** [Roamly eval report](https://powerxranger.github.io/verdict/reports/roamly.html) · [Judge calibration study](https://powerxranger.github.io/verdict/reports/roamly-calibration.html) · [Verdict demo](https://powerxranger.github.io/verdict/)
+
+---
+
 ## 🧠 Execution paths
 
 | Path | Trigger | Flow | Cost |
@@ -145,7 +157,7 @@ cd backend
 uv run pytest -q
 ```
 
-160 backend tests (156 locally on SQLite; 4 run against Postgres in CI) cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, destination essentials, MCP sessions, failure fallbacks, advice destination guards, duration policy, health readiness, and API behavior.
+220+ backend tests (4 of which run against Postgres in CI) cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, destination essentials, currency consistency, MCP sessions, failure fallbacks, advice destination guards, duration policy, health readiness, and API behavior.
 
 GitHub Actions runs the backend suite and the frontend production build on every push to `main` and every pull request.
 
@@ -219,7 +231,7 @@ roamly-ai/
 │   │   ├── clients/            # LLM chain, SQLite/Postgres checkpointer, images
 │   │   ├── db/                 # trip history + transcript store, DB adapter
 │   │   └── mcp_servers/        # Tavily HTTP and weather stdio servers
-│   └── tests/                  # 160 unit/integration tests
+│   └── tests/                  # 220+ unit/integration tests
 ├── frontend/
 │   ├── src/components/         # landing, chat, results, drawers
 │   ├── public/architecture.html
