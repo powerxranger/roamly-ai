@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Compass,
   Calendar,
@@ -15,7 +15,7 @@ import {
 import { ActiveTab, DestinationImage, TravelSuccessResponse } from '../types';
 import { parseTripResponse } from '../utils/parser';
 import { nightsFromPlan } from '../utils/bookingLinks';
-import { createShareLink } from '../api';
+import { createShareLink, listShareLinks } from '../api';
 import { TripHeader } from './TripHeader';
 import { TripOverview } from './TripOverview';
 import { InlineMarkdown } from './MarkdownRenderer';
@@ -48,6 +48,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [shareManagerOpen, setShareManagerOpen] = useState(false);
+  const [hasShareLinks, setHasShareLinks] = useState(false);
 
   const parsedPlan = React.useMemo(() => parseTripResponse(query, data, baseQuery), [query, data, baseQuery]);
   const stayNights = React.useMemo(() => nightsFromPlan(parsedPlan), [parsedPlan]);
@@ -66,9 +67,27 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
     const planSnapshot = data.plan;
     return async () => {
       const token = await createShareLink(data.thread_id, planSnapshot);
+      setHasShareLinks(true);
       return `${window.location.origin}/share/${token}`;
     };
   }, [shareEnabled, data.thread_id, data.plan]);
+
+  useEffect(() => {
+    if (!shareEnabled || !data.thread_id) return;
+    let cancelled = false;
+    listShareLinks(data.thread_id)
+      .then((links) => {
+        if (!cancelled && links.length > 0) {
+          setHasShareLinks(true);
+        }
+      })
+      .catch(() => {
+        // Best effort: the Share button can still create a link.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [shareEnabled, data.thread_id]);
 
   const allTabs: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
     {
@@ -130,7 +149,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
           plan={parsedPlan}
           onShare={shareHandler}
           onManageSharing={
-            shareEnabled && data.thread_id
+            shareEnabled && data.thread_id && hasShareLinks
               ? () => setShareManagerOpen(true)
               : undefined
           }
@@ -603,6 +622,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
           onClose={() => setShareManagerOpen(false)}
           threadId={data.thread_id}
           destination={parsedPlan.destinationTitle}
+          onLinksChange={setHasShareLinks}
         />
       )}
     </div>
