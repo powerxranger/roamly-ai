@@ -118,6 +118,37 @@ class ShareLinkTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(shared)
         self.assertEqual(shared["plan"]["destination_title"], "Kyoto")
 
+    async def test_lists_snapshots_and_revokes_one_link(self):
+        original = _plan()
+        edited = {
+            **_plan(),
+            "destination_title": "Kyoto & Nara",
+            "duration_label": "7 Days",
+        }
+        token_a = await trips_db.create_share_link("share-thread", USER, original)
+        await _save(plan=edited, query="Add Nara", answer="Updated plan.")
+        token_b = await trips_db.create_share_link("share-thread", USER, edited)
+
+        links = await trips_db.list_share_links("share-thread", USER)
+        self.assertIsNotNone(links)
+        self.assertEqual({link["token"] for link in links}, {token_a, token_b})
+        self.assertEqual(
+            {link["destination"] for link in links}, {"Kyoto", "Kyoto & Nara"}
+        )
+        self.assertIsNone(await trips_db.list_share_links("share-thread", "other"))
+
+        self.assertFalse(
+            await trips_db.revoke_share_token("share-thread", "other", token_a)
+        )
+        self.assertTrue(
+            await trips_db.revoke_share_token("share-thread", USER, token_a)
+        )
+        self.assertIsNone(await trips_db.get_shared_trip(token_a))
+        self.assertIsNotNone(await trips_db.get_shared_trip(token_b))
+
+        remaining = await trips_db.list_share_links("share-thread", USER)
+        self.assertEqual([link["token"] for link in remaining], [token_b])
+
     async def test_only_the_owner_can_share(self):
         token = await trips_db.create_share_link("share-thread", "someone-else")
         self.assertIsNone(token)
