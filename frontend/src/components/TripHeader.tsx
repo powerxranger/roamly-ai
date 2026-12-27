@@ -101,9 +101,8 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
       shareResetTimerRef.current = undefined;
     }
 
-    // Keep the "Link copied" label steady when re-copying an already shared trip.
-    const recopying = shareStatus === 'copied';
-    if (!recopying) setShareStatus('copying');
+    // Always show progress + confirmation so a second click clearly re-copies.
+    setShareStatus('copying');
 
     try {
       const url = await onShare();
@@ -112,9 +111,11 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
       } catch {
         window.prompt('Copy this share link', url);
       }
-      // Stay on "Link copied" for the rest of this trip view; clicking again
-      // re-copies the same public link.
       setShareStatus('copied');
+      shareResetTimerRef.current = window.setTimeout(() => {
+        shareResetTimerRef.current = undefined;
+        setShareStatus('idle');
+      }, 2500);
     } catch {
       setShareStatus('error');
       shareResetTimerRef.current = window.setTimeout(() => {
@@ -230,9 +231,9 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
                 onClick={handleShare}
                 disabled={shareStatus === 'copying'}
                 title={
-                  shareStatus === 'copied'
-                    ? 'Copy the public share link again'
-                    : 'Create a public read-only link to this plan'
+                  shareStatus === 'idle' || shareStatus === 'error'
+                    ? 'Create or copy a public read-only link to this plan'
+                    : 'Working on your share link'
                 }
                 className="flex grow basis-[calc(50%-0.3125rem)] items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 disabled:cursor-not-allowed disabled:opacity-60"
               >
