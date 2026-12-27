@@ -98,9 +98,7 @@ async def plan_itinerary(state: TripState):
         route_text = route_constraint(
             prompt_destination or state.get("destination", ""),
             arrival_city=intent.get("arrival_city"),
-            departure_city=(
-                intent.get("departure_city") or flight_data.get("return_city")
-            ),
+            return_city=(intent.get("return_city") or flight_data.get("return_city")),
         )
 
         try:

@@ -37,18 +37,18 @@ def _stay(name: str, city: str | None, nights: int | None, location: str | None 
 
 class RouterRouteEndpointTests(unittest.TestCase):
     def test_router_prompt_requests_route_endpoints(self):
-        self.assertIn("Set arrival_city and departure_city for the trip's route", ROUTER_PROMPT)
+        self.assertIn("Set arrival_city and return_city for the trip's route", ROUTER_PROMPT)
         self.assertIn("Established Arrival City: {existing_arrival}", ROUTER_PROMPT)
-        self.assertIn("Established Departure City: {existing_departure}", ROUTER_PROMPT)
-        self.assertIn("departure_city: the city from which the traveler flies home", ROUTER_PROMPT)
+        self.assertIn("Established Return City: {existing_return}", ROUTER_PROMPT)
+        self.assertIn("return_city: the last city of the trip, where the traveler flies home from", ROUTER_PROMPT)
         self.assertIn("never a city without an airport when a gateway is nearby", ROUTER_PROMPT)
 
     def test_intent_coerces_route_cities(self):
-        intent = Intent(arrival_city=" Lisbon ", departure_city="  Porto  ")
+        intent = Intent(arrival_city=" Lisbon ", return_city="  Porto  ")
         self.assertEqual(intent.arrival_city, "Lisbon")
-        self.assertEqual(intent.departure_city, "Porto")
+        self.assertEqual(intent.return_city, "Porto")
         self.assertIsNone(Intent(arrival_city="   ").arrival_city)
-        self.assertIsNone(Intent().departure_city)
+        self.assertIsNone(Intent().return_city)
 
     def test_router_state_carries_route_cities_and_currency(self):
         from src.agents.router import classify_intent
@@ -59,7 +59,7 @@ class RouterRouteEndpointTests(unittest.TestCase):
             destination="Portugal",
             origin="London",
             arrival_city="Lisbon",
-            departure_city="Porto",
+            return_city="Porto",
             duration_days=10,
             needs_flights=True,
             needs_hotels=True,
@@ -74,15 +74,15 @@ class RouterRouteEndpointTests(unittest.TestCase):
                     {
                         "query": "Plan a 10-day trip from London to Portugal",
                         "messages": [],
-                        "intent": {"arrival_city": "Lisbon", "departure_city": "Porto"},
+                        "intent": {"arrival_city": "Lisbon", "return_city": "Porto"},
                     }
                 )
             )
         self.assertEqual(result["intent"]["arrival_city"], "Lisbon")
-        self.assertEqual(result["intent"]["departure_city"], "Porto")
+        self.assertEqual(result["intent"]["return_city"], "Porto")
         prompt = llm.ainvoke.await_args.args[0][1].content
         self.assertIn("Established Arrival City: Lisbon", prompt)
-        self.assertIn("Established Departure City: Porto", prompt)
+        self.assertIn("Established Return City: Porto", prompt)
 
 
 class RouteConstraintTests(unittest.TestCase):
@@ -95,7 +95,7 @@ class RouteConstraintTests(unittest.TestCase):
         self.assertEqual(first_destination_city(""), "")
 
     def test_constraint_pins_start_and_end_cities(self):
-        text = route_constraint("Portugal", arrival_city="Lisbon", departure_city="Porto")
+        text = route_constraint("Portugal", arrival_city="Lisbon", return_city="Porto")
         self.assertIn("starts in Lisbon", text)
         self.assertIn("flies home from Porto", text)
         self.assertIn("first stay is in Lisbon", text)
@@ -103,7 +103,7 @@ class RouteConstraintTests(unittest.TestCase):
         self.assertIn("never place another base after Porto", text)
 
     def test_constraint_for_round_trip_hub(self):
-        text = route_constraint("Tokyo & Kyoto, Japan", arrival_city="Tokyo", departure_city="Tokyo")
+        text = route_constraint("Tokyo & Kyoto, Japan", arrival_city="Tokyo", return_city="Tokyo")
         self.assertIn("starts and ends in Tokyo", text)
         self.assertIn("first stay is in Tokyo", text)
         self.assertIn("last base is either in Tokyo", text)
@@ -129,7 +129,7 @@ class HotelAlignmentTests(unittest.TestCase):
             _stay("Aveiro Rossio", "Aveiro", 2),
         ]
         aligned, reordered = align_hotels_to_route(
-            hotels, arrival_city="Lisbon", departure_city="Porto"
+            hotels, arrival_city="Lisbon", return_city="Porto"
         )
         self.assertTrue(reordered)
         self.assertEqual([h["city"] for h in aligned], ["Lisbon", "Aveiro", "Porto"])
@@ -142,7 +142,7 @@ class HotelAlignmentTests(unittest.TestCase):
             _stay("Chill & Hill", "Koh Lanta", 3),
         ]
         aligned, reordered = align_hotels_to_route(
-            hotels, arrival_city="Bangkok", departure_city="Phuket"
+            hotels, arrival_city="Bangkok", return_city="Phuket"
         )
         self.assertTrue(reordered)
         self.assertEqual(
@@ -163,7 +163,7 @@ class HotelAlignmentTests(unittest.TestCase):
         ]
         self.assertTrue(hotel_matches_city(hotels[1], "Phuket"))
         aligned, reordered = align_hotels_to_route(
-            hotels, arrival_city="Bangkok", departure_city="Phuket"
+            hotels, arrival_city="Bangkok", return_city="Phuket"
         )
         self.assertTrue(reordered)
         self.assertEqual(aligned[-1]["name"], "Patong stay")
@@ -171,7 +171,7 @@ class HotelAlignmentTests(unittest.TestCase):
     def test_round_trip_hub_order_is_not_changed(self):
         hotels = [_stay("Tokyo", "Tokyo", 3), _stay("Kyoto", "Kyoto", 3)]
         aligned, reordered = align_hotels_to_route(
-            hotels, arrival_city="Tokyo", departure_city="Tokyo"
+            hotels, arrival_city="Tokyo", return_city="Tokyo"
         )
         self.assertFalse(reordered)
         self.assertEqual([h["city"] for h in aligned], ["Tokyo", "Kyoto"])
@@ -179,7 +179,7 @@ class HotelAlignmentTests(unittest.TestCase):
     def test_unknown_cities_are_unchanged(self):
         hotels = [_stay("Tokyo", "Tokyo", 3), _stay("Kyoto", "Kyoto", 3)]
         aligned, reordered = align_hotels_to_route(
-            hotels, arrival_city="Tokyo", departure_city="Osaka"
+            hotels, arrival_city="Tokyo", return_city="Osaka"
         )
         self.assertFalse(reordered)
         self.assertEqual([h["city"] for h in aligned], ["Tokyo", "Kyoto"])
@@ -191,7 +191,7 @@ class HotelAlignmentTests(unittest.TestCase):
             {"name": "Value", "city": None, "nights": None},
         ]
         self.assertEqual(
-            align_hotels_to_route(hotels, arrival_city="Paris", departure_city="Paris"),
+            align_hotels_to_route(hotels, arrival_city="Paris", return_city="Paris"),
             (hotels, False),
         )
         self.assertIsNone(final_overnight_city(hotels))
@@ -253,7 +253,7 @@ class RouteEndpointAgentTests(unittest.TestCase):
                 "needs_flights": True,
                 "currency_code": "GBP",
                 "arrival_city": "Lisbon",
-                "departure_city": "Porto",
+                "return_city": "Porto",
             },
             "llm_calls": 0,
         }
@@ -315,7 +315,7 @@ class RouteEndpointAgentTests(unittest.TestCase):
                 "currency_code": "GBP",
                 "refinement_summary": "Solo budget traveler",
                 "arrival_city": "Lisbon",
-                "departure_city": "Porto",
+                "return_city": "Porto",
             },
             "llm_calls": 0,
         }
@@ -368,7 +368,7 @@ class RouteEndpointAgentTests(unittest.TestCase):
                 "needs_itinerary": True,
                 "currency_code": "EUR",
                 "arrival_city": "Lisbon",
-                "departure_city": "Porto",
+                "return_city": "Porto",
             },
             "flight_data": {"return_city": "Porto"},
         }

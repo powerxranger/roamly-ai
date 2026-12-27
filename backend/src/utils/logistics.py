@@ -33,11 +33,11 @@ def route_constraint(
     destination: str | None = None,
     *,
     arrival_city: str | None = None,
-    departure_city: str | None = None,
+    return_city: str | None = None,
 ) -> str:
     """Prompt clause pinning the first stay to the arrival city and the last to the flight-home city."""
     start = str(arrival_city or "").strip()
-    end = str(departure_city or "").strip()
+    end = str(return_city or "").strip()
     if not start and not end:
         start = first_destination_city(destination)
     if start and end and _fold(start) == _fold(end):
@@ -87,7 +87,7 @@ def align_hotels_to_route(
     hotel_data: list[dict[str, Any]] | None,
     *,
     arrival_city: str | None = None,
-    departure_city: str | None = None,
+    return_city: str | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
     """Order multi-city stays to start at the arrival city and end at the flight-home city.
 
@@ -114,7 +114,7 @@ def align_hotels_to_route(
             reordered = True
 
     stays = _stay_indices()
-    end = str(departure_city or "").strip()
+    end = str(return_city or "").strip()
     if end and not hotel_matches_city(hotels[stays[-1]], end):
         matches = [i for i in stays if hotel_matches_city(hotels[i], end)]
         if matches and matches[0] != stays[0]:

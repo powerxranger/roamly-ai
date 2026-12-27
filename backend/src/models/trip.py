@@ -31,11 +31,11 @@ class Intent(BaseModel):
     )
     arrival_city: Optional[str] = Field(
         default=None,
-        description="City where the traveler first arrives on this trip (e.g. 'Lisbon' for a Lisbon-to-Porto route, 'Bangkok' for Bangkok, Phuket & Koh Lanta, or the single destination city).",
+        description="City where the trip starts (e.g. 'Lisbon' for Lisbon-to-Porto, 'Bangkok' for Bangkok, Phuket & Koh Lanta, or the single destination city).",
     )
-    departure_city: Optional[str] = Field(
+    return_city: Optional[str] = Field(
         default=None,
-        description="City from which the traveler flies home at the end of the trip, with a practical commercial airport (e.g. 'Porto' for Lisbon-to-Porto, 'Phuket' for Bangkok, Phuket & Koh Lanta, or the single destination city for round trips).",
+        description="Last city of the trip where the traveler flies home from, with a practical commercial airport (e.g. 'Porto' for Lisbon-to-Porto, 'Phuket' for Bangkok, Phuket & Koh Lanta, or the destination city for round trips).",
     )
     primary_city: str = Field(
         default="",
@@ -125,7 +125,7 @@ class Intent(BaseModel):
         code = str(v).strip().upper()
         return code if len(code) == 3 and code.isalpha() else None
 
-    @field_validator("arrival_city", "departure_city", mode="before")
+    @field_validator("arrival_city", "return_city", mode="before")
     @classmethod
     def coerce_route_cities(cls, v):
         if v is None:

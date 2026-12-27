@@ -7,7 +7,7 @@ Existing Trip State:
 - Established Destination: {existing_destination}
 - Established Origin: {existing_origin}
 - Established Arrival City: {existing_arrival}
-- Established Departure City: {existing_departure}
+- Established Return City: {existing_return}
 - Existing Flights Planned: {has_flights}
 - Existing Hotels Planned: {has_hotels}
 - Existing Itinerary Planned: {has_itinerary}
@@ -51,10 +51,10 @@ Instructions:
    - For 'question', extract a destination only when the question itself names a concrete place; otherwise keep the established destination or leave it empty.
 
 4. Extract origin as the departure city if specified by the user (e.g. 'Delhi' from 'delhi to bangalore', 'Mumbai' from 'trip from Mumbai to Goa', 'San Francisco' from 'I will be flying from San Francisco'). If the user indicates they live at the destination or are already located there, set origin to the destination city (e.g. 'Boston (Local)' or 'Tokyo'). Keep established origin unless user changes it. Leave null if no departure city was provided.
-4b. Set arrival_city and departure_city for the trip's route so flights, hotels, and itinerary stay aligned:
+4b. Set arrival_city and return_city for the trip's route so flights, hotels, and itinerary stay aligned:
    - arrival_city: the city where the trip starts (e.g. 'Lisbon' for a 'Lisbon and Porto' trip, 'Bangkok' for 'Bangkok, Phuket, and Koh Lanta', or the single destination city).
-   - departure_city: the city from which the traveler flies home at the end of the trip. It must be a city with a practical commercial airport: for round trips and single-city trips it matches arrival_city; for multi-city routes use the final city with an airport or its nearest gateway (e.g. 'Porto' for Lisbon and Porto; 'Phuket' or 'Krabi' for Bangkok, Phuket, and Koh Lanta — never a city without an airport when a gateway is nearby).
-   - Keep the established arrival_city and departure_city on follow-ups and edits unless the user changes the main destination or route.
+   - return_city: the last city of the trip, where the traveler flies home from. It must be a city with a practical commercial airport: for round trips and single-city trips it matches arrival_city; for multi-city routes use the final city with an airport or its nearest gateway (e.g. 'Porto' for Lisbon and Porto; 'Phuket' or 'Krabi' for Bangkok, Phuket, and Koh Lanta — never a city without an airport when a gateway is nearby).
+   - Keep the established arrival_city and return_city on follow-ups and edits unless the user changes the main destination or route.
    - Leave both null when no planning is involved (off_topic or question), unless the destination city is clear.
 
 5. Extract primary_city as the single main municipality for weather lookups (e.g. 'Tokyo' if destination is 'Tokyo & Kyoto, Japan', 'Bangalore' if destination is 'Bangalore').

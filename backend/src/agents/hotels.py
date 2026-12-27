@@ -31,11 +31,11 @@ async def find_hotels(state: TripState):
         stay_preferences = f"{refinement}. Traveler request: {query}"
     currency = resolve_currency(intent.get("currency_code"), query=query)
     arrival_city = str(intent.get("arrival_city") or "").strip()
-    departure_city = str(intent.get("departure_city") or "").strip()
+    return_city = str(intent.get("return_city") or "").strip()
     route_text = route_constraint(
         destination,
         arrival_city=arrival_city or None,
-        departure_city=departure_city or None,
+        return_city=return_city or None,
     )
 
     duration_days = intent.get("duration_days")
@@ -81,12 +81,12 @@ async def find_hotels(state: TripState):
         hotel_dicts, reordered = align_hotels_to_route(
             [h.model_dump() for h in result.hotels],
             arrival_city=arrival_city or None,
-            departure_city=departure_city or None,
+            return_city=return_city or None,
         )
         if reordered:
             print(
                 "[Hotels] Reordered stays to match route endpoints "
-                f"({arrival_city or '?'} -> {departure_city or '?'})."
+                f"({arrival_city or '?'} -> {return_city or '?'})."
             )
         hotels = [Hotel(**h) for h in hotel_dicts]
 

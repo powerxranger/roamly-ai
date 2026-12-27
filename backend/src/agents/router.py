@@ -84,7 +84,7 @@ async def classify_intent(state: TripState) -> dict:
     existing_origin = _valid_place(state.get("origin"))
     existing_intent = state.get("intent") or {}
     existing_arrival = str(existing_intent.get("arrival_city") or "").strip()
-    existing_departure = str(existing_intent.get("departure_city") or "").strip()
+    existing_return = str(existing_intent.get("return_city") or "").strip()
     has_flights = bool(state.get("flights"))
     has_hotels = bool(state.get("hotels"))
     has_itinerary = bool(state.get("itinerary_text"))
@@ -97,7 +97,7 @@ async def classify_intent(state: TripState) -> dict:
         existing_destination=existing_dest or "None (New Session)",
         existing_origin=existing_origin or "None",
         existing_arrival=existing_arrival or "None",
-        existing_departure=existing_departure or "None",
+        existing_return=existing_return or "None",
         has_flights="Yes" if has_flights else "No",
         has_hotels="Yes" if has_hotels else "No",
         has_itinerary="Yes" if has_itinerary else "No",

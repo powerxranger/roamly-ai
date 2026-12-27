@@ -30,11 +30,11 @@ async def find_flights(state: TripState):
         transit_preferences = f"{refinement}. Traveler request: {query}"
     currency = resolve_currency(intent.get("currency_code"), query=query)
     arrival_city = str(intent.get("arrival_city") or "").strip()
-    departure_city = str(intent.get("departure_city") or "").strip()
-    if arrival_city or departure_city:
+    return_city = str(intent.get("return_city") or "").strip()
+    if arrival_city or return_city:
         route_context = (
             f"The trip starts in {arrival_city or destination} and the traveler flies home "
-            f"from {departure_city or arrival_city or destination}. Use the arrival city "
+            f"from {return_city or arrival_city or destination}. Use the arrival city "
             "for the inbound airport and the flight-home city for the return airport."
         )
     else:
@@ -98,9 +98,9 @@ async def find_flights(state: TripState):
             flight_info.origin_to_airport_transit = None
             flight_info.airport_to_destination_transit = None
             flight_info.return_city = None
-        elif departure_city:
+        elif return_city:
             # The router already pinned the flight-home city for hotels/itinerary.
-            flight_info.return_city = departure_city
+            flight_info.return_city = return_city
 
     except Exception as e:
         if existing_model and intent_type != "new_trip":
