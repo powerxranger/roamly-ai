@@ -110,7 +110,10 @@ class RouteConstraintTests(unittest.TestCase):
 
     def test_constraint_falls_back_to_leading_destination_city(self):
         text = route_constraint("Rome, Italy")
-        self.assertIn("treat rome as the trip's main endpoint", text.lower())
+        self.assertIn("The trip starts in Rome.", text)
+        self.assertIn("flight-home city", text)
+        self.assertIn("never finish at an earlier side base", text)
+        self.assertIn("final destination city", route_constraint(""))
 
     def test_prompts_carry_route_constraints(self):
         self.assertIn("Route Endpoints: {route_context}", FLIGHTS_PROMPT)

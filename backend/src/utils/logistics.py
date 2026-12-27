@@ -40,6 +40,11 @@ def route_constraint(
     end = str(return_city or "").strip()
     if not start and not end:
         start = first_destination_city(destination)
+    if not start and not end:
+        return (
+            "Start the trip in the first destination city and end in the final destination "
+            "city (the flight-home city); never finish at an earlier side base."
+        )
     if start and end and _fold(start) == _fold(end):
         return (
             f"The trip starts and ends in {end}. Order the overnight bases so the first "
@@ -54,11 +59,16 @@ def route_constraint(
             f"bases, end in the closest final base and name the departure-day transfer to "
             f"{end}'s airport."
         )
-    city = end or start
+    if start:
+        return (
+            f"The trip starts in {start}. End the final overnight base at the trip's last "
+            "city (the flight-home city); never finish at an earlier side base or backtrack "
+            "on departure day."
+        )
     return (
-        f"Treat {city} as the trip's main endpoint: order the overnight bases so the "
-        f"trip starts there and ends there or within about 2 hours of its airport, "
-        "never at an earlier side base."
+        f"The traveler flies home from {end}. If {end} is one of the trip's bases, make "
+        f"the last overnight stay {end}; otherwise end in the closest final base and name "
+        f"the departure-day transfer to {end}'s airport."
     )
 
 
