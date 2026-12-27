@@ -103,7 +103,8 @@ def align_hotels_to_route(
 
     Only reorders when the named city is already one of the stays (matched by
     city or location); night counts stay as emitted. A round-trip hub (arrival
-    city == departure city and already the first stay) is left in place.
+    city == return city) is never moved to the front; if it is already the first
+    or last stay, the order is left alone so the hub can anchor the departure.
     """
     hotels = list(hotel_data or [])
 
@@ -116,7 +117,10 @@ def align_hotels_to_route(
     reordered = False
 
     start = str(arrival_city or "").strip()
-    if start and not hotel_matches_city(hotels[stays[0]], start):
+    end = str(return_city or "").strip()
+    is_round_trip_hub = bool(start and end and _fold(start) == _fold(end))
+
+    if start and not is_round_trip_hub and not hotel_matches_city(hotels[stays[0]], start):
         matches = [i for i in stays if hotel_matches_city(hotels[i], start)]
         if matches:
             moved = hotels.pop(matches[0])
@@ -124,7 +128,6 @@ def align_hotels_to_route(
             reordered = True
 
     stays = _stay_indices()
-    end = str(return_city or "").strip()
     if end and not hotel_matches_city(hotels[stays[-1]], end):
         matches = [i for i in stays if hotel_matches_city(hotels[i], end)]
         if matches and matches[0] != stays[0]:

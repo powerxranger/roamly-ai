@@ -179,6 +179,18 @@ class HotelAlignmentTests(unittest.TestCase):
         self.assertFalse(reordered)
         self.assertEqual([h["city"] for h in aligned], ["Tokyo", "Kyoto"])
 
+    def test_round_trip_hub_last_stay_is_preserved(self):
+        hotels = [
+            _stay("Vik", "Vík", 1),
+            _stay("Hveragerdi", "Hveragerði", 1),
+            _stay("Reykjavik", "Reykjavik", 1),
+        ]
+        aligned, reordered = align_hotels_to_route(
+            hotels, arrival_city="Reykjavik", return_city="Reykjavik"
+        )
+        self.assertFalse(reordered)
+        self.assertEqual([h["city"] for h in aligned], ["Vík", "Hveragerði", "Reykjavik"])
+
     def test_unknown_cities_are_unchanged(self):
         hotels = [_stay("Tokyo", "Tokyo", 3), _stay("Kyoto", "Kyoto", 3)]
         aligned, reordered = align_hotels_to_route(

@@ -30,6 +30,38 @@ def _resolve_plan_destination(*candidates: str | None) -> str:
     return ""
 
 
+def _existing_itinerary_context(
+    existing_model,
+    existing_plan,
+    history,
+    *,
+    max_chars: int = 3200,
+) -> str:
+    """Compact view of the prior itinerary and original requests for edit turns."""
+    lines: list[str] = []
+    requests = [str(item).strip() for item in (history or []) if str(item).strip()]
+    if requests:
+        lines.append("Traveler requests so far: " + " | ".join(requests[-3:]))
+    if isinstance(existing_plan, dict) and existing_plan.get("overview_summary"):
+        lines.append(f"Existing overview: {existing_plan.get('overview_summary')}")
+    for day in existing_model or []:
+        if not isinstance(day, dict):
+            continue
+        title = str(day.get("title") or "").strip()
+        parts = [
+            str(day.get(key) or "").strip()[:240]
+            for key in ("morning", "afternoon", "evening")
+            if str(day.get(key) or "").strip()
+        ]
+        detail = " | ".join(parts)
+        lines.append(
+            f"Day {day.get('day_number', '?')}: {title}"
+            + (f" — {detail}" if detail else "")
+        )
+    text = "\n".join(lines)
+    return text[:max_chars].rstrip() + ("…" if len(text) > max_chars else "")
+
+
 async def plan_itinerary(state: TripState):
     intent = state.get("intent") or {}
     intent_type = intent.get("intent_type", "new_trip")
@@ -87,9 +119,21 @@ async def plan_itinerary(state: TripState):
 
         refinement_context = ""
         if existing_model and intent.get("refinement_summary"):
-            refinement_context = f"The user requested this specific refinement: '{intent.get('refinement_summary')}'. Incorporate this while preserving unaffected days."
+            refinement_context = (
+                f"The user requested this specific refinement: "
+                f"'{intent.get('refinement_summary')}'. Incorporate this while preserving "
+                "unaffected days and the traveler's original stated interests from the "
+                "Existing Itinerary."
+            )
         elif intent.get("refinement_summary"):
             refinement_context = f"Traveler style, companions, and preferences: '{intent.get('refinement_summary')}'. Tailor daily pace, activities, and dining accordingly."
+
+        if existing_model or existing_plan:
+            existing_context = _existing_itinerary_context(
+                existing_model, existing_plan, state.get("history")
+            )
+        else:
+            existing_context = "No prior itinerary (new trip)."
 
         currency = resolve_currency(
             intent.get("currency_code"), query=state.get("query", "")
@@ -119,6 +163,7 @@ async def plan_itinerary(state: TripState):
                 weather=state.get("weather", "") or "Seasonal climate.",
                 currency_rule=currency_rule(currency),
                 route_constraint=route_text,
+                existing_context=existing_context,
                 refinement_context=refinement_context or "Initial planning.",
             )
 
