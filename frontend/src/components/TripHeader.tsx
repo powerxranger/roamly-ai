@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import {
-  Copy,
   Check,
   Link2,
   Printer,
@@ -10,28 +9,23 @@ import {
   MapPin,
   ArrowUpRight
 } from 'lucide-react';
-import { DestinationImage, ParsedTripPlan, TravelSuccessResponse } from '../types';
+import { DestinationImage, ParsedTripPlan } from '../types';
 import { buildPlanBookingLinks } from '../utils/bookingLinks';
 import { PlaceImage } from './PlaceImage';
 
 interface TripHeaderProps {
   plan: ParsedTripPlan;
-  rawResponse: TravelSuccessResponse;
   onShare?: () => Promise<string>;
   onManageSharing?: () => void;
-  showCopy?: boolean;
   heroImage?: DestinationImage | null;
 }
 
 export const TripHeader: React.FC<TripHeaderProps> = ({
   plan,
-  rawResponse,
   onShare,
   onManageSharing,
-  showCopy = true,
   heroImage,
 }) => {
-  const [copied, setCopied] = useState(false);
   const [shareStatus, setShareStatus] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle');
   const shareResetTimerRef = useRef<number | undefined>(undefined);
 
@@ -51,35 +45,6 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
     originLabel.toLowerCase() !== destinationLabel.toLowerCase() &&
     !destinationLabel.toLowerCase().startsWith(`${originLabel.toLowerCase()} to `);
   const titleText = destinationLabel || (showOrigin ? originLabel : 'Your trip');
-
-  const buildBookingSection = (title: string, links: { provider: string; url: string }[]) =>
-    links.length > 0
-      ? `## ${title}\n${links.map((link) => `- [${link.provider}](${link.url})`).join('\n')}\n\n`
-      : '';
-
-  const buildPlanText = () =>
-    `# Travel Plan: ${plan.destinationTitle}\n\n` +
-    `**Duration**: ${plan.durationLabel}\n` +
-    (plan.travelDates ? `**Travel Dates**: ${plan.travelDates}\n` : '') +
-    (plan.estimatedBudget ? `**Estimated Budget**: ${plan.estimatedBudget}\n\n` : '\n') +
-    `## Overview\n${rawResponse.answer}\n\n` +
-    `## Day-by-Day Itinerary\n${rawResponse.itinerary}\n\n` +
-    `## Flights\n${rawResponse.flight_results}\n\n` +
-    `## Accommodations\n${rawResponse.hotel_results}\n\n` +
-    `## Weather & Advice\n${rawResponse.weather_results}\n\n` +
-    buildBookingSection('Booking Links: Flights', flightBookingLinks) +
-    buildBookingSection('Booking Links: Stays', stayBookingLinks) +
-    `---\nCreated by Roamly`;
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(buildPlanText());
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // fallback
-    }
-  };
 
   const handlePrint = () => {
     const previousTitle = document.title;
@@ -202,31 +167,6 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             </a>
           )}
 
-          {showCopy && (
-            <>
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="flex grow basis-[calc(50%-0.3125rem)] items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30"
-              >
-                {copied ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-forest" />
-                    <span className="text-forest">Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5 text-muted" />
-                    <span>Copy plan</span>
-                  </>
-                )}
-              </button>
-              <span className="sr-only" role="status" aria-live="polite">
-                {copied ? 'Trip plan copied to clipboard' : ''}
-              </span>
-            </>
-          )}
-
           {onShare && (
             <>
               <button
@@ -261,18 +201,6 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             </>
           )}
 
-          {onManageSharing && (
-            <button
-              type="button"
-              onClick={onManageSharing}
-              title="Copy or revoke shared links for this trip"
-              className="flex grow basis-[calc(50%-0.3125rem)] items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30"
-            >
-              <Link2 aria-hidden="true" className="h-3.5 w-3.5 text-terracotta" />
-              <span className="whitespace-nowrap">Manage links</span>
-            </button>
-          )}
-
           <button
             type="button"
             onClick={handlePrint}
@@ -282,6 +210,18 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             <Printer aria-hidden="true" className="h-3.5 w-3.5" />
             <span className="whitespace-nowrap">Save as PDF</span>
           </button>
+
+          {onManageSharing && (
+            <button
+              type="button"
+              onClick={onManageSharing}
+              title="Copy or revoke shared links for this trip"
+              className="flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-muted transition hover:text-terracotta"
+            >
+              <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>Manage shared links</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -134,7 +134,6 @@ export const SharedTripPage: React.FC<SharedTripPageProps> = ({ token }) => {
           query={query}
           baseQuery={query}
           shareEnabled={false}
-          readOnly
           heroImage={heroImage}
         />
       </main>
