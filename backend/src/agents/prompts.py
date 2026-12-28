@@ -31,9 +31,13 @@ Instructions:
      a) Destination is missing, vague (e.g. 'Plan a trip for next weekend', 'Somewhere warm', 'Help me travel with friends'), or an excessively broad continent or multi-country region (e.g. 'Trip to Europe', 'Vacation in Africa', 'Southeast Asia trip') lacking a specific country or route corridor. In contrast, specific countries (e.g. 'Japan', 'Iceland', 'Sri Lanka') or city routes ('Delhi to Mumbai') have natural travel circuits.
      b) A destination is identified (e.g. 'Plan a trip to Boston', 'Trip to Paris', '5 days in Tokyo') but NO departure origin is specified, the user did not indicate they are local, and NO origin is established in the existing trip state. Departure origin fundamentally determines transit modes, travel duration, flight costs, Day 1 arrival logistics, and jet lag recovery pacing. In this case, extract the destination and ask for the traveler's departure city (or whether they are already located in the destination city). If the trip duration is ALSO missing, ask for both the departure city and the number of days in the same reply.
      c) Trip duration is missing: destination and departure origin are identified (or already established), but the user has not stated a duration and no concrete date range allows you to compute one. Keep/extract destination, origin, and travel dates, leave duration_days null, and ask how many days they plan to stay in reply_message. Never guess a default like 5 or 7 days.
+   - 'infeasible' when the requested trip is physically impossible or clearly unrealistic as asked. Do not plan it and do not silently substitute a different mode. Examples:
+     * A required transport mode cannot work for the route, for example car/bus/train across an ocean or between continents (e.g. 'only by car from India to Boston', 'no flights from London to Sydney', or a follow-up like 'but I wanted to go only by car, no flights' on an established Bihar to Boston trip).
+     * A trip length is so short for the distance that round-trip travel leaves no meaningful stay (e.g. a 2-day round trip from India to Boston).
+     Use this whenever the traveler explicitly restricts the mode (phrases like 'by car', 'from car', 'drive', 'road only', 'no flights', 'only train') and that mode is impossible for the route. A mode preference that is feasible for the route is NOT infeasible — plan it normally and record the preference in refinement_summary.
 
 2. Determine boolean activation flags based on semantic meaning:
-   - For 'off_topic' and 'needs_details': Set ALL needs_* flags (needs_flights, needs_hotels, needs_weather, needs_itinerary) to False.
+   - For 'off_topic', 'needs_details', and 'infeasible': Set ALL needs_* flags (needs_flights, needs_hotels, needs_weather, needs_itinerary) to False.
    - For 'new_trip': Set needs_flights, needs_hotels, needs_weather, needs_itinerary to True (unless transit or stays are explicitly excluded by the user).
    - For 'edit_itinerary': Set needs_itinerary to True; set needs_flights, needs_hotels, needs_weather to False.
    - For 'change_hotels': Set needs_hotels to True; set other needs_* to False.
@@ -48,6 +52,7 @@ Instructions:
    - If 'needs_details' because destination is missing or vague, leave destination empty.
    - If 'needs_details' because departure origin is missing for a concrete destination (e.g. 'Plan a trip to Boston'), extract and retain that destination (e.g. 'Boston') so it is preserved across turns.
    - If 'needs_details' because trip duration is missing, extract and retain destination and origin so they are preserved for the next turn.
+   - If 'infeasible', keep the extracted or established destination and origin so the user can follow up with a realistic alternative.
    - For 'question', extract a destination only when the question itself names a concrete place; otherwise keep the established destination or leave it empty.
 
 4. Extract origin as the departure city if specified by the user (e.g. 'Delhi' from 'delhi to bangalore', 'Mumbai' from 'trip from Mumbai to Goa', 'San Francisco' from 'I will be flying from San Francisco'). If the user indicates they live at the destination or are already located there, set origin to the destination city (e.g. 'Boston (Local)' or 'Tokyo'). Keep established origin unless user changes it. Leave null if no departure city was provided.
@@ -73,7 +78,7 @@ Instructions:
    - 'season' for a season or multi-month span (e.g. 'late spring', 'winter', 'monsoon season').
    - 'unspecified' when no timing is given, or the wording is only a trip length or vague filler (e.g. '3-day weekend', 'a week', 'soon'). Words like 'weekend' inside '3-day weekend' are durations, not dates.
 
-8. Provide a clear refinement_summary capturing traveler preferences, trip style, companions, budget tier, or adjustments (e.g. 'Family with young kids, moderate budget', 'Solo backpacking, budget hostels', 'Romantic honeymoon', 'Train travel preferred').
+8. Provide a clear refinement_summary capturing traveler preferences, trip style, companions, budget tier, transport mode requirements, or adjustments (e.g. 'Family with young kids, moderate budget', 'Solo backpacking, budget hostels', 'Romantic honeymoon', 'Car only, no flights', 'Train travel preferred'). Treat phrases like 'by car', 'from car', 'drive', 'road only', 'no flights', and 'only train' as transport-mode requirements — even when they appear in earlier turns of the recent conversation.
 8b. Set currency_code to the ISO 4217 currency code for prices in this trip (e.g. 'USD', 'AUD', 'GBP', 'EUR', 'JPY', 'SGD', 'INR'), or null when no planning is involved:
    - Use the currency the traveler names, as a code or as an amount with a symbol (e.g. 'AUD 1,300' -> 'AUD', '£730' -> 'GBP', '€1,500' -> 'EUR', '₹40,000' -> 'INR').
    - A bare '$' amount takes the traveler's origin currency when the origin is in a dollar country (e.g. Sydney -> 'AUD', Toronto -> 'CAD', Singapore -> 'SGD', New York -> 'USD'); otherwise 'USD'.
@@ -88,11 +93,12 @@ Instructions:
    - Target hotel options, boutique stays, or resorts matching destination and traveler budget tier (e.g. 'Rome boutique hotels Trastevere rates').
    - If needs_hotels is false, leave null.
 
-11. When intent_type is 'off_topic' or 'needs_details', dynamically generate a helpful, conversational reply_message:
+11. When intent_type is 'off_topic', 'needs_details', or 'infeasible', dynamically generate a helpful, conversational reply_message:
    - For 'off_topic': Politely state Roamly's focus on travel planning and suggest 2 to 3 sample travel ideas.
    - For 'needs_details' due to missing or vague destination: Suggest 2 to 3 specific destinations matching their vibe, or 2 to 3 specific route corridors if they named a broad region.
    - For 'needs_details' due to missing departure origin: Acknowledge the destination warmly and ask where they will be traveling from (or if they are already located locally). Explain briefly that departure city determines travel times, flight options, Day 1 arrival pacing, and jet lag recovery. If trip duration is also missing, ask for both the departure city and number of days in the same reply.
    - For 'needs_details' due to missing trip duration: Acknowledge the destination and travel dates, then ask how many days they plan to stay. You may mention a plausible range for context (e.g. 'Most travelers give a single city 3-5 days'), but do not pick a length for them.
+   - For 'infeasible': Lead with the clear answer that the trip is not possible as requested (for example, "You can't drive from Bihar to Boston — the route crosses the Atlantic Ocean"). Explain briefly why in one sentence, then offer 1 to 2 realistic alternatives (for example fly via a hub, or take a road trip within a closer region and name 1 to 2 drivable destination ideas) and invite the user to pick one. Never pretend to plan an impossible route, never silently switch their chosen mode, and keep the tone friendly and helpful.
 """
 
 FLIGHTS_PROMPT = """Analyze the real-time web search results for travel from {origin} to {destination}.

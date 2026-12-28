@@ -179,6 +179,18 @@ async def classify_intent(state: TripState) -> dict:
             updates["origin"] = None
         intent_dict.update(updates)
 
+    if intent.intent_type == "infeasible":
+        # Never fan out to research agents for an impossible request.
+        intent_dict.update(
+            {
+                "intent_type": "infeasible",
+                "needs_flights": False,
+                "needs_hotels": False,
+                "needs_weather": False,
+                "needs_itinerary": False,
+            }
+        )
+
     return {
         "intent": intent_dict,
         "destination": final_destination,
