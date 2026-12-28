@@ -11,7 +11,7 @@ from src.config.settings import (
 )
 from src.graph.state import TripState
 from src.models.trip import Itinerary, ItineraryDay
-from src.utils.budget import reconcile_budget_line
+from src.utils.budget import format_budget
 from src.utils.currency import (
     currency_rule,
     normalize_budget_currency,
@@ -211,7 +211,14 @@ async def plan_itinerary(state: TripState):
             days = result.days
             rationale = result.duration_rationale
             summary = result.summary
-            estimated_budget = normalize_budget_currency(
+            structured_budget = format_budget(
+                [item.model_dump() for item in (result.budget_items or [])],
+                basis=result.budget_basis,
+                currency=currency,
+                hotel_data=state.get("hotel_data"),
+                total_nights=max(len(days) - 1, 0),
+            )
+            estimated_budget = structured_budget or normalize_budget_currency(
                 result.estimated_budget, currency_hint=currency
             )
             recommendations = result.recommendations
@@ -246,11 +253,6 @@ async def plan_itinerary(state: TripState):
     )
 
     model_dicts = [d.model_dump() for d in days]
-    estimated_budget = reconcile_budget_line(
-        estimated_budget,
-        state.get("hotel_data"),
-        total_nights=max(len(days) - 1, 0),
-    )
 
     header_text = f"**Duration**: {len(days)} Days"
     if rationale:

@@ -1,9 +1,9 @@
-"""Deterministic reconciliation for the compact itemized budget line.
+"""Deterministic budget assembly from structured budget items.
 
-LLMs are good at choosing budget components but unreliable at summing them and
-at keeping the stays line in sync with the listed hotel rates. This helper
-recomputes stays from the selected hotel list, refreshes the total, and leaves
-unparseable budget strings untouched.
+The itinerary agent emits structured budget items (category, label, amount)
+instead of relying on prose parsing. This helper replaces the lodging amount
+with the deterministic sum of nights x listed hotel midpoint rates and formats
+the one-line budget with a total that equals the sum of its components.
 """
 
 from __future__ import annotations
@@ -11,24 +11,15 @@ from __future__ import annotations
 import re
 from typing import Any
 
-NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
-STAY_LABEL_RE = re.compile(r"\b(stay|stays|hotel|hotels|lodging|accommodation|accommodations)\b", re.I)
+from src.utils.currency import SYMBOL_FOR_CODE
 
-
-def _number(text: str) -> float | None:
-    match = NUMBER_RE.search(str(text or ""))
-    if not match:
-        return None
-    try:
-        return float(match.group(0).replace(",", ""))
-    except ValueError:
-        return None
+_NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
 def _midpoint_rate(price_range: Any) -> float | None:
     numbers = [
         float(value.replace(",", ""))
-        for value in NUMBER_RE.findall(str(price_range or ""))
+        for value in _NUMBER_RE.findall(str(price_range or ""))
     ]
     if not numbers:
         return None
@@ -85,62 +76,80 @@ def _stay_total(
     return rate * total_nights
 
 
-def reconcile_budget_line(
-    estimated_budget: str | None,
-    hotel_data: list[dict[str, Any]] | None,
+def budget_marker(currency: str | None) -> str:
+    """Currency prefix used in the budget line, e.g. '$', '₹', 'AUD '."""
+    code = str(currency or "USD").strip().upper()
+    if code == "USD":
+        return "$"
+    if code in SYMBOL_FOR_CODE:
+        return SYMBOL_FOR_CODE[code]
+    return f"{code} "
+
+
+def format_budget(
+    items: list[dict[str, Any]] | None,
     *,
+    basis: str | None = None,
+    currency: str | None = None,
+    hotel_data: list[dict[str, Any]] | None = None,
     total_nights: int | None = None,
 ) -> str | None:
-    """Recompute the stays component and total from the listed hotel rates.
+    """Format a reconciled one-line budget from structured items.
 
-    Returns the original string when it is not a parseable itemized budget or
-    when no hotel rate can be read.
+    Returns None when no structured items are supplied so callers can fall back
+    to the model's estimated_budget string.
     """
-    text = str(estimated_budget or "").strip()
-    if not text or "=" not in text or " + " not in text:
-        return estimated_budget
-
-    left, right = text.split("=", 1)
-    parts = [part.strip() for part in right.split(" + ") if part.strip()]
-    if len(parts) < 2:
-        return estimated_budget
+    normalized: list[dict[str, Any]] = []
+    for item in items or []:
+        if hasattr(item, "model_dump"):
+            item = item.model_dump()
+        if not isinstance(item, dict):
+            continue
+        category = str(item.get("category") or "other").strip().lower()
+        label = str(item.get("label") or "").strip()
+        try:
+            amount = float(item.get("amount"))
+        except (TypeError, ValueError):
+            return None
+        normalized.append(
+            {
+                "category": category,
+                "label": label or category.replace("_", " "),
+                "amount": max(amount, 0.0),
+            }
+        )
+    if not normalized:
+        return None
 
     stay_total = _stay_total(hotel_data, total_nights)
-    if stay_total is None:
-        return estimated_budget
+    if stay_total is not None:
+        stay_indices = [
+            index
+            for index, item in enumerate(normalized)
+            if item["category"] == "stays"
+        ]
+        if stay_indices:
+            first = stay_indices[0]
+            normalized[first]["amount"] = round(stay_total, 2)
+            normalized = [
+                item
+                for index, item in enumerate(normalized)
+                if index == first or item["category"] != "stays"
+            ]
+        else:
+            normalized.append(
+                {"category": "stays", "label": "stays", "amount": round(stay_total, 2)}
+            )
 
-    stay_index = next(
-        (index for index, part in enumerate(parts) if STAY_LABEL_RE.search(part)),
-        None,
+    total = round(sum(item["amount"] for item in normalized), 2)
+    marker = budget_marker(currency)
+    indian = str(currency or "").strip().upper() == "INR"
+    basis_text = str(basis or "Total").strip().rstrip(":") or "Total"
+    parts = [
+        f"{item['label']} {marker}{_format_amount(item['amount'], indian=indian)}"
+        for item in normalized
+    ]
+    return (
+        f"{basis_text}: {marker}{_format_amount(total, indian=indian)} = "
+        + " + ".join(parts)
     )
-    if stay_index is None:
-        return estimated_budget
-
-    indian = "₹" in left or "₹" in right or "INR" in left.upper() or "INR" in right.upper()
-    values: list[float] = []
-    rebuilt_parts: list[str] = []
-    for index, part in enumerate(parts):
-        base = re.sub(r"\s*\([^)]*\)", "", part).strip()
-        match = NUMBER_RE.search(base)
-        if index == stay_index:
-            amount = round(stay_total, 2)
-            label_match = NUMBER_RE.search(base)
-            prefix = base[: label_match.start()].strip() if label_match else "stays"
-            separator = "" if prefix.endswith(("$", "£", "€", "₹")) else " "
-            rebuilt = f"{prefix}{separator}{_format_amount(amount, indian=indian)}".strip()
-            values.append(amount)
-            rebuilt_parts.append(rebuilt)
-            continue
-        if not match:
-            return estimated_budget
-        amount = float(match.group(0).replace(",", ""))
-        values.append(amount)
-        rebuilt_parts.append(part)
-
-    total = round(sum(values), 2)
-    left_numbers = list(NUMBER_RE.finditer(left))
-    if not left_numbers:
-        return estimated_budget
-    last = left_numbers[-1]
-    rebuilt_left = left[: last.start()] + _format_amount(total, indian=indian) + left[last.end() :]
-    return f"{rebuilt_left.strip()} = {' + '.join(rebuilt_parts)}"

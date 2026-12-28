@@ -437,6 +437,42 @@ class ItineraryDay(BaseModel):
         return [] if v is None else v
 
 
+class BudgetItem(BaseModel):
+    """One component of the itinerary's itemized budget."""
+
+    category: Literal[
+        "transport",
+        "stays",
+        "food",
+        "local_transport",
+        "activities",
+        "buffer",
+        "other",
+    ] = Field(description="Budget component type; lodging must use 'stays'.")
+    label: str = Field(description="Short human label, e.g. 'flights', 'stays', 'food', 'buffer'.")
+    amount: float = Field(ge=0, description="Component amount in the trip currency on the budget basis.")
+    currency: Optional[str] = Field(
+        default=None,
+        description="Optional ISO currency code for this item; the system enforces the trip currency.",
+    )
+
+    @field_validator("label", mode="before")
+    @classmethod
+    def coerce_label(cls, v):
+        return "" if v is None else str(v).strip()
+
+    @field_validator("amount", mode="before")
+    @classmethod
+    def coerce_amount(cls, v):
+        if isinstance(v, str):
+            cleaned = v.replace(",", "").strip()
+            try:
+                return float(cleaned)
+            except ValueError:
+                return v
+        return v
+
+
 class Itinerary(ImageIntent):
     """Wrapper for Itinerary Agent structured output combining daily schedule and executive synthesis."""
 
@@ -448,6 +484,14 @@ class Itinerary(ImageIntent):
     duration_rationale: Optional[str] = Field(default=None, description="Reasoning for recommended trip duration")
     summary: Optional[str] = Field(default="", description="2 clear paragraphs covering transit, daily highlights, and key activities")
     estimated_budget: Optional[str] = Field(default=None, description="Total estimated budget range per traveler in relevant currency")
+    budget_basis: Optional[str] = Field(
+        default=None,
+        description="Short basis label for the budget, e.g. 'Total for 2 travelers' or 'Per person'.",
+    )
+    budget_items: Optional[list[BudgetItem]] = Field(
+        default_factory=list,
+        description="Itemized budget components in the trip currency; include exactly one 'stays' item.",
+    )
     recommendations: Optional[list[str]] = Field(default_factory=list, description="3 to 4 practical travel tips")
     followup_suggestions: Optional[list[str]] = Field(
         default_factory=list,
@@ -465,7 +509,7 @@ class Itinerary(ImageIntent):
     def coerce_days(cls, v):
         return [] if v is None else v
 
-    @field_validator("recommendations", "followup_suggestions", mode="before")
+    @field_validator("recommendations", "followup_suggestions", "budget_items", mode="before")
     @classmethod
     def coerce_plan_lists(cls, v):
         return [] if v is None else v

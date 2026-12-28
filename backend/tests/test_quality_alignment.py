@@ -15,7 +15,7 @@ from src.agents.itinerary import _overnight_bases_text, plan_itinerary
 from src.agents.prompts import HOTELS_PROMPT, ITINERARY_PROMPT, ROUTER_PROMPT
 from src.agents.router import classify_intent
 from src.models.trip import Hotel, HotelList, Intent, Itinerary, ItineraryDay
-from src.utils.budget import reconcile_budget_line
+from src.utils.budget import format_budget
 
 
 def _hotel_change_intent() -> Intent:
@@ -303,11 +303,19 @@ class BudgetReconciliationTests(unittest.TestCase):
             {"name": "A", "nights": 2, "price_range": "$180 - $250/night"},
             {"name": "B", "nights": 1, "price_range": "$150 - $220/night"},
         ]
-        budget = (
-            "Total for 2: $2,000 = flights $900 + stays $999 "
-            "+ food $300 + buffer $50"
+        items = [
+            {"category": "transport", "label": "flights", "amount": 900},
+            {"category": "stays", "label": "stays", "amount": 999},
+            {"category": "food", "label": "food", "amount": 300},
+            {"category": "buffer", "label": "buffer", "amount": 50},
+        ]
+        result = format_budget(
+            items,
+            basis="Total for 2",
+            currency="USD",
+            hotel_data=hotels,
+            total_nights=3,
         )
-        result = reconcile_budget_line(budget, hotels, total_nights=3)
         # Stays = 2 * 215 + 1 * 185 = 615; total = 900 + 615 + 300 + 50 = 1865.
         self.assertEqual(
             result,
@@ -319,22 +327,42 @@ class BudgetReconciliationTests(unittest.TestCase):
             {"name": "Boutique A", "nights": None, "price_range": "$145 - $190/night"},
             {"name": "Boutique B", "nights": None, "price_range": "$200 - $260/night"},
         ]
-        budget = (
-            "Total for 2: $2,800 = flights $1,000 + stays $500 (4 nights x $125) "
-            "+ food $600 + local transport $120 + museums $160 + buffer $250"
+        items = [
+            {"category": "transport", "label": "flights", "amount": 1000},
+            {"category": "stays", "label": "stays", "amount": 500},
+            {"category": "food", "label": "food", "amount": 600},
+            {"category": "local_transport", "label": "local transport", "amount": 120},
+            {"category": "activities", "label": "museums", "amount": 160},
+            {"category": "buffer", "label": "buffer", "amount": 250},
+        ]
+        result = format_budget(
+            items,
+            basis="Total for 2",
+            currency="USD",
+            hotel_data=hotels,
+            total_nights=4,
         )
-        result = reconcile_budget_line(budget, hotels, total_nights=4)
         self.assertEqual(
             result,
             "Total for 2: $2,800 = flights $1,000 + stays $670 + food $600 "
             "+ local transport $120 + museums $160 + buffer $250",
         )
 
-    def test_total_is_corrected_when_components_do_not_add_up(self):
+    def test_total_always_equals_sum_of_structured_items(self):
         hotels = [{"name": "Inn", "nights": None, "price_range": "$200/night"}]
-        budget = "Total for 2: $1,000 = flights $500 + stays $400 + food $200"
-        result = reconcile_budget_line(budget, hotels, total_nights=2)
-        # Stays = 2 * 200 = 400; components sum to 1100, not 1000.
+        items = [
+            {"category": "transport", "label": "flights", "amount": 500},
+            {"category": "stays", "label": "stays", "amount": 400},
+            {"category": "food", "label": "food", "amount": 200},
+        ]
+        result = format_budget(
+            items,
+            basis="Total for 2",
+            currency="USD",
+            hotel_data=hotels,
+            total_nights=2,
+        )
+        # Stays = 2 * 200 = 400; components sum to 1100.
         self.assertEqual(
             result,
             "Total for 2: $1,100 = flights $500 + stays $400 + food $200",
@@ -342,11 +370,19 @@ class BudgetReconciliationTests(unittest.TestCase):
 
     def test_inr_amounts_keep_indian_grouping(self):
         hotels = [{"name": "Camp", "nights": 7, "price_range": "₹4,500 - ₹6,500/night"}]
-        budget = (
-            "Total for 2: ₹1,05,600 = road trip ₹30,000 + stays ₹45,500 "
-            "+ flight ₹45,000 + buffer ₹1,600"
+        items = [
+            {"category": "transport", "label": "road trip", "amount": 30000},
+            {"category": "stays", "label": "stays", "amount": 45500},
+            {"category": "transport", "label": "flight", "amount": 45000},
+            {"category": "buffer", "label": "buffer", "amount": 1600},
+        ]
+        result = format_budget(
+            items,
+            basis="Total for 2",
+            currency="INR",
+            hotel_data=hotels,
+            total_nights=7,
         )
-        result = reconcile_budget_line(budget, hotels, total_nights=7)
         # Stays = 7 * 5,500 = 38,500; total = 30,000 + 38,500 + 45,000 + 1,600 = 1,15,100.
         self.assertEqual(
             result,
@@ -354,15 +390,45 @@ class BudgetReconciliationTests(unittest.TestCase):
             "+ flight ₹45,000 + buffer ₹1,600",
         )
 
-    def test_untouched_when_budget_is_not_itemized_or_has_no_rates(self):
-        self.assertEqual(
-            reconcile_budget_line("Around $2,000 total", [], total_nights=5),
-            "Around $2,000 total",
+    def test_missing_stays_item_is_appended_and_empty_items_return_none(self):
+        hotels = [{"name": "Inn", "nights": None, "price_range": "$100/night"}]
+        self.assertIsNone(
+            format_budget(
+                [],
+                basis="Total for 2",
+                currency="USD",
+                hotel_data=hotels,
+                total_nights=2,
+            )
         )
-        budget = "Total for 2: $1,000 = flights $500 + stays $400 + food $100"
+        result = format_budget(
+            [{"category": "transport", "label": "flights", "amount": 500}],
+            basis="Total for 2",
+            currency="USD",
+            hotel_data=hotels,
+            total_nights=2,
+        )
         self.assertEqual(
-            reconcile_budget_line(budget, [{"name": "X", "nights": None}], total_nights=2),
-            budget,
+            result,
+            "Total for 2: $700 = flights $500 + stays $200",
+        )
+
+    def test_code_currencies_use_code_marker(self):
+        hotels = [{"name": "Inn", "nights": None, "price_range": "AUD 120 - 180/night"}]
+        items = [
+            {"category": "transport", "label": "flights", "amount": 900},
+            {"category": "stays", "label": "stays", "amount": 100},
+        ]
+        result = format_budget(
+            items,
+            basis="Per person",
+            currency="AUD",
+            hotel_data=hotels,
+            total_nights=2,
+        )
+        self.assertEqual(
+            result,
+            "Per person: AUD 1,200 = flights AUD 900 + stays AUD 300",
         )
 
 
@@ -398,6 +464,8 @@ class QualityPromptGuardTests(unittest.TestCase):
         self.assertIn("Never describe a loop back to the origin", ITINERARY_PROMPT)
         self.assertIn("treat those base cities and night counts as binding", ITINERARY_PROMPT)
         self.assertIn("never average across alternatives", ITINERARY_PROMPT)
+        self.assertIn("structured budget fields", ITINERARY_PROMPT)
+        self.assertIn("category 'stays'", ITINERARY_PROMPT)
 
 
 if __name__ == "__main__":
