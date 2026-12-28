@@ -120,8 +120,8 @@ Travel Evaluation Instructions:
    - Long-Distance & Trans-Continental / Trans-Oceanic Routes:
      * Where travel distance, bodies of water, or geographical terrain make flying the practical choice:
        - If {origin} or {destination} lacks a commercial airport, identify the nearest distinct commercial airports for departure and arrival.
-       - Detail the 3-leg multi-modal journey: ground transfer to departure airport, flight leg between the two distinct airports, and ground transfer to destination.
-       - Set primary_mode to 'Multi-modal' or 'Flight', and route_type to 'Multi-modal Transit'.
+       - Detail the 3-leg journey: ground transfer to departure airport, flight leg between the two distinct airports, and ground transfer to destination.
+       - Set primary_mode to 'Flight' (the dominant mode) and route_type to 'Flight + Ground Transfer'. Describe the combined journey in plain language in mode_summary (e.g. 'Flight to Bagdogra + 4-5 hr drive').
    - Multi-Medium Comparison:
      * For all domestic, land-connected routes, always extract concrete train and road options alongside flights so travelers can compare durations, fares, and convenience.
    - International Routes:
@@ -131,8 +131,9 @@ Search Context:
 {flight_data}
 
 Provide:
-1. route_type: Concise route category (e.g. 'Short Regional Route', 'Domestic Direct Route', 'Connecting Flight Route', or 'Multi-modal Transit').
-2. primary_mode: The single recommended primary mode of transit ('Train', 'Road / Drive', 'Flight', or 'Multi-modal').
+1. route_type: Concise route category (e.g. 'Short Regional Route', 'Domestic Direct Route', 'Connecting Flight Route', or 'Flight + Ground Transfer').
+2. primary_mode: The single dominant recommended mode of transit: 'Flight', 'Train', 'Road / Drive', or 'Local Transit'. Never return 'Multi-modal' as primary_mode; use mode_summary to describe any combined journey.
+2b. mode_summary: Very short plain-language door-to-door summary (max ~8 words, no slash notation, never say 'multi-modal'), e.g. 'Flight to Bagdogra + 4-5 hr drive', 'Flight + taxi to Gangtok', or 'Direct train to Jaipur'. For simple trips return the mode itself (e.g. 'Flight').
 3. mode_recommendation: 2 to 3 practical sentences explaining which mode is best and why, comparing total travel time (including airport buffer), convenience, and cost.
 4. duration: Typical flight duration if flying is viable (e.g. '2h 45m direct'), or null if flying is not recommended or impractical for this distance.
 5. fare_range: Estimated roundtrip economy airfare quoted according to the Currency Rule above (e.g. 'AUD 550 - 1,200', '$450 - $700', or '₹12,000 - ₹18,000'), or null if flying is not viable.

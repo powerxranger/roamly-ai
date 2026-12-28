@@ -27,6 +27,7 @@ export function parseTripResponse(
         destination: data.plan.flights.destination || data.plan.destination_title,
         routeType: data.plan.flights.route_type,
         primaryMode: data.plan.flights.primary_mode,
+        modeSummary: data.plan.flights.mode_summary,
         modeRecommendation: data.plan.flights.mode_recommendation,
         departureAirport: data.plan.flights.departure_airport,
         arrivalAirport: data.plan.flights.arrival_airport,

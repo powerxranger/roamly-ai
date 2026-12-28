@@ -116,6 +116,8 @@ async def find_flights(state: TripState):
         flight_lines.append(f"Arrival Destination: {flight_info.destination}")
     if flight_info.primary_mode:
         flight_lines.append(f"Recommended Transit Mode: {flight_info.primary_mode}")
+    if flight_info.mode_summary:
+        flight_lines.append(f"Door-to-Door Summary: {flight_info.mode_summary}")
     if flight_info.mode_recommendation:
         flight_lines.append(f"Mode Advice: {flight_info.mode_recommendation}")
     if flight_info.route_type:

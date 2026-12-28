@@ -3,6 +3,7 @@ import { ParsedFlightInfo } from '../types';
 type TransitModeInput = Pick<
   ParsedFlightInfo,
   | 'primaryMode'
+  | 'modeSummary'
   | 'routeType'
   | 'modeRecommendation'
   | 'departureAirport'
@@ -42,6 +43,11 @@ const inferGroundTransfer = (flights: TransitModeInput): string => {
  * "Flight + road transfer" instead of exposing the "Multi-modal" jargon.
  */
 export function formatTransitMode(flights: TransitModeInput): string {
+  const summary = (flights.modeSummary || '').trim();
+  if (summary && !/multi[\s-]*modal/i.test(summary)) {
+    return summary;
+  }
+
   const raw = (flights.primaryMode || '').trim();
   const lower = raw.toLowerCase();
   const route = (flights.routeType || '').toLowerCase();

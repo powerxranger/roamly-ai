@@ -2,6 +2,28 @@ import { describe, expect, it } from 'vitest';
 import { formatTransitMode } from './transitMode';
 
 describe('formatTransitMode', () => {
+  it('prefers the backend plain-language mode summary when present', () => {
+    expect(
+      formatTransitMode({
+        primaryMode: 'Flight',
+        modeSummary: 'Flight to Bagdogra + 4-5 hr drive',
+        airportToDestinationTransit: 'Taxi or shared cab to Gangtok.',
+      })
+    ).toBe('Flight to Bagdogra + 4-5 hr drive');
+  });
+
+  it('ignores a summary that still contains multi-modal jargon', () => {
+    expect(
+      formatTransitMode({
+        primaryMode: 'Multi-modal',
+        modeSummary: 'Multi-modal route',
+        departureAirport: 'DEL',
+        arrivalAirport: 'IXB',
+        airportToDestinationTransit: 'Shared taxi to Gangtok.',
+      })
+    ).toBe('Flight + road transfer');
+  });
+
   it('turns legacy multi-modal flight plans into concrete wording', () => {
     expect(
       formatTransitMode({

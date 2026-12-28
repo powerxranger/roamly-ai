@@ -72,6 +72,7 @@ export interface TravelPlanPayload {
     destination?: string;
     route_type?: string;
     primary_mode?: string;
+    mode_summary?: string;
     mode_recommendation?: string;
     departure_airport?: string;
     arrival_airport?: string;
@@ -259,6 +260,7 @@ export interface ParsedFlightInfo {
   destination?: string;
   routeType?: string;
   primaryMode?: string;
+  modeSummary?: string;
   modeRecommendation?: string;
   departureAirport?: string;
   arrivalAirport?: string;

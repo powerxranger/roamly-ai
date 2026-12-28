@@ -157,11 +157,15 @@ class TransitInfo(BaseModel):
     destination: Optional[str] = Field(default=None, description="Arrival destination city/town")
     route_type: Optional[str] = Field(
         default=None,
-        description="Type of route, e.g. 'Short Regional Route', 'Domestic Direct', 'Connecting Flight', or 'Multi-modal'",
+        description="Type of route, e.g. 'Short Regional Route', 'Domestic Direct', 'Connecting Flight', or 'Flight + Ground Transfer'",
     )
     primary_mode: Optional[str] = Field(
         default=None,
-        description="Recommended primary mode of transit: 'Train', 'Road / Drive', 'Flight', or 'Multi-modal'",
+        description="Single dominant recommended mode of transit: 'Flight', 'Train', 'Road / Drive', or 'Local Transit'. Do not use 'Multi-modal' here; describe combined journeys in mode_summary.",
+    )
+    mode_summary: Optional[str] = Field(
+        default=None,
+        description="Short plain-language door-to-door summary, e.g. 'Flight to Bagdogra + 4-5 hr drive' or 'Direct train to Jaipur'. Never use the word 'multi-modal'.",
     )
     mode_recommendation: Optional[str] = Field(
         default=None,
