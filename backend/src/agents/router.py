@@ -121,6 +121,15 @@ async def classify_intent(state: TripState) -> dict:
     existing_style = str(existing_intent.get("stay_style") or "unspecified")
     if intent.stay_style == "unspecified" and existing_style != "unspecified":
         intent_dict["stay_style"] = existing_style
+    existing_count = existing_intent.get("traveler_count")
+    if intent.traveler_count is None and existing_count:
+        intent_dict["traveler_count"] = existing_count
+    existing_budget = existing_intent.get("budget_amount")
+    if intent.budget_amount is None and existing_budget is not None:
+        intent_dict["budget_amount"] = existing_budget
+    existing_scope = str(existing_intent.get("budget_scope") or "unspecified")
+    if intent_dict.get("budget_scope") == "unspecified" and existing_scope != "unspecified":
+        intent_dict["budget_scope"] = existing_scope
     if intent.intent_type == "change_hotels" and has_itinerary:
         # A new stay or neighborhood changes where the days start and end, so
         # re-run the itinerary too instead of keeping days anchored to the old base.

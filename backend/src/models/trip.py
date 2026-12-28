@@ -97,6 +97,29 @@ class Intent(BaseModel):
             "'unspecified' when no tier or budget style is given."
         ),
     )
+    traveler_count: Optional[int] = Field(
+        default=None,
+        description=(
+            "Number of travelers when explicitly stated or clearly implied by the request "
+            "(e.g. 'couple' -> 2, 'solo' -> 1, 'family of four' -> 4, 'two friends' -> 2); "
+            "null when unknown."
+        ),
+    )
+    budget_amount: Optional[float] = Field(
+        default=None,
+        description=(
+            "Numeric trip budget cap in the trip currency when the traveler states a concrete "
+            "budget (e.g. 'about $2,800 total' -> 2800, '₹1,20,000' -> 120000); null when no "
+            "concrete trip budget is given or only a nightly/per-activity price is mentioned."
+        ),
+    )
+    budget_scope: Literal["total", "per_person", "unspecified"] = Field(
+        default="unspecified",
+        description=(
+            "'total' when the stated budget covers the whole party, 'per_person' when it is "
+            "per traveler, or 'unspecified' when an amount is given without a clear scope."
+        ),
+    )
     refinement_summary: str = Field(
         default="",
         description="Semantic description of requested adjustments.",
@@ -126,6 +149,38 @@ class Intent(BaseModel):
             return "unspecified"
         text = str(v).strip().lower().replace("-", "_").replace(" ", "_")
         return text if text in {"budget", "mid_range", "luxury", "unspecified"} else "unspecified"
+
+    @field_validator("budget_scope", mode="before")
+    @classmethod
+    def coerce_budget_scope(cls, v):
+        if v is None:
+            return "unspecified"
+        text = str(v).strip().lower().replace("-", "_").replace(" ", "_")
+        return text if text in {"total", "per_person", "unspecified"} else "unspecified"
+
+    @field_validator("budget_amount", mode="before")
+    @classmethod
+    def coerce_budget_amount(cls, v):
+        if v is None or v == "":
+            return None
+        if isinstance(v, str):
+            cleaned = v.replace(",", "").strip()
+            try:
+                return float(cleaned)
+            except ValueError:
+                return None
+        return v
+
+    @field_validator("traveler_count", mode="before")
+    @classmethod
+    def coerce_traveler_count(cls, v):
+        if v is None or v == "":
+            return None
+        try:
+            count = int(float(v))
+        except (TypeError, ValueError):
+            return None
+        return count if count > 0 else None
 
     @field_validator("primary_city", "refinement_summary", mode="before")
     @classmethod
@@ -488,6 +543,20 @@ class Itinerary(ImageIntent):
         default=None,
         description="Short basis label for the budget, e.g. 'Total for 2 travelers' or 'Per person'.",
     )
+    budget_scope: Literal["total", "per_person"] = Field(
+        default="total",
+        description=(
+            "Whether budget_items amounts are the whole-party total ('total') or per traveler "
+            "('per_person'); mirror the budget basis the traveler used."
+        ),
+    )
+    stay_choice: Optional[str] = Field(
+        default=None,
+        description=(
+            "For a single-city plan with several hotel options, the exact name of the option "
+            "priced in budget_items; leave null for multi-city plans."
+        ),
+    )
     budget_items: Optional[list[BudgetItem]] = Field(
         default_factory=list,
         description="Itemized budget components in the trip currency; include exactly one 'stays' item.",
@@ -513,6 +582,22 @@ class Itinerary(ImageIntent):
     @classmethod
     def coerce_plan_lists(cls, v):
         return [] if v is None else v
+
+    @field_validator("budget_scope", mode="before")
+    @classmethod
+    def coerce_plan_budget_scope(cls, v):
+        if v is None:
+            return "total"
+        text = str(v).strip().lower().replace("-", "_").replace(" ", "_")
+        return "per_person" if text == "per_person" else "total"
+
+    @field_validator("stay_choice", mode="before")
+    @classmethod
+    def coerce_stay_choice(cls, v):
+        if v is None:
+            return None
+        text = str(v).strip()
+        return text or None
 
 
 class Weather(BaseModel):
