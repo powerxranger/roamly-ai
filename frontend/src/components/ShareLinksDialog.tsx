@@ -16,6 +16,8 @@ import {
 } from '../api';
 import { SharedLinkSummary } from '../types';
 import { useModalA11y } from '../hooks/useModalA11y';
+import { formatDate } from '../utils/format';
+import { buildShareUrl, copyToClipboard } from '../utils/share';
 
 interface ShareLinksDialogProps {
   isOpen: boolean;
@@ -24,19 +26,6 @@ interface ShareLinksDialogProps {
   destination: string;
   onLinksChange?: (hasLinks: boolean) => void;
 }
-
-const formatDate = (iso?: string | null) => {
-  if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  } catch {
-    return iso;
-  }
-};
 
 export const ShareLinksDialog: React.FC<ShareLinksDialogProps> = ({
   isOpen,
@@ -98,12 +87,7 @@ export const ShareLinksDialog: React.FC<ShareLinksDialogProps> = ({
   };
 
   const handleCopy = async (link: SharedLinkSummary) => {
-    const url = `${window.location.origin}/share/${link.token}`;
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      window.prompt('Copy this share link', url);
-    }
+    await copyToClipboard(buildShareUrl(link.token));
     showCopied(link.token);
   };
 

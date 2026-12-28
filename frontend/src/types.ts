@@ -172,15 +172,6 @@ export interface DestinationImage {
   creditUrl: string;
 }
 
-export interface TravelErrorResponse {
-  success: false;
-  error: string;
-  raw_error?: string;
-  missing?: string[];
-}
-
-export type TravelResponse = TravelSuccessResponse | TravelErrorResponse;
-
 export type StreamEventType = 'start' | 'node_start' | 'node_complete' | 'complete' | 'error';
 
 export interface StreamEvent {
@@ -275,10 +266,6 @@ export interface ParsedFlightInfo {
   seasonTips?: string;
   rawText: string;
 }
-
-// Multi-modal transit type aliases
-export type ParsedTransitInfo = ParsedFlightInfo;
-export type TransitPlanPayload = TravelPlanPayload['flights'];
 
 export interface ParsedHotelItem {
   name: string;

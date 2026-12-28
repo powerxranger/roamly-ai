@@ -188,43 +188,6 @@ export async function getDestinationImage(name: string): Promise<DestinationImag
   };
 }
 
-export async function planTravel(request: TravelRequest): Promise<TravelSuccessResponse> {
-  const url = `${BASE_URL}/api/travel`;
-
-  let response: Response;
-  try {
-    response = await authFetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(request),
-    });
-  } catch {
-    throw new ApiError(
-      'Unable to connect to Roamly. Please check your connection and try again.',
-      0
-    );
-  }
-
-  let data: any;
-  try {
-    data = await response.json();
-  } catch {
-    throw new ApiError(
-      'Roamly returned an unexpected response. Please try again.',
-      response.status
-    );
-  }
-
-  if (!response.ok || !data.success) {
-    const errorMessage = data?.error || 'Something went wrong. Please try again.';
-    throw new ApiError(errorMessage, response.status, data?.raw_error, data?.missing);
-  }
-
-  return data as TravelSuccessResponse;
-}
-
 export async function listTrips(): Promise<TripSummary[]> {
   const response = await authFetch(`${BASE_URL}/api/trips`);
 

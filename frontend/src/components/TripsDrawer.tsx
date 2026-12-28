@@ -13,6 +13,7 @@ import {
 import { listTrips, deleteTrip, ApiError } from '../api';
 import { TripSummary } from '../types';
 import { useModalA11y } from '../hooks/useModalA11y';
+import { formatDate } from '../utils/format';
 
 interface TripsDrawerProps {
   isOpen: boolean;
@@ -20,19 +21,6 @@ interface TripsDrawerProps {
   onSelectTrip: (threadId: string) => void;
   onTripDeleted?: (threadId: string) => void;
 }
-
-const formatDate = (iso: string) => {
-  if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  } catch {
-    return iso;
-  }
-};
 
 export const TripsDrawer: React.FC<TripsDrawerProps> = ({
   isOpen,

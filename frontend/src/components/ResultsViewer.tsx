@@ -28,6 +28,7 @@ import { ShareLinksDialog } from './ShareLinksDialog';
 import { getPlanSectionAvailability } from '../utils/planSections';
 import { stayCityNames } from '../utils/hotelStays';
 import { transitQuickCard } from '../utils/quickCards';
+import { buildShareUrl } from '../utils/share';
 
 interface ResultsViewerProps {
   data: TravelSuccessResponse;
@@ -68,7 +69,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
     return async () => {
       const token = await createShareLink(data.thread_id, planSnapshot);
       setHasShareLinks(true);
-      return `${window.location.origin}/share/${token}`;
+      return buildShareUrl(token);
     };
   }, [shareEnabled, data.thread_id, data.plan]);
 
