@@ -12,6 +12,17 @@ from src.models.trip import Intent
 
 
 class InfeasibleRouteTests(unittest.TestCase):
+    def test_new_trip_requires_travel_time_precheck_across_turns(self):
+        self.assertIn(
+            "Before choosing 'new_trip', check whether round-trip travel would consume most of the trip",
+            ROUTER_PROMPT,
+        )
+        self.assertIn(
+            "even when destination, origin, and duration were gathered across earlier turns",
+            ROUTER_PROMPT,
+        )
+        self.assertIn("if so, choose 'infeasible' instead", ROUTER_PROMPT)
+
     def test_router_prompt_defines_infeasible_intent_and_mode_phrases(self):
         self.assertIn(
             "'infeasible' when the requested trip is physically impossible or clearly unrealistic as asked",
