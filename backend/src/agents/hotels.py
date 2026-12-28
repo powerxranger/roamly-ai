@@ -12,6 +12,92 @@ from src.utils.currency import currency_rule, resolve_currency
 from src.utils.llm_calls import count_llm_calls
 from src.utils.logistics import align_hotels_to_route, route_constraint
 
+LUXURY_REQUEST_WORDS = (
+    "luxury",
+    "honeymoon",
+    "five-star",
+    "five star",
+    "5-star",
+    "5 star",
+    "upscale",
+    "high-end",
+    "high end",
+    "private villa",
+    "resort",
+)
+BUDGET_REQUEST_WORDS = (
+    "budget",
+    "cheap",
+    "affordable",
+    "backpack",
+    "value",
+)
+
+
+def _requests_luxury(text: str) -> bool:
+    lowered = str(text or "").lower()
+    return any(word in lowered for word in LUXURY_REQUEST_WORDS)
+
+
+def _requests_budget(text: str) -> bool:
+    lowered = str(text or "").lower()
+    return any(word in lowered for word in BUDGET_REQUEST_WORDS)
+
+
+def _hotel_quality_issues(
+    hotels: list[Hotel],
+    *,
+    stay_preferences: str,
+    total_nights: int | None,
+) -> list[str]:
+    """Return policy violations to fix in one retry (empty when acceptable)."""
+    issues: list[str] = []
+    wants_luxury = _requests_luxury(stay_preferences)
+    wants_budget = _requests_budget(stay_preferences)
+
+    if not wants_luxury:
+        luxury = [
+            hotel.name
+            for hotel in hotels
+            if str(hotel.tier or "").strip().lower() == "luxury"
+        ]
+        if luxury:
+            reason = "budget" if wants_budget else "no luxury request"
+            issues.append(
+                f"Luxury stays are not allowed for this request ({reason}): "
+                + ", ".join(luxury)
+                + ". Replace them with comfortable mid-range, boutique, or value stays."
+            )
+    elif not wants_budget:
+        value = [
+            hotel.name
+            for hotel in hotels
+            if str(hotel.tier or "").strip().lower() == "value"
+        ]
+        if value:
+            issues.append(
+                "Value-tier stays do not fit this luxury request: "
+                + ", ".join(value)
+                + ". Replace them with upscale options."
+            )
+
+    if total_nights and len(hotels) > 1:
+        with_nights = [hotel for hotel in hotels if hotel.nights]
+        if with_nights:
+            missing = [hotel.name for hotel in hotels if not hotel.nights]
+            if missing:
+                issues.append(
+                    "Every stay on this multi-base trip needs a nights count: "
+                    + ", ".join(missing)
+                )
+            nights_sum = sum(int(hotel.nights or 0) for hotel in hotels)
+            if nights_sum != total_nights:
+                issues.append(
+                    f"Stay nights sum to {nights_sum}, but the trip has "
+                    f"{total_nights} nights. Adjust the nights so they sum to {total_nights}."
+                )
+    return issues
+
 
 async def find_hotels(state: TripState):
     intent = state.get("intent") or {}
@@ -72,11 +158,47 @@ async def find_hotels(state: TripState):
             route_constraint=route_text,
             hotel_data=search_context,
         )
+        system_message = SystemMessage(
+            content="You are an expert travel assistant. Emit structured hotel options with nightly rates in the single currency specified in the prompt."
+        )
 
         result: HotelList = await structured_llm.ainvoke([
-            SystemMessage(content="You are an expert travel assistant. Emit structured hotel options with nightly rates in the single currency specified in the prompt."),
+            system_message,
             HumanMessage(content=prompt),
         ])
+
+        issues = _hotel_quality_issues(
+            result.hotels,
+            stay_preferences=stay_preferences,
+            total_nights=total_nights,
+        )
+        if issues:
+            previous = "; ".join(
+                f"{hotel.name} ({hotel.tier}, {hotel.city or 'same city'}, "
+                f"{hotel.nights if hotel.nights else 'no nights'})"
+                for hotel in result.hotels
+            )
+            correction = (
+                "Correction required before returning the final hotel list.\n"
+                f"Previous draft: {previous}\n"
+                "Fix every issue below and return a complete replacement list "
+                "that keeps the route bases and policy:\n- " + "\n- ".join(issues)
+            )
+            print(f"[Hotels] Retrying stay selection: {'; '.join(issues)}")
+            try:
+                retry_result: HotelList = await structured_llm.ainvoke([
+                    system_message,
+                    HumanMessage(content=f"{prompt}\n\n{correction}"),
+                ])
+                retry_issues = _hotel_quality_issues(
+                    retry_result.hotels,
+                    stay_preferences=stay_preferences,
+                    total_nights=total_nights,
+                )
+                if len(retry_issues) <= len(issues):
+                    result = retry_result
+            except Exception as retry_err:
+                print(f"[Hotels] Stay-selection retry failed ({retry_err}); keeping first list.")
 
         hotel_dicts, reordered = align_hotels_to_route(
             [h.model_dump() for h in result.hotels],

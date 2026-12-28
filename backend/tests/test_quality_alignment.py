@@ -1,0 +1,369 @@
+"""Tests for quality-alignment fixes from the expanded Roamly eval suite.
+
+Covers:
+- hotel-change edits re-running the itinerary so days/summary re-anchor to the new stay
+- authoritative overnight bases derived from multi-city hotel stays
+- prompt guards for hotel tier fit, high-altitude pacing, and road-trip return mode
+"""
+
+import asyncio
+import unittest
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from src.agents.hotels import _hotel_quality_issues, find_hotels
+from src.agents.itinerary import _overnight_bases_text, plan_itinerary
+from src.agents.prompts import HOTELS_PROMPT, ITINERARY_PROMPT, ROUTER_PROMPT
+from src.agents.router import classify_intent
+from src.models.trip import Hotel, HotelList, Intent, Itinerary, ItineraryDay
+from src.utils.budget import reconcile_budget_line
+
+
+def _hotel_change_intent() -> Intent:
+    return Intent(
+        intent_type="change_hotels",
+        destination="Rome",
+        origin="London",
+        arrival_city="Rome",
+        return_city="Rome",
+        duration_days=3,
+        needs_flights=False,
+        needs_hotels=True,
+        needs_weather=False,
+        needs_itinerary=False,
+        refinement_summary="Switch to a boutique hotel in Trastevere",
+    )
+
+
+class HotelChangeReanchorsItineraryTests(unittest.TestCase):
+    def _run(self, state: dict) -> dict:
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=_hotel_change_intent())
+        with patch("src.agents.router.get_structured_llm", return_value=llm):
+            return asyncio.run(classify_intent(state))
+
+    def test_change_hotels_sets_needs_itinerary_when_plan_exists(self):
+        state = {
+            "query": "Could you switch us to a boutique hotel in Trastevere instead?",
+            "destination": "Rome",
+            "origin": "London",
+            "itinerary_text": "### Day 1: Arrival in Rome",
+            "messages": [],
+        }
+        result = self._run(state)
+        intent = result["intent"]
+        self.assertEqual(intent["intent_type"], "change_hotels")
+        self.assertTrue(intent["needs_hotels"])
+        self.assertTrue(intent["needs_itinerary"])
+        self.assertFalse(intent["needs_flights"])
+        self.assertFalse(intent["needs_weather"])
+
+    def test_change_hotels_does_not_force_itinerary_without_existing_plan(self):
+        state = {
+            "query": "Switch to a boutique hotel in Trastevere",
+            "destination": "Rome",
+            "origin": "London",
+            "messages": [],
+        }
+        result = self._run(state)
+        self.assertFalse(result["intent"]["needs_itinerary"])
+
+
+class OvernightBasesTests(unittest.TestCase):
+    def test_multi_city_bases_are_ordered_with_total_nights(self):
+        hotels = [
+            {"name": "Executive Hotel Pacific", "city": "Seattle", "nights": 1},
+            {"name": "Buffalo Mountain Lodge", "city": "Banff", "nights": 2},
+            {"name": "Alt Banff", "city": "Banff", "nights": None},
+            {"name": "Baker Creek", "city": "Lake Louise", "nights": 2},
+            {"name": "Overlander", "city": "Jasper", "nights": 1},
+        ]
+        text = _overnight_bases_text(hotels)
+        self.assertIn(
+            "Seattle (1 night) -> Banff (2 nights) -> Lake Louise (2 nights) -> Jasper (1 night)",
+            text,
+        )
+        self.assertIn("total 6 nights", text)
+        self.assertIn("do not add or remove overnight bases", text)
+
+    def test_single_city_options_have_no_authoritative_bases(self):
+        hotels = [
+            {"name": "Hotel A", "city": None, "nights": None},
+            {"name": "Hotel B", "city": None, "nights": None},
+            {"name": "Hotel C", "city": None, "nights": None},
+        ]
+        self.assertEqual(_overnight_bases_text(hotels), "")
+        self.assertEqual(_overnight_bases_text([]), "")
+
+
+class OvernightBasesPromptTests(unittest.TestCase):
+    def test_itinerary_prompt_receives_authoritative_bases_from_hotels(self):
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(
+            return_value=Itinerary(
+                duration_days=7,
+                duration_rationale="Seven days fits the route.",
+                summary="A seven-day road trip through the Canadian Rockies.",
+                estimated_budget=(
+                    "Total for 2: $3,900 = rental car & fuel $600 + stays $2,100 "
+                    "+ food $800 + local transport $200 + buffer $200"
+                ),
+                recommendations=["Book lodges early."],
+                followup_suggestions=["Add a lake day", "Try a hike", "Switch stay"],
+                days=[
+                    ItineraryDay(day_number=index, title=f"Day {index}")
+                    for index in range(1, 8)
+                ],
+            )
+        )
+        state = {
+            "destination": "Banff, Jasper, and Lake Louise, Canada",
+            "origin": "Seattle",
+            "query": "Plan a 7-day self-drive road trip from Seattle to the Canadian Rockies",
+            "intent": {
+                "intent_type": "new_trip",
+                "duration_days": 7,
+                "needs_itinerary": True,
+                "currency_code": "USD",
+                "arrival_city": "Seattle",
+                "return_city": "Seattle",
+            },
+            "flight_data": {"return_city": "Seattle"},
+            "flights": "Self-drive road trip from Seattle.",
+            "hotels": "### Recommended: Buffalo Mountain Lodge\n- Base: Banff (2 nights)",
+            "hotel_data": [
+                {"name": "Seattle Inn", "city": "Seattle", "nights": 1},
+                {"name": "Buffalo Mountain Lodge", "city": "Banff", "nights": 2},
+                {"name": "Baker Creek", "city": "Lake Louise", "nights": 2},
+                {"name": "Overlander", "city": "Jasper", "nights": 1},
+            ],
+            "weather": "Mild July days.",
+        }
+        with patch("src.agents.itinerary.get_structured_llm", return_value=llm):
+            result = asyncio.run(plan_itinerary(state))
+
+        prompt = llm.ainvoke.await_args.args[0][1].content
+        self.assertIn("Authoritative Overnight Bases:", prompt)
+        self.assertIn(
+            "Seattle (1 night) -> Banff (2 nights) -> Lake Louise (2 nights) -> Jasper (1 night)",
+            prompt,
+        )
+        self.assertIn("total 6 nights", prompt)
+        self.assertEqual(result["destination"], "Banff, Jasper, and Lake Louise, Canada")
+        self.assertEqual(len(result["itinerary_days"]), 7)
+        self.assertEqual(
+            [hotel["city"] for hotel in result["plan"]["hotels"]],
+            ["Seattle", "Banff", "Lake Louise", "Jasper"],
+        )
+
+
+class HotelQualityGuardTests(unittest.TestCase):
+    def test_flags_luxury_without_luxury_request(self):
+        hotels = [
+            Hotel(name="Flagship Resort", tier="Luxury"),
+            Hotel(name="Midrange Inn", tier="Recommended"),
+        ]
+        issues = _hotel_quality_issues(
+            hotels, stay_preferences="Road trip for two friends, mid-range", total_nights=None
+        )
+        self.assertEqual(len(issues), 1)
+        self.assertIn("Flagship Resort", issues[0])
+        self.assertIn("Replace them with comfortable mid-range", issues[0])
+
+    def test_allows_luxury_when_requested_but_flags_value_option(self):
+        hotels = [
+            Hotel(name="Grand Palace", tier="Luxury"),
+            Hotel(name="Budget Bed", tier="Value"),
+        ]
+        issues = _hotel_quality_issues(
+            hotels, stay_preferences="Luxury honeymoon with private villas", total_nights=None
+        )
+        self.assertEqual(len(issues), 1)
+        self.assertIn("Budget Bed", issues[0])
+        self.assertIn("Value-tier stays do not fit this luxury request", issues[0])
+
+    def test_flags_missing_or_wrong_multi_base_nights(self):
+        hotels = [
+            Hotel(name="City A Stay", tier="Recommended", city="A", nights=2),
+            Hotel(name="City B Stay", tier="Boutique", city="B", nights=None),
+        ]
+        issues = _hotel_quality_issues(
+            hotels, stay_preferences="Mid-range two-city trip", total_nights=5
+        )
+        self.assertEqual(len(issues), 2)
+        self.assertTrue(any("needs a nights count" in issue for issue in issues))
+        self.assertTrue(any("sum to 2, but the trip has 5 nights" in issue for issue in issues))
+
+    def test_retries_once_when_hotels_violate_policy(self):
+        draft = HotelList(
+            hotels=[
+                Hotel(
+                    name="Lake Luxury Resort",
+                    tier="Luxury",
+                    price_range="$500 - $800/night",
+                    location="Lake",
+                ),
+                Hotel(
+                    name="Lakeside Lodge",
+                    tier="Recommended",
+                    price_range="$180 - $240/night",
+                    location="Lake",
+                ),
+                Hotel(
+                    name="Valley Inn",
+                    tier="Value",
+                    price_range="$110 - $160/night",
+                    location="Lake",
+                ),
+            ]
+        )
+        corrected = HotelList(
+            hotels=[
+                Hotel(
+                    name="Lakeside Lodge",
+                    tier="Recommended",
+                    price_range="$180 - $240/night",
+                    location="Lake",
+                ),
+                Hotel(
+                    name="Valley Inn",
+                    tier="Value",
+                    price_range="$110 - $160/night",
+                    location="Lake",
+                ),
+                Hotel(
+                    name="Cabin Court",
+                    tier="Boutique",
+                    price_range="$160 - $220/night",
+                    location="Lake",
+                ),
+            ]
+        )
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(side_effect=[draft, corrected])
+        state = {
+            "destination": "Lake District",
+            "query": "Plan a 4-day mid-range hiking trip for two friends",
+            "intent": {
+                "intent_type": "new_trip",
+                "needs_hotels": True,
+                "duration_days": 4,
+                "currency_code": "USD",
+                "refinement_summary": "Mid-range hiking trip for two friends",
+                "hotel_search_query": "Lake District mid-range hotels",
+            },
+            "llm_calls": 0,
+        }
+        with patch(
+            "src.agents.hotels.tavily_mcp_search", new=AsyncMock(return_value="context")
+        ), patch("src.agents.hotels.get_structured_llm", return_value=llm):
+            result = asyncio.run(find_hotels(state))
+
+        self.assertEqual(llm.ainvoke.await_count, 2)
+        prompt = llm.ainvoke.await_args.args[0][1].content
+        self.assertIn("Correction required before returning the final hotel list", prompt)
+        self.assertIn("Lake Luxury Resort", prompt)
+        self.assertNotIn("Lake Luxury Resort", [hotel["name"] for hotel in result["hotel_data"]])
+        self.assertEqual([hotel["tier"] for hotel in result["hotel_data"]], ["Recommended", "Value", "Boutique"])
+
+
+class BudgetReconciliationTests(unittest.TestCase):
+    def test_multi_city_stays_recomputed_from_hotel_nights_and_rates(self):
+        hotels = [
+            {"name": "A", "nights": 2, "price_range": "$180 - $250/night"},
+            {"name": "B", "nights": 1, "price_range": "$150 - $220/night"},
+        ]
+        budget = (
+            "Total for 2: $2,000 = flights $900 + stays $999 "
+            "+ food $300 + buffer $50"
+        )
+        result = reconcile_budget_line(budget, hotels, total_nights=3)
+        # Stays = 2 * 215 + 1 * 185 = 615; total = 900 + 615 + 300 + 50 = 1865.
+        self.assertEqual(
+            result,
+            "Total for 2: $1,865 = flights $900 + stays $615 + food $300 + buffer $50",
+        )
+
+    def test_single_city_stays_use_first_option_midpoint_and_trip_nights(self):
+        hotels = [
+            {"name": "Boutique A", "nights": None, "price_range": "$145 - $190/night"},
+            {"name": "Boutique B", "nights": None, "price_range": "$200 - $260/night"},
+        ]
+        budget = (
+            "Total for 2: $2,800 = flights $1,000 + stays $500 (4 nights x $125) "
+            "+ food $600 + local transport $120 + museums $160 + buffer $250"
+        )
+        result = reconcile_budget_line(budget, hotels, total_nights=4)
+        self.assertEqual(
+            result,
+            "Total for 2: $2,800 = flights $1,000 + stays $670 + food $600 "
+            "+ local transport $120 + museums $160 + buffer $250",
+        )
+
+    def test_total_is_corrected_when_components_do_not_add_up(self):
+        hotels = [{"name": "Inn", "nights": None, "price_range": "$200/night"}]
+        budget = "Total for 2: $1,000 = flights $500 + stays $400 + food $200"
+        result = reconcile_budget_line(budget, hotels, total_nights=2)
+        # Stays = 2 * 200 = 400; components sum to 1100, not 1000.
+        self.assertEqual(
+            result,
+            "Total for 2: $1,100 = flights $500 + stays $400 + food $200",
+        )
+
+    def test_inr_amounts_keep_indian_grouping(self):
+        hotels = [{"name": "Camp", "nights": 7, "price_range": "₹4,500 - ₹6,500/night"}]
+        budget = (
+            "Total for 2: ₹1,05,600 = road trip ₹30,000 + stays ₹45,500 "
+            "+ flight ₹45,000 + buffer ₹1,600"
+        )
+        result = reconcile_budget_line(budget, hotels, total_nights=7)
+        # Stays = 7 * 5,500 = 38,500; total = 30,000 + 38,500 + 45,000 + 1,600 = 1,15,100.
+        self.assertEqual(
+            result,
+            "Total for 2: ₹1,15,100 = road trip ₹30,000 + stays ₹38,500 "
+            "+ flight ₹45,000 + buffer ₹1,600",
+        )
+
+    def test_untouched_when_budget_is_not_itemized_or_has_no_rates(self):
+        self.assertEqual(
+            reconcile_budget_line("Around $2,000 total", [], total_nights=5),
+            "Around $2,000 total",
+        )
+        budget = "Total for 2: $1,000 = flights $500 + stays $400 + food $100"
+        self.assertEqual(
+            reconcile_budget_line(budget, [{"name": "X", "nights": None}], total_nights=2),
+            budget,
+        )
+
+
+class QualityPromptGuardTests(unittest.TestCase):
+    def test_router_prompt_reanchors_itinerary_for_hotel_changes(self):
+        self.assertIn(
+            "Set needs_hotels to True and needs_itinerary to True so the day plan and summary re-anchor",
+            ROUTER_PROMPT,
+        )
+
+    def test_hotels_prompt_matches_every_option_to_style_and_budget(self):
+        self.assertIn(
+            "All three must fit the traveler's stated style and budget tier",
+            HOTELS_PROMPT,
+        )
+        self.assertIn(
+            "Never mix a value option into a luxury request",
+            HOTELS_PROMPT,
+        )
+        self.assertIn(
+            "Include every overnight stop the route needs",
+            HOTELS_PROMPT,
+        )
+
+    def test_itinerary_prompt_has_altitude_and_road_trip_consistency_rules(self):
+        self.assertIn("High-altitude routes:", ITINERARY_PROMPT)
+        self.assertIn("never drive from low elevation to the high-altitude hub in one long mountain day", ITINERARY_PROMPT)
+        self.assertIn("Road-trip mode consistency:", ITINERARY_PROMPT)
+        self.assertIn("Never describe a loop back to the origin", ITINERARY_PROMPT)
+        self.assertIn("treat those base cities and night counts as binding", ITINERARY_PROMPT)
+        self.assertIn("never average across alternatives", ITINERARY_PROMPT)
+
+
+if __name__ == "__main__":
+    unittest.main()
