@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, Clock, CloudSun, Compass, Route, Wallet } from 'lucide-react';
 import { ParsedTripPlan } from '../types';
 import { splitBudgetSummary } from '../utils/budget';
+import { formatTransitMode } from '../utils/transitMode';
 import { MarkdownRenderer } from './MarkdownRenderer';
 
 interface TripOverviewProps {
@@ -91,7 +92,11 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ plan, printMode = fa
             <Stat
               icon={<Route className="h-3.5 w-3.5" />}
               label="Getting there"
-              value={plan.flights.primaryMode || plan.flights.routeType || plan.flights.duration}
+              value={
+                formatTransitMode(plan.flights) ||
+                plan.flights.routeType ||
+                plan.flights.duration
+              }
               accent="text-inkblue"
             />
           </div>

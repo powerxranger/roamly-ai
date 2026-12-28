@@ -19,6 +19,12 @@ class DayTripAndTransferPromptTests(unittest.TestCase):
         self.assertIn("name the airport train, shuttle, or taxi with typical duration and cost", FLIGHTS_PROMPT)
         self.assertNotIn("ONLY if flying is part of a multi-modal flight journey", FLIGHTS_PROMPT)
 
+    def test_flights_prompt_forbids_multimodal_as_primary_mode(self):
+        self.assertIn("Never return 'Multi-modal' as primary_mode", FLIGHTS_PROMPT)
+        self.assertIn("2b. mode_summary:", FLIGHTS_PROMPT)
+        self.assertIn("Flight + Ground Transfer", FLIGHTS_PROMPT)
+        self.assertIn("mode_summary", TransitInfo.model_fields)
+
     def test_itinerary_prompt_requires_daytrip_timing_and_consistent_tips(self):
         self.assertIn("name the airport transfer from the city back to the airport", ITINERARY_PROMPT)
         self.assertIn("state the return-flight timing", ITINERARY_PROMPT)

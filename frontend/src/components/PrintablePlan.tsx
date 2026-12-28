@@ -103,7 +103,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
           {sections.flights && quickCard(
             <>
               <Route className="h-3.5 w-3.5" />
-              <span>{plan.flights.primaryMode ? `Transit (${plan.flights.primaryMode})` : 'Transit & Flights'}</span>
+              <span>Getting there</span>
             </>,
             plan.flights.fareRange || plan.flights.trainOption?.fareRange,
             transitPreview.title,
