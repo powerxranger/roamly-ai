@@ -293,7 +293,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                   <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs font-bold uppercase tracking-wider text-inkblue">
                     <span className="flex items-center gap-1.5">
                       <Route className="h-3.5 w-3.5" />
-                      <span>{parsedPlan.flights.primaryMode ? `Transit (${parsedPlan.flights.primaryMode})` : 'Transit & Flights'}</span>
+                      <span>Getting there</span>
                     </span>
                     {(parsedPlan.flights.fareRange || parsedPlan.flights.trainOption?.fareRange) && (
                       <span className="font-semibold text-forest">

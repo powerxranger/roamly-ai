@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { ParsedFlightInfo } from '../types';
 import { buildFlightLinksForPlan } from '../utils/bookingLinks';
+import { formatTransitMode } from '../utils/transitMode';
 import { InlineMarkdown, MarkdownRenderer } from './MarkdownRenderer';
 
 interface FlightBoardProps {
@@ -91,7 +92,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
             </div>
             <div className="min-w-0">
               <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-terracotta">
-                {flights.routeType || 'Transit details'}
+                Getting there
               </span>
               <h3 className="break-words font-display text-xl font-semibold tracking-tight text-ink">
                 Recommended transit path & options
@@ -127,7 +128,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                   </span>
                   {flights.primaryMode && (
                     <span className="shrink-0 rounded-full border border-forest/25 bg-forest/15 px-2.5 py-0.5 text-xs font-bold text-forest">
-                      {flights.primaryMode}
+                      {formatTransitMode(flights)}
                     </span>
                   )}
                 </div>
