@@ -148,6 +148,3 @@ export function parseTripResponse(
     },
   };
 }
-
-export const mapTripResponse = parseTripResponse;
-export const mapTripPlan = parseTripResponse;

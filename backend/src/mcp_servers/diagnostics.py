@@ -43,21 +43,6 @@ async def check_servers(server_names=None) -> dict:
     return report
 
 
-async def get_all_tools() -> list:
-    """Flat list of every tool object across all reachable servers."""
-
-    all_tools = []
-
-    for name in MCP_SERVERS:
-        try:
-            tools = await load_tools(name)
-            all_tools.extend(tools.values())
-        except Exception as error:
-            print(f"\nCould not connect to {name} MCP:\n{error}\n")
-
-    return all_tools
-
-
 if __name__ == "__main__":
     # Run with:  python -m src.mcp_servers.diagnostics
     import asyncio

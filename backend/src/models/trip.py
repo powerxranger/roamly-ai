@@ -213,10 +213,6 @@ class TransitInfo(BaseModel):
         return [] if v is None else v
 
 
-# Backward compatibility alias
-# (removed with the vocabulary cleanup)
-
-
 class Hotel(BaseModel):
     """Structured accommodation recommendation emitted by Hotel Agent."""
 

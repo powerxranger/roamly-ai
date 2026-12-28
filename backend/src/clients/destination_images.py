@@ -383,9 +383,3 @@ async def fetch_destination_image_details(name: str) -> DestinationImage | None:
 
     _cache[key] = image
     return image
-
-
-async def fetch_destination_image(name: str) -> str | None:
-    """Return a landscape-ish lead image URL for a place, or None."""
-    details = await fetch_destination_image_details(name)
-    return details["url"] if details else None

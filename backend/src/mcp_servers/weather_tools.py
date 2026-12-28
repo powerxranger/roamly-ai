@@ -38,12 +38,6 @@ async def _get_weather_tools() -> dict:
     return tools
 
 
-async def weather_mcp_search(city: str):
-    """Current conditions for the given city."""
-    await _get_weather_tools()
-    return await _weather_server.call(CURRENT_WEATHER_TOOL, {"city": city})
-
-
 async def forecast_mcp_search(city: str):
     """Multi-day forecast for the given city from OpenWeather MCP."""
     await _get_weather_tools()

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { DestinationImage, ParsedTripPlan } from '../types';
 import { buildPlanBookingLinks } from '../utils/bookingLinks';
+import { copyToClipboard } from '../utils/share';
 import { PlaceImage } from './PlaceImage';
 
 interface TripHeaderProps {
@@ -74,11 +75,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
 
     try {
       const url = await onShare();
-      try {
-        await navigator.clipboard.writeText(url);
-      } catch {
-        window.prompt('Copy this share link', url);
-      }
+      await copyToClipboard(url);
       setShareStatus('copied');
       shareResetTimerRef.current = window.setTimeout(() => {
         shareResetTimerRef.current = undefined;
