@@ -181,11 +181,11 @@ class TransitInfo(BaseModel):
     )
     origin_to_airport_transit: Optional[str] = Field(
         default=None,
-        description="Ground transit from origin city to departure airport when flying (e.g. 'Heathrow Express ~15 mins' or 'Cab or shuttle to nearest regional airport (~35 km, 45 mins)')",
+        description="Ground transit from origin city to departure airport if origin city has no airport (e.g. 'Cab or shuttle to nearest regional airport (~35 km, 45 mins)')",
     )
     airport_to_destination_transit: Optional[str] = Field(
         default=None,
-        description="Ground transit from arrival airport to destination city when flying (e.g. 'Leonardo Express train ~32 mins to Roma Termini, €14; taxi ~50 mins')",
+        description="Ground transit from arrival airport to destination city if destination city has no airport (e.g. 'Cab or train from arrival airport to destination (~50 km, 1 hour)')",
     )
     duration: Optional[str] = Field(default=None, description="Typical flight duration, e.g. '2h 45m direct', or null if flying is not recommended")
     fare_range: Optional[str] = Field(default=None, description="Estimated airfare range in local or requested currency, e.g. '$450 - $700' or '₹12,000 - ₹18,000'")
