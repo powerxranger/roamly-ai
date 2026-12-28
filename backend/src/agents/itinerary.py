@@ -11,6 +11,7 @@ from src.config.settings import (
 )
 from src.graph.state import TripState
 from src.models.trip import Itinerary, ItineraryDay
+from src.utils.budget import format_budget
 from src.utils.currency import (
     currency_rule,
     normalize_budget_currency,
@@ -20,6 +21,35 @@ from src.utils.llm_calls import count_llm_calls
 from src.utils.logistics import route_constraint
 from src.utils.place import is_place_like, normalize_place
 from src.utils.plan_builder import build_trip_plan
+
+
+def _overnight_bases_text(hotel_data) -> str:
+    """Authoritative overnight bases derived from multi-city hotel stays."""
+    stays = [
+        hotel
+        for hotel in (hotel_data or [])
+        if isinstance(hotel, dict) and hotel.get("nights")
+    ]
+    if len(stays) < 2:
+        return ""
+    parts: list[str] = []
+    total = 0
+    for hotel in stays:
+        nights = int(hotel.get("nights") or 0)
+        base = str(
+            hotel.get("city") or hotel.get("location") or hotel.get("name") or ""
+        ).strip()
+        if not base or nights <= 0:
+            continue
+        unit = "night" if nights == 1 else "nights"
+        parts.append(f"{base} ({nights} {unit})")
+        total += nights
+    if not parts:
+        return ""
+    return (
+        f"{' -> '.join(parts)}; total {total} nights. Use exactly these overnight "
+        "bases and night counts in this order; do not add or remove overnight bases."
+    )
 
 
 def _resolve_plan_destination(*candidates: str | None) -> str:
@@ -144,6 +174,12 @@ async def plan_itinerary(state: TripState):
             arrival_city=intent.get("arrival_city"),
             return_city=(intent.get("return_city") or flight_data.get("return_city")),
         )
+        hotels_text = state.get("hotels", "") or "Standard accommodations."
+        overnight_bases = _overnight_bases_text(state.get("hotel_data"))
+        if overnight_bases:
+            hotels_text = (
+                f"{hotels_text}\n\nAuthoritative Overnight Bases: {overnight_bases}"
+            )
 
         try:
             structured_llm = get_structured_llm(
@@ -159,7 +195,7 @@ async def plan_itinerary(state: TripState):
                 requested_duration=duration_label,
                 duration_context=duration_context,
                 flights=state.get("flights", "") or "Direct regional transit.",
-                hotels=state.get("hotels", "") or "Standard accommodations.",
+                hotels=hotels_text,
                 weather=state.get("weather", "") or "Seasonal climate.",
                 currency_rule=currency_rule(currency),
                 route_constraint=route_text,
@@ -175,7 +211,14 @@ async def plan_itinerary(state: TripState):
             days = result.days
             rationale = result.duration_rationale
             summary = result.summary
-            estimated_budget = normalize_budget_currency(
+            structured_budget = format_budget(
+                [item.model_dump() for item in (result.budget_items or [])],
+                basis=result.budget_basis,
+                currency=currency,
+                hotel_data=state.get("hotel_data"),
+                total_nights=max(len(days) - 1, 0),
+            )
+            estimated_budget = structured_budget or normalize_budget_currency(
                 result.estimated_budget, currency_hint=currency
             )
             recommendations = result.recommendations

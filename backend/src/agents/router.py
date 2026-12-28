@@ -118,6 +118,13 @@ async def classify_intent(state: TripState) -> dict:
         raise RuntimeError(f"Router failed to classify travel intent: {e}") from e
 
     intent_dict = intent.model_dump()
+    existing_style = str(existing_intent.get("stay_style") or "unspecified")
+    if intent.stay_style == "unspecified" and existing_style != "unspecified":
+        intent_dict["stay_style"] = existing_style
+    if intent.intent_type == "change_hotels" and has_itinerary:
+        # A new stay or neighborhood changes where the days start and end, so
+        # re-run the itinerary too instead of keeping days anchored to the old base.
+        intent_dict["needs_itinerary"] = True
     existing_dates = state.get("travel_dates")
     final_travel_dates = intent.travel_dates or existing_dates
     final_destination, final_origin = _resolve_route_fields(

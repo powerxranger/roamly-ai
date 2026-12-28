@@ -1241,7 +1241,7 @@ class TestPydanticArchitecture(unittest.TestCase):
                         "needs_flights": False,
                         "needs_hotels": True,
                         "needs_weather": False,
-                        "needs_itinerary": False,
+                        "needs_itinerary": True,
                     },
                 }
             }
@@ -1259,6 +1259,8 @@ class TestPydanticArchitecture(unittest.TestCase):
             "destination": "Kyoto",
             "origin": "Tokyo",
             "messages": [AIMessage(content="Kyoto plan updated.")],
+            "query": "Plan a trip to Kyoto",
+            "plan": {"essentials": {"country_code": "JP"}},
             "llm_calls": 3,
             "response_type": "plan",
         }
@@ -1283,7 +1285,7 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertIs(router_event["needs_flights"], False)
         self.assertIs(router_event["needs_hotels"], True)
         self.assertIs(router_event["needs_weather"], False)
-        self.assertIs(router_event["needs_itinerary"], False)
+        self.assertIs(router_event["needs_itinerary"], True)
         self.assertIs(router_event["needs_essentials"], False)
 
         # Skipped steps still announce completion despite their empty update.
