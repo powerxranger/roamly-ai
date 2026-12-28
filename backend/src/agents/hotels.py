@@ -8,6 +8,7 @@ from src.config.settings import LLM_MAX_TOKENS_RESEARCH
 from src.graph.state import TripState
 from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import HotelList, Hotel
+from src.utils.budget import budget_marker
 from src.utils.currency import currency_rule, resolve_currency
 from src.utils.llm_calls import count_llm_calls
 from src.utils.logistics import align_hotels_to_route, route_constraint
@@ -87,6 +88,9 @@ async def find_hotels(state: TripState):
     stay_preferences = refinement or query or "Balanced options across tiers"
     if refinement and query and query not in refinement:
         stay_preferences = f"{refinement}. Traveler request: {query}"
+    origin = state.get("origin") or intent.get("origin") or ""
+    if origin and origin.lower() not in stay_preferences.lower():
+        stay_preferences = f"Trip origin: {origin}. {stay_preferences}"
     stay_style = str(intent.get("stay_style") or "unspecified")
     if stay_style != "unspecified":
         stay_preferences = f"{stay_preferences} (stay tier: {stay_style})"
@@ -107,6 +111,26 @@ async def find_hotels(state: TripState):
     else:
         trip_length = "not specified"
         nights_rule = "the trip's total nights"
+
+    try:
+        budget_amount = float(intent.get("budget_amount") or 0)
+    except (TypeError, ValueError):
+        budget_amount = 0.0
+    if budget_amount > 0:
+        budget_scope = str(intent.get("budget_scope") or "unspecified")
+        marker = budget_marker(currency).strip()
+        if budget_scope == "total":
+            scope_text = "total for the party"
+        elif budget_scope == "per_person":
+            scope_text = "per person"
+        else:
+            scope_text = "trip budget"
+        stay_preferences = (
+            f"{stay_preferences} Traveler trip budget cap: {marker}{budget_amount:,.0f} "
+            f"{scope_text} for {trip_length}. All recommended stays must fit comfortably "
+            "inside this cap alongside flights, meals, and activities; prefer affordable "
+            "options when the cap is tight."
+        )
 
     search_context = ""
     search_query = intent.get("hotel_search_query")

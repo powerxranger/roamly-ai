@@ -15,7 +15,7 @@ from src.agents.itinerary import _overnight_bases_text, plan_itinerary
 from src.agents.prompts import HOTELS_PROMPT, ITINERARY_PROMPT, ROUTER_PROMPT
 from src.agents.router import classify_intent
 from src.models.trip import Hotel, HotelList, Intent, Itinerary, ItineraryDay
-from src.utils.budget import format_budget
+from src.utils.budget import budget_total, format_budget
 
 
 def _hotel_change_intent() -> Intent:
@@ -222,6 +222,39 @@ class HotelQualityGuardTests(unittest.TestCase):
         self.assertEqual(len(issues), 2)
         self.assertTrue(any("needs a nights count" in issue for issue in issues))
         self.assertTrue(any("sum to 2, but the trip has 5 nights" in issue for issue in issues))
+
+    def test_hotels_prompt_includes_structured_budget_cap(self):
+        hotels = HotelList(
+            hotels=[
+                Hotel(name="Affordable Inn", tier="Recommended", price_range="$90 - $130/night")
+            ]
+        )
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=hotels)
+        state = {
+            "destination": "Paris",
+            "origin": "New York",
+            "query": "Plan a 5-day trip from New York to Paris with about $2,800 total for two.",
+            "intent": {
+                "intent_type": "new_trip",
+                "needs_hotels": True,
+                "duration_days": 5,
+                "currency_code": "USD",
+                "stay_style": "mid_range",
+                "traveler_count": 2,
+                "budget_amount": 2800.0,
+                "budget_scope": "total",
+                "hotel_search_query": "Paris mid-range hotels",
+            },
+            "llm_calls": 0,
+        }
+        with patch(
+            "src.agents.hotels.tavily_mcp_search", new=AsyncMock(return_value="context")
+        ), patch("src.agents.hotels.get_structured_llm", return_value=llm):
+            asyncio.run(find_hotels(state))
+        prompt = llm.ainvoke.await_args.args[0][1].content
+        self.assertIn("Traveler trip budget cap: $2,800 total for the party for 5 days / 4 nights", prompt)
+        self.assertIn("prefer affordable options when the cap is tight", prompt)
 
     def test_retries_once_when_hotels_violate_policy(self):
         draft = HotelList(
@@ -432,7 +465,153 @@ class BudgetReconciliationTests(unittest.TestCase):
         )
 
 
+class BudgetCapAndSelectionTests(unittest.TestCase):
+    def test_selected_stay_controls_single_city_stays_total(self):
+        hotels = [
+            {"name": "Boutique A", "nights": None, "price_range": "$145 - $190/night"},
+            {"name": "Boutique B", "nights": None, "price_range": "$200 - $260/night"},
+        ]
+        items = [
+            {"category": "transport", "label": "flights", "amount": 1000},
+            {"category": "stays", "label": "stays", "amount": 500},
+            {"category": "food", "label": "food", "amount": 600},
+        ]
+        total = budget_total(
+            items,
+            hotel_data=hotels,
+            total_nights=4,
+            selected_stay="Boutique B",
+        )
+        # Boutique B midpoint 230 x 4 nights = 920; 1000 + 920 + 600 = 2520.
+        self.assertEqual(total, 2520.0)
+        result = format_budget(
+            items,
+            basis="Total for 2",
+            currency="USD",
+            hotel_data=hotels,
+            total_nights=4,
+            selected_stay="Boutique B",
+        )
+        self.assertEqual(
+            result,
+            "Total for 2: $2,520 = flights $1,000 + stays $920 + food $600",
+        )
+
+    def test_intent_coerces_budget_fields_and_preserves_on_follow_up(self):
+        parsed = Intent(
+            budget_amount="1,20,000",
+            budget_scope="total",
+            traveler_count="2",
+        )
+        self.assertEqual(parsed.budget_amount, 120000.0)
+        self.assertEqual(parsed.budget_scope, "total")
+        self.assertEqual(parsed.traveler_count, 2)
+
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=_hotel_change_intent())
+        state = {
+            "query": "Could you switch us to a boutique hotel in Trastevere instead?",
+            "destination": "Rome",
+            "origin": "London",
+            "itinerary_text": "Day 1",
+            "intent": {
+                "stay_style": "mid_range",
+                "traveler_count": 2,
+                "budget_amount": 2800.0,
+                "budget_scope": "total",
+            },
+            "messages": [],
+        }
+        with patch("src.agents.router.get_structured_llm", return_value=llm):
+            result = asyncio.run(classify_intent(state))
+        self.assertEqual(result["intent"]["traveler_count"], 2)
+        self.assertEqual(result["intent"]["budget_amount"], 2800.0)
+        self.assertEqual(result["intent"]["budget_scope"], "total")
+
+    def _itinerary(self, stay_choice: str, food: float, buffer: float) -> Itinerary:
+        return Itinerary(
+            duration_days=5,
+            duration_rationale="Five days covers Paris well.",
+            summary="A five-day Paris plan.",
+            estimated_budget="Placeholder",
+            budget_basis="Total for 2",
+            budget_scope="total",
+            stay_choice=stay_choice,
+            budget_items=[
+                {"category": "transport", "label": "flights", "amount": 1000},
+                {"category": "stays", "label": "stays", "amount": 300},
+                {"category": "food", "label": "food", "amount": food},
+                {"category": "buffer", "label": "buffer", "amount": buffer},
+            ],
+            recommendations=["Book tickets early."],
+            followup_suggestions=["Add a day", "Try cafes", "Switch stay"],
+            days=[
+                ItineraryDay(day_number=index, title=f"Day {index}")
+                for index in range(1, 6)
+            ],
+        )
+
+    def _paris_state(self) -> dict:
+        return {
+            "destination": "Paris",
+            "origin": "New York",
+            "query": "Plan a 5-day trip from New York to Paris with about $2,800 total.",
+            "intent": {
+                "intent_type": "new_trip",
+                "duration_days": 5,
+                "needs_itinerary": True,
+                "currency_code": "USD",
+                "traveler_count": 2,
+                "budget_amount": 2800.0,
+                "budget_scope": "total",
+            },
+            "hotel_data": [
+                {"name": "Cheap Hotel", "nights": None, "price_range": "$100 - $140/night"},
+                {"name": "Expensive Hotel", "nights": None, "price_range": "$250 - $350/night"},
+            ],
+            "hotels": "### Cheap Hotel\n- Nightly Rate: $100 - $140/night",
+            "flights": "Round-trip flights from New York.",
+            "weather": "Mild spring weather.",
+        }
+
+    def test_itinerary_retries_once_when_cap_is_exceeded(self):
+        draft = self._itinerary("Expensive Hotel", food=600, buffer=100)
+        # Reconciled draft: 1000 + (300*4 = 1200) + 600 + 100 = 2900 > 2800.
+        corrected = self._itinerary("Cheap Hotel", food=500, buffer=100)
+        # Reconciled corrected: 1000 + (120*4 = 480) + 500 + 100 = 2080 <= 2800.
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(side_effect=[draft, corrected])
+        with patch("src.agents.itinerary.get_structured_llm", return_value=llm):
+            result = asyncio.run(plan_itinerary(self._paris_state()))
+
+        self.assertEqual(llm.ainvoke.await_count, 2)
+        first_prompt = llm.ainvoke.await_args_list[0].args[0][1].content
+        self.assertIn("Traveler budget cap: $2,800 total for the whole party", first_prompt)
+        correction_prompt = llm.ainvoke.await_args_list[1].args[0][1].content
+        self.assertIn("Correction required: the reconciled structured budget totals $2,900", correction_prompt)
+        self.assertIn("stay_choice", correction_prompt)
+        self.assertEqual(
+            result["estimated_budget"],
+            "Total for 2: $2,080 = flights $1,000 + stays $480 + food $500 + buffer $100",
+        )
+
+    def test_itinerary_does_not_retry_when_within_cap(self):
+        revised = self._itinerary("Cheap Hotel", food=500, buffer=100)
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=revised)
+        with patch("src.agents.itinerary.get_structured_llm", return_value=llm):
+            result = asyncio.run(plan_itinerary(self._paris_state()))
+        self.assertEqual(llm.ainvoke.await_count, 1)
+        self.assertEqual(result["estimated_budget"].split(" = ")[0], "Total for 2: $2,080")
+
+
 class QualityPromptGuardTests(unittest.TestCase):
+    def test_router_prompt_extracts_budget_cap_and_traveler_count(self):
+        self.assertIn("Set traveler_count", ROUTER_PROMPT)
+        self.assertIn("Set budget_amount and budget_scope", ROUTER_PROMPT)
+        self.assertIn("'per_person'", ROUTER_PROMPT)
+        self.assertIn("Preserve the established budget cap and scope", ROUTER_PROMPT)
+
     def test_router_prompt_reanchors_itinerary_for_hotel_changes(self):
         self.assertIn(
             "Set needs_hotels to True and needs_itinerary to True so the day plan and summary re-anchor",
@@ -466,6 +645,10 @@ class QualityPromptGuardTests(unittest.TestCase):
         self.assertIn("never average across alternatives", ITINERARY_PROMPT)
         self.assertIn("structured budget fields", ITINERARY_PROMPT)
         self.assertIn("category 'stays'", ITINERARY_PROMPT)
+        self.assertIn("When a Traveler budget cap is provided", ITINERARY_PROMPT)
+        self.assertIn("stay_choice", ITINERARY_PROMPT)
+        self.assertIn("the final day must actually drive back to the origin", ITINERARY_PROMPT)
+        self.assertIn("include the outbound driving overnight stops between the Trip Origin", HOTELS_PROMPT)
 
 
 if __name__ == "__main__":

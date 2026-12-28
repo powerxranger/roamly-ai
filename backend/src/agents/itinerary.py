@@ -11,7 +11,7 @@ from src.config.settings import (
 )
 from src.graph.state import TripState
 from src.models.trip import Itinerary, ItineraryDay
-from src.utils.budget import format_budget
+from src.utils.budget import budget_marker, budget_total, format_budget
 from src.utils.currency import (
     currency_rule,
     normalize_budget_currency,
@@ -168,6 +168,40 @@ async def plan_itinerary(state: TripState):
         currency = resolve_currency(
             intent.get("currency_code"), query=state.get("query", "")
         )
+        budget_amount_raw = intent.get("budget_amount")
+        budget_scope = str(intent.get("budget_scope") or "unspecified")
+        traveler_count = intent.get("traveler_count")
+        try:
+            budget_amount = float(budget_amount_raw) if budget_amount_raw is not None else None
+        except (TypeError, ValueError):
+            budget_amount = None
+        if budget_amount is not None and budget_amount <= 0:
+            budget_amount = None
+        budget_cap_party: float | None = None
+        budget_note = ""
+        if budget_amount is not None:
+            marker = budget_marker(currency).strip()
+            if budget_scope == "total":
+                budget_cap_party = budget_amount
+                scope_text = "total for the whole party"
+            elif budget_scope == "per_person":
+                scope_text = (
+                    f"per person ({traveler_count} traveler{'s' if traveler_count != 1 else ''})"
+                    if traveler_count
+                    else "per person"
+                )
+                if traveler_count:
+                    budget_cap_party = budget_amount * traveler_count
+            else:
+                scope_text = "trip budget cap"
+            budget_note = (
+                f"Traveler budget cap: {marker}{budget_amount:,.0f} {scope_text}. "
+                "Treat this as a hard ceiling: choose a stay, transit option, and paid activities "
+                "whose reconciled structured budget total stays at or below the cap."
+            )
+        if budget_note:
+            refinement_context = f"{refinement_context}\n{budget_note}".strip()
+
         flight_data = state.get("flight_data") or {}
         route_text = route_constraint(
             prompt_destination or state.get("destination", ""),
@@ -203,20 +237,82 @@ async def plan_itinerary(state: TripState):
                 refinement_context=refinement_context or "Initial planning.",
             )
 
+            system_message = SystemMessage(
+                content="You are an expert travel planner. Determine recommended trip length, architect structured day plans, and synthesize a clear trip overview and budget."
+            )
             result: Itinerary = await structured_llm.ainvoke([
-                SystemMessage(content="You are an expert travel planner. Determine recommended trip length, architect structured day plans, and synthesize a clear trip overview and budget."),
+                system_message,
                 HumanMessage(content=prompt),
             ])
+            llm_increment = 1
 
-            days = result.days
+            hotel_data = state.get("hotel_data")
+            if budget_amount is not None and budget_cap_party is not None:
+                days_for_budget = result.days or []
+                nights_for_budget = max(len(days_for_budget) - 1, 0)
+                items_for_budget = [
+                    item.model_dump() for item in (result.budget_items or [])
+                ]
+                reconciled_total = budget_total(
+                    items_for_budget,
+                    hotel_data=hotel_data,
+                    total_nights=nights_for_budget,
+                    selected_stay=result.stay_choice,
+                )
+                if reconciled_total is not None:
+                    plan_scope = result.budget_scope
+                    cap_for_items: float | None = None
+                    if plan_scope == "total":
+                        cap_for_items = budget_cap_party
+                    elif traveler_count:
+                        cap_for_items = budget_cap_party / traveler_count
+                    if (
+                        cap_for_items is not None
+                        and reconciled_total > cap_for_items + 1
+                    ):
+                        marker = budget_marker(currency)
+                        correction = (
+                            f"\n\nCorrection required: the reconciled structured budget totals "
+                            f"{marker}{reconciled_total:,.0f} on the plan's basis, which exceeds the "
+                            f"traveler's cap for that basis ({marker}{cap_for_items:,.0f}). Rebuild the "
+                            "plan within the cap: choose the cheapest suitable stay from the "
+                            "Accommodation Context and set stay_choice to its exact name, use the "
+                            "cheapest viable transit option from the Transit Context, and trim optional "
+                            "paid activities. Keep the same number of days and requested destinations; "
+                            "the reconciled total must be at or below the cap."
+                        )
+                        try:
+                            retry_result: Itinerary = await structured_llm.ainvoke([
+                                system_message,
+                                HumanMessage(content=f"{prompt}{correction}"),
+                            ])
+                            retry_days = retry_result.days or []
+                            retry_total = budget_total(
+                                [item.model_dump() for item in (retry_result.budget_items or [])],
+                                hotel_data=hotel_data,
+                                total_nights=max(len(retry_days) - 1, 0),
+                                selected_stay=retry_result.stay_choice,
+                            )
+                            if retry_total is None or retry_total <= max(
+                                reconciled_total, cap_for_items + 1
+                            ):
+                                result = retry_result
+                                llm_increment = 2
+                        except Exception as retry_err:
+                            print(
+                                f"[Itinerary] Budget-cap retry failed ({retry_err}); keeping first draft."
+                            )
+
+            days = result.days or []
             rationale = result.duration_rationale
             summary = result.summary
             structured_budget = format_budget(
                 [item.model_dump() for item in (result.budget_items or [])],
                 basis=result.budget_basis,
                 currency=currency,
-                hotel_data=state.get("hotel_data"),
+                hotel_data=hotel_data,
                 total_nights=max(len(days) - 1, 0),
+                selected_stay=result.stay_choice,
             )
             estimated_budget = structured_budget or normalize_budget_currency(
                 result.estimated_budget, currency_hint=currency
@@ -229,7 +325,6 @@ async def plan_itinerary(state: TripState):
             generated_destination = result.destination or ""
             image_query = result.image_query
             image_kind = result.image_kind
-            llm_increment = 1
 
         except Exception as e:
             if existing_model and intent_type != "new_trip":

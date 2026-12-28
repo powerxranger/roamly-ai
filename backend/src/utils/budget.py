@@ -49,9 +49,23 @@ def _format_amount(value: float, *, indian: bool = False) -> str:
     return f"{rounded:,.2f}"
 
 
+def _selected_single_hotel(
+    hotels: list[dict[str, Any]], selected_stay: str | None
+) -> dict[str, Any]:
+    """Pick the hotel option named by stay_choice, falling back to the first."""
+    wanted = str(selected_stay or "").strip().lower()
+    if wanted:
+        for hotel in hotels:
+            name = str(hotel.get("name") or "").strip().lower()
+            if name and (name == wanted or name in wanted or wanted in name):
+                return hotel
+    return hotels[0]
+
+
 def _stay_total(
     hotel_data: list[dict[str, Any]] | None,
     total_nights: int | None,
+    selected_stay: str | None = None,
 ) -> float | None:
     hotels = [hotel for hotel in (hotel_data or []) if isinstance(hotel, dict)]
     if not hotels:
@@ -70,7 +84,8 @@ def _stay_total(
 
     if not total_nights or total_nights <= 0:
         return None
-    rate = _midpoint_rate(hotels[0].get("price_range"))
+    chosen = _selected_single_hotel(hotels, selected_stay)
+    rate = _midpoint_rate(chosen.get("price_range"))
     if rate is None:
         return None
     return rate * total_nights
@@ -86,19 +101,12 @@ def budget_marker(currency: str | None) -> str:
     return f"{code} "
 
 
-def format_budget(
+def _reconciled_items(
     items: list[dict[str, Any]] | None,
-    *,
-    basis: str | None = None,
-    currency: str | None = None,
-    hotel_data: list[dict[str, Any]] | None = None,
-    total_nights: int | None = None,
-) -> str | None:
-    """Format a reconciled one-line budget from structured items.
-
-    Returns None when no structured items are supplied so callers can fall back
-    to the model's estimated_budget string.
-    """
+    hotel_data: list[dict[str, Any]] | None,
+    total_nights: int | None,
+    selected_stay: str | None,
+) -> list[dict[str, Any]] | None:
     normalized: list[dict[str, Any]] = []
     for item in items or []:
         if hasattr(item, "model_dump"):
@@ -121,7 +129,7 @@ def format_budget(
     if not normalized:
         return None
 
-    stay_total = _stay_total(hotel_data, total_nights)
+    stay_total = _stay_total(hotel_data, total_nights, selected_stay)
     if stay_total is not None:
         stay_indices = [
             index
@@ -140,6 +148,40 @@ def format_budget(
             normalized.append(
                 {"category": "stays", "label": "stays", "amount": round(stay_total, 2)}
             )
+    return normalized
+
+
+def budget_total(
+    items: list[dict[str, Any]] | None,
+    *,
+    hotel_data: list[dict[str, Any]] | None = None,
+    total_nights: int | None = None,
+    selected_stay: str | None = None,
+) -> float | None:
+    """Reconciled total for structured budget items, or None if unparseable."""
+    normalized = _reconciled_items(items, hotel_data, total_nights, selected_stay)
+    if not normalized:
+        return None
+    return round(sum(item["amount"] for item in normalized), 2)
+
+
+def format_budget(
+    items: list[dict[str, Any]] | None,
+    *,
+    basis: str | None = None,
+    currency: str | None = None,
+    hotel_data: list[dict[str, Any]] | None = None,
+    total_nights: int | None = None,
+    selected_stay: str | None = None,
+) -> str | None:
+    """Format a reconciled one-line budget from structured items.
+
+    Returns None when no structured items are supplied so callers can fall back
+    to the model's estimated_budget string.
+    """
+    normalized = _reconciled_items(items, hotel_data, total_nights, selected_stay)
+    if not normalized:
+        return None
 
     total = round(sum(item["amount"] for item in normalized), 2)
     marker = budget_marker(currency)
