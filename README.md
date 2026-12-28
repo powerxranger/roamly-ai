@@ -71,7 +71,7 @@ Roamly is evaluated with **[Verdict](https://github.com/powerxranger/verdict)**,
 - **What the eval caught:** a missing-origin guardrail slip (fixed with a code-level clarification guard), plus weather provenance, pacing, multi-city stays, budget reconciliation, road-trip honesty, hotel-edit itinerary re-anchoring, hotel tier/budget-fit retries, and high-altitude/road-trip pacing gaps, all fixed and verified with live eval runs.
 - **Judge calibration study:** a strict 12-plan human review exposed a lenient judge (mean 4.05 vs human 3.17; Spearman -0.28). Tightening the rubric anchors and capping scores for material defects lifted agreement to 75% within one point and Spearman 0.53 on the same saved plans.
 
-**Live reports:** [43-task baseline report](https://powerxranger.github.io/verdict/reports/roamly-43-baseline.html) · [Historical 17-task report](https://powerxranger.github.io/verdict/reports/roamly.html) · [Judge calibration study](https://powerxranger.github.io/verdict/reports/roamly-calibration.html) · [Verdict demo](https://powerxranger.github.io/verdict/)
+**Live reports:** [Post-fix 43-task live run](https://powerxranger.github.io/verdict/reports/roamly-43-quality-fixed.html) · [43-task baseline report](https://powerxranger.github.io/verdict/reports/roamly-43-baseline.html) · [Historical 17-task report](https://powerxranger.github.io/verdict/reports/roamly.html) · [Judge calibration study](https://powerxranger.github.io/verdict/reports/roamly-calibration.html) · [Verdict demo](https://powerxranger.github.io/verdict/)
 
 ---
 
