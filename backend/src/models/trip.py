@@ -17,6 +17,7 @@ class Intent(BaseModel):
         "question",
         "off_topic",
         "needs_details",
+        "infeasible",
     ] = Field(
         default="new_trip",
         description="Categorization of user request.",
@@ -101,7 +102,7 @@ class Intent(BaseModel):
     )
     reply_message: Optional[str] = Field(
         default=None,
-        description="Direct boundary response or clarifying travel guidance when intent is off_topic or needs_details.",
+        description="Direct boundary response, clarifying question, or feasibility explanation when intent is off_topic, needs_details, or infeasible.",
     )
 
     @field_validator("destination", mode="before")

@@ -53,14 +53,15 @@ async def enforce_planning_quota(state: TripState) -> dict:
 def choose_path(state: TripState) -> str:
     """Determine dynamic execution path based on classified travel intent.
 
-    Quick reply: short-circuits to the quick reply step.
+    Quick reply: short-circuits to the quick reply step (including impossible
+    mode/route requests such as driving across an ocean).
     Advice: fast path for local Q&A and recommendations.
     Planning: routes to the fan-out node that starts both planning lanes.
     """
     intent = state.get("intent") or {}
     intent_type = intent.get("intent_type", "new_trip")
 
-    if intent_type in ("off_topic", "needs_details"):
+    if intent_type in ("off_topic", "needs_details", "infeasible"):
         return "quick_reply"
 
     if intent_type == "question":

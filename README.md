@@ -79,7 +79,7 @@ Roamly is evaluated with **[Verdict](https://github.com/powerxranger/verdict)**,
 
 | Path | Trigger | Flow | Cost |
 | --- | --- | --- | --- |
-| **Quick reply** | Off-topic, prompt injection, vague region, missing origin | `router → quick_reply → END` | 2 LLM calls |
+| **Quick reply** | Off-topic, prompt injection, vague region, missing origin, infeasible route/mode (e.g. car-only across an ocean) | `router → quick_reply → END` | 2 LLM calls |
 | **Advice** | Food, neighborhoods, follow-up Q&A | `router → advice → END` | 2 LLM calls |
 | **Planning** | New trip or a focused edit | `router → planning_quota → start_planning → (trip_branch: [flights, hotels, weather] → itinerary) ∥ essentials → finalize → END` | 6 LLM calls on new trip |
 
@@ -90,7 +90,7 @@ Essentials depends only on the destination and preferences, so it starts immedia
 | Step | Responsibility |
 | --- | --- |
 | **Router** | Classifies intent, extracts destination/origin, chooses the path |
-| **Quick reply** | Declines off-topic work, narrows broad regions, asks for missing origin |
+| **Quick reply** | Declines off-topic work, narrows broad regions, asks for missing origin, explains impossible route/mode requests upfront |
 | **Advice** | Grounded local recommendations using the active itinerary + Tavily |
 | **Flights & transit** | Compares air, rail, and road options with fares and terminals |
 | **Hotels** | Three stays across luxury, boutique, and value tiers |
