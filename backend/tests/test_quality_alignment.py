@@ -68,6 +68,29 @@ class HotelChangeReanchorsItineraryTests(unittest.TestCase):
         self.assertFalse(result["intent"]["needs_itinerary"])
 
 
+class StayStyleClassificationTests(unittest.TestCase):
+    def test_intent_coerces_stay_style_to_known_tier(self):
+        self.assertEqual(Intent(stay_style="luxury").stay_style, "luxury")
+        self.assertEqual(Intent(stay_style="mid-range").stay_style, "mid_range")
+        self.assertEqual(Intent(stay_style=None).stay_style, "unspecified")
+        self.assertEqual(Intent(stay_style="not-a-tier").stay_style, "unspecified")
+
+    def test_router_preserves_established_stay_style_on_hotel_change(self):
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=_hotel_change_intent())
+        state = {
+            "query": "Could you switch us to a boutique hotel in Trastevere instead?",
+            "destination": "Rome",
+            "origin": "London",
+            "itinerary_text": "### Day 1: Arrival in Rome",
+            "intent": {"stay_style": "mid_range"},
+            "messages": [],
+        }
+        with patch("src.agents.router.get_structured_llm", return_value=llm):
+            result = asyncio.run(classify_intent(state))
+        self.assertEqual(result["intent"]["stay_style"], "mid_range")
+
+
 class OvernightBasesTests(unittest.TestCase):
     def test_multi_city_bases_are_ordered_with_total_nights(self):
         hotels = [
@@ -157,17 +180,24 @@ class OvernightBasesPromptTests(unittest.TestCase):
 
 
 class HotelQualityGuardTests(unittest.TestCase):
-    def test_flags_luxury_without_luxury_request(self):
+    def test_flags_luxury_for_non_luxury_stay_style(self):
         hotels = [
             Hotel(name="Flagship Resort", tier="Luxury"),
             Hotel(name="Midrange Inn", tier="Recommended"),
         ]
         issues = _hotel_quality_issues(
-            hotels, stay_preferences="Road trip for two friends, mid-range", total_nights=None
+            hotels, stay_style="mid_range", total_nights=None
         )
         self.assertEqual(len(issues), 1)
         self.assertIn("Flagship Resort", issues[0])
+        self.assertIn("the trip is mid-range", issues[0])
         self.assertIn("Replace them with comfortable mid-range", issues[0])
+
+        unspecified = _hotel_quality_issues(
+            hotels, stay_style="unspecified", total_nights=None
+        )
+        self.assertEqual(len(unspecified), 1)
+        self.assertIn("no luxury tier was requested", unspecified[0])
 
     def test_allows_luxury_when_requested_but_flags_value_option(self):
         hotels = [
@@ -175,7 +205,7 @@ class HotelQualityGuardTests(unittest.TestCase):
             Hotel(name="Budget Bed", tier="Value"),
         ]
         issues = _hotel_quality_issues(
-            hotels, stay_preferences="Luxury honeymoon with private villas", total_nights=None
+            hotels, stay_style="luxury", total_nights=None
         )
         self.assertEqual(len(issues), 1)
         self.assertIn("Budget Bed", issues[0])
@@ -187,7 +217,7 @@ class HotelQualityGuardTests(unittest.TestCase):
             Hotel(name="City B Stay", tier="Boutique", city="B", nights=None),
         ]
         issues = _hotel_quality_issues(
-            hotels, stay_preferences="Mid-range two-city trip", total_nights=5
+            hotels, stay_style="mid_range", total_nights=5
         )
         self.assertEqual(len(issues), 2)
         self.assertTrue(any("needs a nights count" in issue for issue in issues))
@@ -248,6 +278,7 @@ class HotelQualityGuardTests(unittest.TestCase):
                 "needs_hotels": True,
                 "duration_days": 4,
                 "currency_code": "USD",
+                "stay_style": "mid_range",
                 "refinement_summary": "Mid-range hiking trip for two friends",
                 "hotel_search_query": "Lake District mid-range hotels",
             },
@@ -341,6 +372,10 @@ class QualityPromptGuardTests(unittest.TestCase):
             "Set needs_hotels to True and needs_itinerary to True so the day plan and summary re-anchor",
             ROUTER_PROMPT,
         )
+        self.assertIn("Set stay_style to the accommodation tier", ROUTER_PROMPT)
+        self.assertIn("'budget'", ROUTER_PROMPT)
+        self.assertIn("'mid_range'", ROUTER_PROMPT)
+        self.assertIn("'luxury'", ROUTER_PROMPT)
 
     def test_hotels_prompt_matches_every_option_to_style_and_budget(self):
         self.assertIn(

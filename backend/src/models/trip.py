@@ -88,6 +88,15 @@ class Intent(BaseModel):
         default=True,
         description="True if day-by-day itinerary needs generation or updating.",
     )
+    stay_style: Literal["budget", "mid_range", "luxury", "unspecified"] = Field(
+        default="unspecified",
+        description=(
+            "Accommodation tier requested by the traveler: 'budget' (hostels, "
+            "backpacking, strict low budget), 'mid_range' (comfortable, boutique, "
+            "balanced budget), 'luxury' (luxury, honeymoon, five-star, upscale), or "
+            "'unspecified' when no tier or budget style is given."
+        ),
+    )
     refinement_summary: str = Field(
         default="",
         description="Semantic description of requested adjustments.",
@@ -109,6 +118,14 @@ class Intent(BaseModel):
     @classmethod
     def coerce_destination(cls, v):
         return "" if v is None else str(v).strip()
+
+    @field_validator("stay_style", mode="before")
+    @classmethod
+    def coerce_stay_style(cls, v):
+        if v is None:
+            return "unspecified"
+        text = str(v).strip().lower().replace("-", "_").replace(" ", "_")
+        return text if text in {"budget", "mid_range", "luxury", "unspecified"} else "unspecified"
 
     @field_validator("primary_city", "refinement_summary", mode="before")
     @classmethod

@@ -12,63 +12,35 @@ from src.utils.currency import currency_rule, resolve_currency
 from src.utils.llm_calls import count_llm_calls
 from src.utils.logistics import align_hotels_to_route, route_constraint
 
-LUXURY_REQUEST_WORDS = (
-    "luxury",
-    "honeymoon",
-    "five-star",
-    "five star",
-    "5-star",
-    "5 star",
-    "upscale",
-    "high-end",
-    "high end",
-    "private villa",
-    "resort",
-)
-BUDGET_REQUEST_WORDS = (
-    "budget",
-    "cheap",
-    "affordable",
-    "backpack",
-    "value",
-)
-
-
-def _requests_luxury(text: str) -> bool:
-    lowered = str(text or "").lower()
-    return any(word in lowered for word in LUXURY_REQUEST_WORDS)
-
-
-def _requests_budget(text: str) -> bool:
-    lowered = str(text or "").lower()
-    return any(word in lowered for word in BUDGET_REQUEST_WORDS)
-
-
 def _hotel_quality_issues(
     hotels: list[Hotel],
     *,
-    stay_preferences: str,
+    stay_style: str,
     total_nights: int | None,
 ) -> list[str]:
     """Return policy violations to fix in one retry (empty when acceptable)."""
     issues: list[str] = []
-    wants_luxury = _requests_luxury(stay_preferences)
-    wants_budget = _requests_budget(stay_preferences)
+    style = str(stay_style or "unspecified").strip().lower()
+    if style not in {"budget", "mid_range", "luxury"}:
+        style = "unspecified"
 
-    if not wants_luxury:
+    if style != "luxury":
         luxury = [
             hotel.name
             for hotel in hotels
             if str(hotel.tier or "").strip().lower() == "luxury"
         ]
         if luxury:
-            reason = "budget" if wants_budget else "no luxury request"
+            detail = {
+                "budget": "the trip is budget-tier",
+                "mid_range": "the trip is mid-range",
+            }.get(style, "no luxury tier was requested")
             issues.append(
-                f"Luxury stays are not allowed for this request ({reason}): "
+                f"Luxury stays are not allowed because {detail}: "
                 + ", ".join(luxury)
                 + ". Replace them with comfortable mid-range, boutique, or value stays."
             )
-    elif not wants_budget:
+    else:
         value = [
             hotel.name
             for hotel in hotels
@@ -115,6 +87,9 @@ async def find_hotels(state: TripState):
     stay_preferences = refinement or query or "Balanced options across tiers"
     if refinement and query and query not in refinement:
         stay_preferences = f"{refinement}. Traveler request: {query}"
+    stay_style = str(intent.get("stay_style") or "unspecified")
+    if stay_style != "unspecified":
+        stay_preferences = f"{stay_preferences} (stay tier: {stay_style})"
     currency = resolve_currency(intent.get("currency_code"), query=query)
     arrival_city = str(intent.get("arrival_city") or "").strip()
     return_city = str(intent.get("return_city") or "").strip()
@@ -169,7 +144,7 @@ async def find_hotels(state: TripState):
 
         issues = _hotel_quality_issues(
             result.hotels,
-            stay_preferences=stay_preferences,
+            stay_style=stay_style,
             total_nights=total_nights,
         )
         if issues:
@@ -192,7 +167,7 @@ async def find_hotels(state: TripState):
                 ])
                 retry_issues = _hotel_quality_issues(
                     retry_result.hotels,
-                    stay_preferences=stay_preferences,
+                    stay_style=stay_style,
                     total_nights=total_nights,
                 )
                 if len(retry_issues) <= len(issues):
