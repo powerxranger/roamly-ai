@@ -120,4 +120,36 @@ describe('parseTripResponse transit and weather metadata', () => {
     expect(parsed.weather.timeline).toBe('Nov 12 to 15');
     expect(parsed.weather.packingList).toEqual(['Light jacket']);
   });
+
+  it('maps structured budget fields and stay choice', () => {
+    const data = responseWithPlan({
+      ...basePlan,
+      duration_days: 5,
+      currency_code: 'USD',
+      estimated_budget: 'Total for 2: $2,800 = flights $1,000 + stays $1,540 + food $200 + buffer $60',
+      budget_scope: 'total',
+      budget_basis: 'Total for 2',
+      stay_choice: 'Boutique Pick',
+      budget_items: [
+        { category: 'transport', label: 'flights', amount: 1000 },
+        { category: 'stays', label: 'stays', amount: 1540 },
+        { category: 'food', label: 'food', amount: 200 },
+        { category: 'buffer', label: 'buffer', amount: 60 },
+      ],
+    });
+    const parsed = parseTripResponse('Paris', data);
+    expect(parsed.durationDays).toBe(5);
+    expect(parsed.currencyCode).toBe('USD');
+    expect(parsed.budgetScope).toBe('total');
+    expect(parsed.budgetBasis).toBe('Total for 2');
+    expect(parsed.stayChoice).toBe('Boutique Pick');
+    expect(parsed.budgetItems).toHaveLength(4);
+    expect(parsed.budgetItems[1]).toEqual({ category: 'stays', label: 'stays', amount: 1540 });
+  });
+
+  it('defaults budget fields for legacy plans', () => {
+    const parsed = parseTripResponse('Tokyo', responseWithPlan(basePlan));
+    expect(parsed.budgetItems).toEqual([]);
+    expect(parsed.stayChoice).toBeUndefined();
+  });
 });

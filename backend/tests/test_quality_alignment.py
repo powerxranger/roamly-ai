@@ -594,6 +594,21 @@ class BudgetCapAndSelectionTests(unittest.TestCase):
             result["estimated_budget"],
             "Total for 2: $2,080 = flights $1,000 + stays $480 + food $500 + buffer $100",
         )
+        plan = result["plan"]
+        self.assertEqual(plan["currency_code"], "USD")
+        self.assertEqual(plan["duration_days"], 5)
+        self.assertEqual(plan["budget_scope"], "total")
+        self.assertEqual(plan["budget_basis"], "Total for 2")
+        self.assertEqual(plan["stay_choice"], "Cheap Hotel")
+        self.assertEqual(
+            plan["budget_items"],
+            [
+                {"category": "transport", "label": "flights", "amount": 1000.0},
+                {"category": "stays", "label": "stays", "amount": 480.0},
+                {"category": "food", "label": "food", "amount": 500.0},
+                {"category": "buffer", "label": "buffer", "amount": 100.0},
+            ],
+        )
 
     def test_itinerary_does_not_retry_when_within_cap(self):
         revised = self._itinerary("Cheap Hotel", food=500, buffer=100)

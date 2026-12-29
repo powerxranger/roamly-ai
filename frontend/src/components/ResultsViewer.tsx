@@ -606,6 +606,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
             destination={parsedPlan.destinationTitle}
             travelDates={parsedPlan.travelDates}
             nights={stayNights}
+            stayChoice={parsedPlan.stayChoice}
           />
         )}
 

@@ -6,6 +6,7 @@ function makePlan(overrides: Partial<ParsedTripPlan> = {}): ParsedTripPlan {
   return {
     destinationTitle: 'Mumbai',
     durationLabel: '2 Days',
+    budgetItems: [],
     overviewSummary: 'A short trip.',
     flights: { rawText: '' },
     hotels: [],

@@ -151,6 +151,17 @@ def _reconciled_items(
     return normalized
 
 
+def reconcile_budget_items(
+    items: list[dict[str, Any]] | None,
+    *,
+    hotel_data: list[dict[str, Any]] | None = None,
+    total_nights: int | None = None,
+    selected_stay: str | None = None,
+) -> list[dict[str, Any]]:
+    """Return structured budget items with the stays line reconciled."""
+    return _reconciled_items(items, hotel_data, total_nights, selected_stay) or []
+
+
 def budget_total(
     items: list[dict[str, Any]] | None,
     *,
