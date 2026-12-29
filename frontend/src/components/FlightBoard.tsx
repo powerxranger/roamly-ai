@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { ParsedFlightInfo } from '../types';
 import { buildFlightLinksForPlan } from '../utils/bookingLinks';
-import { formatTransitMode } from '../utils/transitMode';
+import { canonicalTransitMode, formatTransitMode } from '../utils/transitMode';
+import { cleanPlaceLabel } from '../utils/format';
 import { InlineMarkdown, MarkdownRenderer } from './MarkdownRenderer';
 
 interface FlightBoardProps {
@@ -50,13 +51,18 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
   );
 
   const primaryMode = flights.primaryMode || '';
-  const isTrainPrimary = primaryMode === 'Train';
-  const isRoadPrimary = primaryMode === 'Road / Drive' || primaryMode === 'Road';
-  const isLocalTransit = primaryMode === 'Local Transit' || primaryMode === 'Bus';
+  const originDisplay = cleanPlaceLabel(flights.origin || '');
+  const destinationDisplay = cleanPlaceLabel(destination);
+  const mode = canonicalTransitMode(primaryMode);
+  const isFlightPrimary = mode === 'flight';
+  const isTrainPrimary = mode === 'train';
+  const isRoadPrimary = mode === 'road';
+  const isLocalTransit = mode === 'local' || mode === 'bus';
 
-  // Fare value and label must come from the same primary mode.
+  // Fare value and label must come from the same primary mode; never label
+  // airfare as a train/road fare when the specific option lacks a price.
   const primaryFare = isTrainPrimary
-    ? flights.trainOption?.fareRange || flights.fareRange
+    ? flights.trainOption?.fareRange
     : isRoadPrimary
       ? flights.roadOption?.fareRange
       : isLocalTransit
@@ -78,7 +84,8 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
     flights.departureAirport.trim().toLowerCase() !== flights.arrivalAirport.trim().toLowerCase()
   );
 
-  const isMultiModal = hasDistinctAirports &&
+  const isMultiModal = isFlightPrimary &&
+    hasDistinctAirports &&
     !isGroundOnly &&
     Boolean(flights.originToAirportTransit || flights.airportToDestinationTransit);
 
@@ -183,7 +190,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
               {/* Flight */}
               {(flights.duration || flights.fareRange || (flights.airlines && flights.airlines.length > 0)) && (
                 <div className={`rounded-xl border p-4 transition-all ${
-                  flights.primaryMode === 'Flight'
+                  isFlightPrimary
                     ? 'border-terracotta/40 bg-terracotta/10 shadow-paper'
                     : 'border-line bg-paper'
                 }`}>
@@ -192,7 +199,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                       <Plane className="h-4 w-4" />
                       <span>Flight</span>
                     </div>
-                    {flights.primaryMode === 'Flight' && (
+                    {isFlightPrimary && (
                       <span className="shrink-0 rounded-full border border-forest/25 bg-forest/15 px-2 py-0.5 text-[10px] font-bold text-forest">
                         Recommended
                       </span>
@@ -215,7 +222,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
               {/* Train */}
               {flights.trainOption && (
                 <div className={`rounded-xl border p-4 transition-all ${
-                  flights.primaryMode === 'Train'
+                  isTrainPrimary
                     ? 'border-terracotta/40 bg-terracotta/10 shadow-paper'
                     : 'border-line bg-paper'
                 }`}>
@@ -224,7 +231,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                       <Train className="h-4 w-4" />
                       <span>Train / rail</span>
                     </div>
-                    {flights.primaryMode === 'Train' && (
+                    {isTrainPrimary && (
                       <span className="shrink-0 rounded-full border border-forest/25 bg-forest/15 px-2 py-0.5 text-[10px] font-bold text-forest">
                         Recommended
                       </span>
@@ -254,7 +261,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
               {/* Road */}
               {flights.roadOption && (
                 <div className={`rounded-xl border p-4 transition-all ${
-                  (flights.primaryMode === 'Road / Drive' || flights.primaryMode === 'Road')
+                  isRoadPrimary
                     ? 'border-terracotta/40 bg-terracotta/10 shadow-paper'
                     : 'border-line bg-paper'
                 }`}>
@@ -263,7 +270,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                       <Car className="h-4 w-4" />
                       <span>Road / drive / cab</span>
                     </div>
-                    {(flights.primaryMode === 'Road / Drive' || flights.primaryMode === 'Road') && (
+                    {isRoadPrimary && (
                       <span className="shrink-0 rounded-full border border-forest/25 bg-forest/15 px-2 py-0.5 text-[10px] font-bold text-forest">
                         Recommended
                       </span>
@@ -305,7 +312,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                   <span>Leg 1: ground transfer</span>
                 </div>
                 <div className="break-anywhere text-sm font-semibold text-ink">
-                  {flights.origin || 'Origin'} <span className="text-muted">to</span> {flights.departureAirport || 'Departure airport'}
+                  {originDisplay || 'Origin'} <span className="text-muted">to</span> {flights.departureAirport || 'Departure airport'}
                 </div>
                 <p className="break-anywhere text-xs leading-relaxed text-ink/90">
                   {flights.originToAirportTransit || 'Direct access to departure airport'}
@@ -332,7 +339,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                   <span>Leg 3: ground transfer</span>
                 </div>
                 <div className="break-anywhere text-sm font-semibold text-ink">
-                  {flights.arrivalAirport || 'Arrival airport'} <span className="text-muted">to</span> {destination}
+                  {flights.arrivalAirport || 'Arrival airport'} <span className="text-muted">to</span> {destinationDisplay}
                 </div>
                 <p className="break-anywhere text-xs leading-relaxed text-ink/90">
                   {flights.airportToDestinationTransit || 'Direct access to destination'}
@@ -349,7 +356,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
               Origin
             </div>
             <div className="mt-0.5 break-anywhere font-display text-2xl font-semibold tracking-tight text-ink">
-              {flights.origin || 'Departure hub'}
+              {originDisplay || 'Departure hub'}
             </div>
             <div className="mt-1 break-anywhere text-xs text-muted">
               {isMultiModal && flights.departureAirport
@@ -371,11 +378,11 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
               <div className="mb-2 flex items-center justify-center gap-2 text-xs font-medium text-muted">
                 <Clock className="h-3.5 w-3.5 text-terracotta" />
                 <span>
-                  {flights.primaryMode === 'Train'
+                  {isTrainPrimary
                     ? (flights.trainOption?.duration || flights.duration)
-                    : (flights.primaryMode === 'Road / Drive'
+                    : isRoadPrimary
                       ? (flights.roadOption?.duration || flights.duration)
-                      : (flights.duration || flights.trainOption?.duration || flights.roadOption?.duration))}
+                      : (flights.duration || flights.trainOption?.duration || flights.roadOption?.duration)}
                 </span>
               </div>
             )}
@@ -403,7 +410,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
               Destination
             </div>
             <div className="mt-0.5 break-anywhere font-display text-2xl font-semibold tracking-tight text-ink">
-              {destination}
+              {destinationDisplay}
             </div>
             <div className="mt-1 break-anywhere text-xs text-muted">
               {isMultiModal && flights.arrivalAirport
@@ -433,7 +440,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                   Compare live fares
                 </div>
                 <p className="mt-0.5 break-anywhere text-xs leading-relaxed text-muted">
-                  Live fares for {flights.origin || 'your origin'} to {destination}
+                  Live fares for {originDisplay || 'your origin'} to {destinationDisplay}
                   {travelDates ? ` · ${travelDates}` : ''}
                 </p>
               </div>
@@ -526,6 +533,12 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
           </div>
         )}
       </div>
+
+      {printMode && flights.rawText?.trim() && (
+        <div className="mt-4 rounded-2xl border border-line bg-paper p-6">
+          <MarkdownRenderer content={flights.rawText} />
+        </div>
+      )}
 
       {!printMode && showRaw && flights.rawText?.trim() && (
         <div className="rounded-2xl border border-line bg-paper p-6">

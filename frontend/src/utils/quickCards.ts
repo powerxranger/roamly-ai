@@ -1,4 +1,5 @@
 import { ParsedFlightInfo, ParsedTripPlan } from '../types';
+import { cleanPlaceLabel } from './format';
 
 export type TransitQuickCardInput = Pick<ParsedTripPlan, 'origin' | 'destinationTitle'> & {
   flights: Pick<
@@ -7,6 +8,7 @@ export type TransitQuickCardInput = Pick<ParsedTripPlan, 'origin' | 'destination
     | 'destination'
     | 'routeType'
     | 'primaryMode'
+    | 'modeSummary'
     | 'modeRecommendation'
     | 'departureAirport'
     | 'arrivalAirport'
@@ -22,11 +24,12 @@ export function transitQuickCard(plan: TransitQuickCardInput): {
   body: string;
 } {
   const flights = plan.flights;
-  const from = (flights.departureAirport || flights.origin || plan.origin || '').trim();
-  const to = (flights.arrivalAirport || flights.destination || plan.destinationTitle || '').trim();
+  const from = cleanPlaceLabel(flights.departureAirport || flights.origin || plan.origin || '');
+  const to = cleanPlaceLabel(flights.arrivalAirport || flights.destination || plan.destinationTitle || '');
   const hasRoute = Boolean(from && to && from.toLowerCase() !== to.toLowerCase());
   const fallbackTitle =
     flights.duration || flights.primaryMode || flights.routeType || 'Transit Information';
+  const samePlaceTitle = from && to && !hasRoute ? 'Local stay' : fallbackTitle;
   const facts = [
     flights.duration,
     flights.airlines && flights.airlines.length > 0 ? flights.airlines.slice(0, 3).join(', ') : '',
@@ -39,7 +42,7 @@ export function transitQuickCard(plan: TransitQuickCardInput): {
     '';
 
   return {
-    title: hasRoute ? `${from} → ${to}` : fallbackTitle,
+    title: hasRoute ? `${from} → ${to}` : samePlaceTitle,
     body,
   };
 }

@@ -13,7 +13,7 @@ import {
 import { ParsedTripPlan, TravelSuccessResponse } from '../types';
 import { nightsFromPlan } from '../utils/bookingLinks';
 import { useDestinationImage } from '../hooks/useDestinationImage';
-import { InlineMarkdown } from './MarkdownRenderer';
+import { InlineMarkdown, MarkdownRenderer } from './MarkdownRenderer';
 import { TripHeader } from './TripHeader';
 import { TripOverview } from './TripOverview';
 import { FlightBoard } from './FlightBoard';
@@ -219,7 +219,9 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
                         <Sunrise aria-hidden="true" className="h-4 w-4 shrink-0" />
                         <span>Morning</span>
                       </div>
-                      <p className="break-anywhere text-xs leading-relaxed text-ink/90 sm:text-sm">{day.morning}</p>
+                      <div className="break-anywhere text-xs leading-relaxed text-ink/90 sm:text-sm">
+                        <InlineMarkdown content={day.morning} />
+                      </div>
                     </div>
                   </div>
                 )}
@@ -230,7 +232,9 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
                         <Sun aria-hidden="true" className="h-4 w-4 shrink-0" />
                         <span>Afternoon</span>
                       </div>
-                      <p className="break-anywhere text-xs leading-relaxed text-ink/90 sm:text-sm">{day.afternoon}</p>
+                      <div className="break-anywhere text-xs leading-relaxed text-ink/90 sm:text-sm">
+                        <InlineMarkdown content={day.afternoon} />
+                      </div>
                     </div>
                   </div>
                 )}
@@ -241,7 +245,9 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
                         <Moon aria-hidden="true" className="h-4 w-4 shrink-0" />
                         <span>Evening & dinner</span>
                       </div>
-                      <p className="break-anywhere text-xs leading-relaxed text-ink/90 sm:text-sm">{day.evening}</p>
+                      <div className="break-anywhere text-xs leading-relaxed text-ink/90 sm:text-sm">
+                        <InlineMarkdown content={day.evening} />
+                      </div>
                     </div>
                   </div>
                 )}
@@ -253,7 +259,12 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
             );
           })}
 
-          {plan.itineraryDays.length === 0 && (
+          {plan.itineraryDays.length === 0 && data.itinerary?.trim() && (
+            <div className="rounded-2xl border border-line bg-cream p-5">
+              <MarkdownRenderer content={data.itinerary} />
+            </div>
+          )}
+          {plan.itineraryDays.length === 0 && !data.itinerary?.trim() && (
             <p className="text-sm text-muted">Itinerary details were not available.</p>
           )}
         </div>
@@ -282,6 +293,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
           travelStartDate={plan.travelStartDate}
           travelEndDate={plan.travelEndDate}
           nights={stayNights}
+          travelerCount={plan.travelerCount}
           stayChoice={plan.stayChoice}
         />
       </section>

@@ -56,11 +56,16 @@ export function splitBudgetSummary(
     amount: formatBudgetAmount(item.amount, currencyCode || undefined),
   }));
 
+  const structuredBreakdown = structuredItems
+    .map((item) => `${item.label} ${item.amount}`)
+    .join(' · ');
+
   if (!text) {
     if (structuredItems.length === 0) return { total: '' };
+    const numericTotal = (items || []).reduce((sum, item) => sum + Number(item.amount || 0), 0);
     return {
-      total: structuredItems.map((item) => `${item.label} ${item.amount}`).join(' · '),
-      breakdown: structuredItems.map((item) => `${item.label} ${item.amount}`).join(' · '),
+      total: formatBudgetAmount(numericTotal, currencyCode || undefined),
+      breakdown: structuredBreakdown,
       items: structuredItems,
     };
   }
@@ -68,7 +73,7 @@ export function splitBudgetSummary(
   const separator = text.indexOf('=');
   if (separator === -1) {
     return structuredItems.length > 0
-      ? { total: text, items: structuredItems }
+      ? { total: text, breakdown: structuredBreakdown, items: structuredItems }
       : { total: text };
   }
 
@@ -76,7 +81,7 @@ export function splitBudgetSummary(
   const breakdown = text.slice(separator + 1).trim();
   if (!total || !breakdown) {
     return structuredItems.length > 0
-      ? { total: text, items: structuredItems }
+      ? { total: text, breakdown: structuredBreakdown, items: structuredItems }
       : { total: text };
   }
 

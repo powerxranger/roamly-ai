@@ -48,6 +48,8 @@ export const App: React.FC = () => {
     threadId: string;
   } | null>(null);
   const [printMessageId, setPrintMessageId] = useState<string | null>(null);
+  const [isLoadingTrip, setIsLoadingTrip] = useState(false);
+  const [backendNotice, setBackendNotice] = useState<string | null>(null);
   const [threadId, setThreadId] = useState<string | null>(() => {
     try {
       return localStorage.getItem(THREAD_STORAGE_KEY);
@@ -86,6 +88,13 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => () => cancelActiveRequest(), [cancelActiveRequest]);
+
+  // A one-off Save as PDF selection should not override a later browser Ctrl+P.
+  useEffect(() => {
+    const handleAfterPrint = () => setPrintMessageId(null);
+    window.addEventListener('afterprint', handleAfterPrint);
+    return () => window.removeEventListener('afterprint', handleAfterPrint);
+  }, []);
 
   // When user has submitted a query or messages exist, switch from centered landing to active chat mode
   const hasStarted = messages.length > 0 || isProcessing || !!error;
@@ -262,6 +271,12 @@ export const App: React.FC = () => {
       hydrationFailedRef.current = false;
       hydratingRef.current = false;
       setIsRestoring(false);
+      // Never leave a stale thread id behind: the next new prompt must start
+      // a fresh thread, while Try again uses the id stored in the error.
+      setThreadId(null);
+      setMessages([]);
+      setError(null);
+      setPrintMessageId(null);
       setTripLoadError({
         threadId: failedThreadId,
         message:
@@ -310,13 +325,25 @@ export const App: React.FC = () => {
   const checkBackend = React.useCallback(async (): Promise<boolean> => {
     try {
       const health = await checkHealth();
-      const ready = health.ready && health.status === 'ok';
-      if (ready) {
-        hasBeenOnlineRef.current = true;
+      if (health.ready === false) {
+        const missing = health.missing?.length
+          ? health.missing.join(', ')
+          : 'required server configuration';
+        setBackendNotice(`Roamly is not ready to plan yet — missing ${missing}.`);
+        setIsOnline(false);
+        return false;
       }
-      setIsOnline(ready ? true : hasBeenOnlineRef.current ? false : null);
-      return ready;
+      const storageDegraded = health.status !== 'ok';
+      setBackendNotice(
+        storageDegraded
+          ? 'Roamly can plan, but trip history storage is temporarily degraded.'
+          : null
+      );
+      hasBeenOnlineRef.current = true;
+      setIsOnline(true);
+      return true;
     } catch {
+      setBackendNotice(null);
       setIsOnline(hasBeenOnlineRef.current ? false : null);
       return false;
     }
@@ -405,6 +432,7 @@ export const App: React.FC = () => {
     hydratingRef.current = false;
     restoreFailuresRef.current = 0;
     setIsRestoring(false);
+    setIsLoadingTrip(false);
     setMessages([]);
     setError(null);
     setTripLoadError(null);
@@ -430,6 +458,7 @@ export const App: React.FC = () => {
     if (!textToSubmit || isProcessing || !backendReady) return;
 
     setError(null);
+    setTripLoadError(null);
     setIsProcessing(true);
     setQuery(''); // Clear input for next prompt
 
@@ -516,6 +545,7 @@ export const App: React.FC = () => {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handlePlanTrip();
@@ -558,15 +588,25 @@ export const App: React.FC = () => {
         onTripDeleted={handleTripDeleted}
         onSelectTrip={(id) => {
           setTripLoadError(null);
-          void loadTrip(id).catch((err) => {
-            setTripLoadError({
-              threadId: id,
-              message:
-                err instanceof ApiError
-                  ? err.message
-                  : 'Could not open that saved trip. Please try again.',
-            });
-          });
+          // User selection cancels any pending background hydration retry and
+          // closes the drawer so loading/errors are visible in the main view.
+          hydrationFailedRef.current = false;
+          hydratingRef.current = false;
+          restoreFailuresRef.current = 0;
+          setIsRestoring(false);
+          setIsLoadingTrip(true);
+          setIsTripsOpen(false);
+          void loadTrip(id)
+            .catch((err) => {
+              setTripLoadError({
+                threadId: id,
+                message:
+                  err instanceof ApiError
+                    ? err.message
+                    : 'Could not open that saved trip. Please try again.',
+              });
+            })
+            .finally(() => setIsLoadingTrip(false));
         }}
       />
 
@@ -620,15 +660,43 @@ export const App: React.FC = () => {
                 >
                   Dismiss
                 </button>
+                <button
+                  type="button"
+                  onClick={handleResetTrip}
+                  className="rounded-full border border-line bg-cream px-3 py-1.5 text-xs font-semibold text-muted transition hover:text-ink"
+                >
+                  Start a new trip
+                </button>
               </div>
             </div>
+          </div>
+        )}
+
+        {backendNotice && (
+          <div
+            role="status"
+            className="mx-auto mb-6 flex max-w-3xl items-start gap-2 rounded-2xl border border-marigold/40 bg-marigold/10 p-3.5 text-xs text-ink shadow-paper sm:text-sm"
+          >
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#8A5A00]" />
+            <span>{backendNotice}</span>
           </div>
         )}
 
         {/* ==================================================================== */}
         {/* SCENARIO A: INITIAL CENTERED HERO & INPUT (Clean, like ChatGPT/Perplexity) */}
         {/* ==================================================================== */}
-        {isRestoring ? (
+        {isLoadingTrip ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex w-full max-w-md mx-auto flex-col items-center justify-center gap-3 text-center"
+          >
+            <Loader2 className="h-6 w-6 animate-spin text-terracotta" aria-hidden="true" />
+            <p className="font-display text-2xl font-semibold tracking-tight text-ink">
+              Opening your trip…
+            </p>
+          </div>
+        ) : isRestoring ? (
           <div
             role="status"
             aria-live="polite"

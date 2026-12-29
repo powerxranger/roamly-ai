@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./api', async (importOriginal) => {
@@ -21,10 +21,11 @@ vi.mock('./api', async (importOriginal) => {
 });
 
 import App from './App';
-import { ApiError, checkHealth, getTrip } from './api';
+import { ApiError, checkHealth, getTrip, planTravelStream } from './api';
 
 const mockedHealth = vi.mocked(checkHealth);
 const mockedGetTrip = vi.mocked(getTrip);
+const mockedPlanStream = vi.mocked(planTravelStream);
 
 const plan = {
   destination_title: 'Tokyo',
@@ -105,5 +106,73 @@ describe('App restore flow', () => {
       ).toBeTruthy();
       expect(localStorage.getItem('roamly_thread_id')).toBeNull();
     });
+  });
+
+  it('clears the stale thread after terminal restore failure and starts fresh', async () => {
+    localStorage.setItem('roamly_thread_id', 'stuck-thread');
+    mockedGetTrip.mockRejectedValue(new ApiError('Temporary failure', 502));
+    mockedPlanStream.mockReturnValue(new Promise(() => {}));
+
+    render(<App />);
+
+    await waitFor(
+      () => expect(screen.getByText(/couldn't open that trip/i)).toBeTruthy(),
+      { timeout: 5000 }
+    );
+    expect(localStorage.getItem('roamly_thread_id')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Describe your trip'), {
+      target: { value: 'Plan a fresh trip to Goa' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /plan trip/i }));
+    await waitFor(() => expect(mockedPlanStream).toHaveBeenCalled());
+    expect(mockedPlanStream.mock.calls[0][0].thread_id).toBeNull();
+  });
+
+  it('allows planning when only storage is degraded', async () => {
+    mockedHealth.mockResolvedValue({
+      status: 'degraded',
+      message: 'Storage degraded',
+      ready: true,
+      missing: [],
+    } as never);
+    render(<App />);
+    await waitFor(() =>
+      expect(screen.getByText(/storage is temporarily degraded/i)).toBeTruthy()
+    );
+    fireEvent.change(screen.getByLabelText('Describe your trip'), {
+      target: { value: 'Plan a trip to Goa' },
+    });
+    expect(
+      (screen.getByRole('button', { name: /plan trip/i }) as HTMLButtonElement).disabled
+    ).toBe(false);
+  });
+
+  it('surfaces missing server configuration instead of spinning forever', async () => {
+    mockedHealth.mockResolvedValue({
+      status: 'ok',
+      message: 'ok',
+      ready: false,
+      missing: ['DEEPSEEK_API_KEY'],
+    } as never);
+    render(<App />);
+    await waitFor(() =>
+      expect(screen.getByText(/missing DEEPSEEK_API_KEY/i)).toBeTruthy()
+    );
+    fireEvent.change(screen.getByLabelText('Describe your trip'), {
+      target: { value: 'Plan a trip to Goa' },
+    });
+    expect(
+      (screen.getByRole('button', { name: /waking server/i }) as HTMLButtonElement).disabled
+    ).toBe(true);
+  });
+
+  it('does not submit while an IME composition is active', async () => {
+    render(<App />);
+    await waitFor(() => expect(mockedHealth).toHaveBeenCalled());
+    const input = screen.getByLabelText('Describe your trip');
+    fireEvent.change(input, { target: { value: '東京' } });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter', keyCode: 229 });
+    expect(mockedPlanStream).not.toHaveBeenCalled();
   });
 });

@@ -100,9 +100,11 @@ function readStoredGuestToken(): string | null {
 }
 
 function currentGuestToken(): string | null {
-  if (guestToken) return guestToken;
   const stored = readStoredGuestToken();
-  if (stored) guestToken = stored;
+  if (stored && stored !== guestToken) {
+    // Another tab may have refreshed the profile; adopt the shared token.
+    guestToken = stored;
+  }
   return guestToken;
 }
 
@@ -115,11 +117,34 @@ export function clearGuestToken(): void {
   }
 }
 
+const DEFAULT_REQUEST_TIMEOUT_MS = 20000;
+
+async function fetchWithTimeout(
+  input: string,
+  init: RequestInit = {},
+  timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const external = init.signal;
+  const onAbort = () => controller.abort();
+  if (external) {
+    if (external.aborted) controller.abort();
+    else external.addEventListener('abort', onAbort, { once: true });
+  }
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    external?.removeEventListener('abort', onAbort);
+  }
+}
+
 async function requestGuestToken(): Promise<string> {
   let response: Response;
 
   try {
-    response = await fetch(`${BASE_URL}/api/guest`, { method: 'POST' });
+    response = await fetchWithTimeout(`${BASE_URL}/api/guest`, { method: 'POST' });
   } catch {
     throw new ApiError('Could not start a guest profile. Please try again.', 0);
   }
@@ -170,13 +195,30 @@ async function refreshGuestToken(failedToken: string): Promise<string> {
 async function authFetch(
   input: string,
   init: RequestInit = {},
-  retry = true
+  retry = true,
+  timeoutMs: number | null = DEFAULT_REQUEST_TIMEOUT_MS
 ): Promise<Response> {
   const token = await ensureGuestToken();
   const headers = new Headers(init.headers || {});
   headers.set('Authorization', `Bearer ${token}`);
 
-  const response = await fetch(input, { ...init, headers });
+  const send = async (requestHeaders: Headers): Promise<Response> => {
+    try {
+      if (timeoutMs == null) return await fetch(input, { ...init, headers: requestHeaders });
+      return await fetchWithTimeout(input, { ...init, headers: requestHeaders }, timeoutMs);
+    } catch (err) {
+      if (
+        timeoutMs != null &&
+        isAbortError(err) &&
+        !init.signal?.aborted
+      ) {
+        throw new ApiError('The request timed out. Please try again.', 0);
+      }
+      throw err;
+    }
+  };
+
+  const response = await send(headers);
 
   // A server reset or cleared profile store invalidates the old token. Mint a
   // fresh guest once and retry the request. Concurrent 401s share one refresh
@@ -185,7 +227,7 @@ async function authFetch(
     const fresh = await refreshGuestToken(token);
     const retryHeaders = new Headers(init.headers || {});
     retryHeaders.set('Authorization', `Bearer ${fresh}`);
-    return fetch(input, { ...init, headers: retryHeaders });
+    return send(retryHeaders);
   }
 
   return response;
@@ -202,12 +244,20 @@ export async function checkHealth(timeoutMs = 10000): Promise<HealthResponse> {
       signal: controller.signal,
       cache: 'no-store',
     });
-    if (!response.ok) {
-      throw new ApiError(`Health check failed with HTTP ${response.status}`, response.status);
-    }
     const { data, parsed } = await readJson(response);
-    if (!parsed) {
+    if (!parsed || data == null || typeof data.status !== 'string') {
+      if (!response.ok) {
+        throw new ApiError(
+          `Health check failed with HTTP ${response.status}`,
+          response.status
+        );
+      }
       throw new ApiError('Health check failed with an invalid response.', response.status);
+    }
+    // A 503 degraded response still carries actionable health details
+    // (ready/status/missing); let the UI distinguish degradation from downtime.
+    if (!response.ok && typeof data.ready !== 'boolean') {
+      throw new ApiError(`Health check failed with HTTP ${response.status}`, response.status);
     }
     return data as HealthResponse;
   } finally {
@@ -225,32 +275,34 @@ export async function getDestinationImage(name: string): Promise<DestinationImag
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10000);
-  let response: Response;
   try {
-    response = await fetch(
-      `${BASE_URL}/api/destination-image?name=${encodeURIComponent(subject)}`,
-      { signal: controller.signal }
-    );
-  } catch {
-    return null;
+    let response: Response;
+    try {
+      response = await fetch(
+        `${BASE_URL}/api/destination-image?name=${encodeURIComponent(subject)}`,
+        { signal: controller.signal }
+      );
+    } catch {
+      return null;
+    }
+
+    const { data, parsed } = await readJson(response);
+    if (!response.ok || !parsed || !data?.success || typeof data.image !== 'string' || !data.image) {
+      return null;
+    }
+
+    return {
+      url: data.image,
+      alt: typeof data.alt === 'string' && data.alt.trim() ? data.alt : subject,
+      credit:
+        typeof data.credit === 'string' && data.credit.trim()
+          ? data.credit
+          : 'Wikimedia Commons',
+      creditUrl: typeof data.credit_url === 'string' ? data.credit_url : '',
+    };
   } finally {
     clearTimeout(timer);
   }
-
-  const { data, parsed } = await readJson(response);
-  if (!response.ok || !parsed || !data?.success || typeof data.image !== 'string' || !data.image) {
-    return null;
-  }
-
-  return {
-    url: data.image,
-    alt: typeof data.alt === 'string' && data.alt.trim() ? data.alt : subject,
-    credit:
-      typeof data.credit === 'string' && data.credit.trim()
-        ? data.credit
-        : 'Wikimedia Commons',
-    creditUrl: typeof data.credit_url === 'string' ? data.credit_url : '',
-  };
 }
 
 export async function listTrips(): Promise<TripSummary[]> {
@@ -337,31 +389,33 @@ export async function getSharedTrip(
 ): Promise<SharedTrip | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  let response: Response;
   try {
-    response = await fetch(
-      `${BASE_URL}/api/share/${encodeURIComponent(token)}`,
-      { signal: controller.signal }
-    );
-  } catch {
-    throw new ApiError(
+    let response: Response;
+    try {
+      response = await fetch(
+        `${BASE_URL}/api/share/${encodeURIComponent(token)}`,
+        { signal: controller.signal }
+      );
+    } catch {
+      throw new ApiError(
+        'Could not load shared itinerary. Please try again.',
+        0
+      );
+    }
+
+    if (response.status === 404) {
+      return null;
+    }
+
+    const data = await assertSuccessResponse(
+      response,
       'Could not load shared itinerary. Please try again.',
-      0
+      (payload) => Boolean(payload?.success && payload?.trip)
     );
+    return data.trip as SharedTrip;
   } finally {
     clearTimeout(timer);
   }
-
-  if (response.status === 404) {
-    return null;
-  }
-
-  const data = await assertSuccessResponse(
-    response,
-    'Could not load shared itinerary. Please try again.',
-    (payload) => Boolean(payload?.success && payload?.trip)
-  );
-  return data.trip as SharedTrip;
 }
 
 export async function planTravelStream(
@@ -373,14 +427,19 @@ export async function planTravelStream(
 
   let response: Response;
   try {
-    response = await authFetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
+    response = await authFetch(
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ ...request, stream: true }),
+        signal,
       },
-      body: JSON.stringify({ ...request, stream: true }),
-      signal,
-    });
+      true,
+      null
+    );
   } catch (err: unknown) {
     // A cancelled request is not a connection failure; preserve API errors
     // (guest creation rate limits, storage outages) instead of masking them.
@@ -454,6 +513,7 @@ export async function planTravelStream(
     }
   };
 
+  let streamCompleted = false;
   try {
     while (true) {
       const { done, value } = await reader.read();
@@ -464,7 +524,15 @@ export async function planTravelStream(
     }
     buffer += decoder.decode();
     processBuffer(true);
+    streamCompleted = true;
   } finally {
+    if (!streamCompleted) {
+      try {
+        await reader.cancel();
+      } catch {
+        // Stream already closed or aborted.
+      }
+    }
     reader.releaseLock();
   }
 

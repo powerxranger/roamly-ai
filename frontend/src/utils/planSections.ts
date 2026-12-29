@@ -44,6 +44,7 @@ export function hasTransitContent(flights: ParsedFlightInfo): boolean {
   return Boolean(
     flights.routeType ||
       flights.primaryMode ||
+      flights.modeSummary ||
       flights.modeRecommendation ||
       flights.departureAirport ||
       flights.arrivalAirport ||
@@ -69,7 +70,7 @@ export function hasWeatherContent(weather: ParsedWeatherInfo): boolean {
     weather.currentConditions ||
       weather.temperature ||
       weather.forecastSummary ||
-      weather.packingList.length > 0,
+      (weather.packingList || []).length > 0,
   );
 }
 

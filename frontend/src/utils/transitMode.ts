@@ -16,6 +16,27 @@ type TransitModeInput = Pick<
   | 'trainOption'
 >;
 
+export type CanonicalTransitMode =
+  | 'flight'
+  | 'train'
+  | 'road'
+  | 'local'
+  | 'bus'
+  | 'other';
+
+/** Normalize legacy/case variants of primary_mode for rendering decisions. */
+export function canonicalTransitMode(value?: string | null): CanonicalTransitMode {
+  const text = String(value || '').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+  if (text === 'flight' || text === 'plane' || text === 'air') return 'flight';
+  if (text === 'train' || text === 'rail' || text === 'railway') return 'train';
+  if (['road', 'road / drive', 'road drive', 'road trip', 'drive', 'driving', 'car', 'cab'].includes(text)) {
+    return 'road';
+  }
+  if (['local transit', 'local', 'metro', 'subway', 'tram'].includes(text)) return 'local';
+  if (text === 'bus') return 'bus';
+  return 'other';
+}
+
 const isLegacyMultiModalLabel = (value: string): boolean => {
   const text = value.toLowerCase();
   return (

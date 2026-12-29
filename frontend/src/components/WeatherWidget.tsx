@@ -160,6 +160,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
                     key={idx}
                     type="button"
                     onClick={() => toggleItem(idx)}
+                    aria-pressed={isChecked}
                     className={`${itemClass} transition-all duration-200 hover:border-terracotta/30`}
                   >
                     <span className="min-w-0 break-anywhere text-xs font-medium sm:text-sm">

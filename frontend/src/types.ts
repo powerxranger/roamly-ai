@@ -58,6 +58,7 @@ export interface EssentialsPayload {
   emergency?: EmergencyContactPayload[];
   emergency_note?: string;
   researched_on?: string;
+  source?: string | null;
 }
 
 export interface BudgetItemPayload {
@@ -78,6 +79,9 @@ export interface TravelPlanPayload {
   estimated_budget?: string;
   budget_scope?: 'total' | 'per_person';
   budget_basis?: string;
+  budget_warning?: string | null;
+  traveler_count?: number | null;
+  trip_type?: string | null;
   stay_choice?: string;
   budget_items?: BudgetItemPayload[];
   overview_summary: string;
@@ -360,6 +364,7 @@ export interface ParsedEssentials {
   emergency: ParsedEmergencyContact[];
   emergencyNote?: string;
   researchedOn?: string;
+  source?: string;
 }
 
 export interface ParsedBudgetItem {
@@ -380,6 +385,9 @@ export interface ParsedTripPlan {
   estimatedBudget?: string;
   budgetScope?: 'total' | 'per_person';
   budgetBasis?: string;
+  budgetWarning?: string;
+  travelerCount?: number;
+  tripType?: string;
   stayChoice?: string;
   budgetItems: ParsedBudgetItem[];
   overviewSummary: string;

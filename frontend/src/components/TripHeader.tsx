@@ -30,6 +30,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
   heroImage,
 }) => {
   const [shareStatus, setShareStatus] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle');
+  const [shareError, setShareError] = useState<string | null>(null);
   const shareResetTimerRef = useRef<number | undefined>(undefined);
 
   const { flights: flightBookingLinks, stays: stayBookingLinks } = React.useMemo(
@@ -78,17 +79,26 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
 
     // Always show progress + confirmation so a second click clearly re-copies.
     setShareStatus('copying');
+    setShareError(null);
 
     try {
       const url = await onShare();
       const copied = await copyToClipboard(url);
       setShareStatus(copied ? 'copied' : 'error');
+      if (!copied) {
+        setShareError('Copy was cancelled. Click Share to try again.');
+      }
       shareResetTimerRef.current = window.setTimeout(() => {
         shareResetTimerRef.current = undefined;
         setShareStatus('idle');
       }, 2500);
-    } catch {
+    } catch (err) {
       setShareStatus('error');
+      setShareError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not create a share link. Please try again.'
+      );
       shareResetTimerRef.current = window.setTimeout(() => {
         shareResetTimerRef.current = undefined;
         setShareStatus('idle');
@@ -201,8 +211,15 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
                     </span>
                   </button>
                   <span className="sr-only" role="status" aria-live="polite">
-                    {shareStatus === 'copied' ? 'Public share link copied to clipboard' : ''}
+                    {shareStatus === 'copied'
+                      ? 'Public share link copied to clipboard'
+                      : shareError || ''}
                   </span>
+                  {shareError && (
+                    <p role="alert" className="px-1 text-[11px] leading-snug text-terracotta">
+                      {shareError}
+                    </p>
+                  )}
                 </>
               )}
 

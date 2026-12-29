@@ -213,14 +213,15 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
         </nav>
       </div>
 
-      <div
-        role="tabpanel"
-        id={`panel-${currentTab}`}
-        aria-labelledby={`tab-${currentTab}`}
-        tabIndex={0}
-        className="transition-all duration-300 print:hidden"
-      >
-        <div hidden={currentTab !== 'overview'} className="space-y-5">
+      <div className="transition-all duration-300 print:hidden">
+        <div
+          role="tabpanel"
+          id="panel-overview"
+          aria-labelledby="tab-overview"
+          tabIndex={0}
+          hidden={currentTab !== 'overview'}
+          className="space-y-5"
+        >
             <TripOverview
               plan={parsedPlan}
               onOpenItinerary={
@@ -579,21 +580,39 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
             )}
         </div>
 
-        <div hidden={currentTab !== 'itinerary'}>
+        <div
+          role="tabpanel"
+          id="panel-itinerary"
+          aria-labelledby="tab-itinerary"
+          tabIndex={0}
+          hidden={currentTab !== 'itinerary'}
+        >
           <DailyTimeline
             days={parsedPlan.itineraryDays}
             rawText={data.itinerary}
           />
         </div>
 
-        <div hidden={currentTab !== 'essentials'}>
+        <div
+          role="tabpanel"
+          id="panel-essentials"
+          aria-labelledby="tab-essentials"
+          tabIndex={0}
+          hidden={currentTab !== 'essentials'}
+        >
           <EssentialsPanel
             essentials={parsedPlan.essentials}
             destination={parsedPlan.destinationTitle}
           />
         </div>
 
-        <div hidden={currentTab !== 'flights'}>
+        <div
+          role="tabpanel"
+          id="panel-flights"
+          aria-labelledby="tab-flights"
+          tabIndex={0}
+          hidden={currentTab !== 'flights'}
+        >
           <FlightBoard
             flights={parsedPlan.flights}
             destination={parsedPlan.destinationTitle}
@@ -603,7 +622,13 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
           />
         </div>
 
-        <div hidden={currentTab !== 'hotels'}>
+        <div
+          role="tabpanel"
+          id="panel-hotels"
+          aria-labelledby="tab-hotels"
+          tabIndex={0}
+          hidden={currentTab !== 'hotels'}
+        >
           <HotelDeck
             hotels={parsedPlan.hotels}
             destination={parsedPlan.destinationTitle}
@@ -611,11 +636,18 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
             travelStartDate={parsedPlan.travelStartDate}
             travelEndDate={parsedPlan.travelEndDate}
             nights={stayNights}
+            travelerCount={parsedPlan.travelerCount}
             stayChoice={parsedPlan.stayChoice}
           />
         </div>
 
-        <div hidden={currentTab !== 'weather'}>
+        <div
+          role="tabpanel"
+          id="panel-weather"
+          aria-labelledby="tab-weather"
+          tabIndex={0}
+          hidden={currentTab !== 'weather'}
+        >
           <WeatherWidget
             weather={parsedPlan.weather}
             destination={parsedPlan.destinationTitle}
