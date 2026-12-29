@@ -85,6 +85,42 @@ describe('audit regression components', () => {
     expect(screen.getAllByText(/local transit/i).length).toBeGreaterThan(0);
   });
 
+  it('does not label airfare as train fare when train pricing is missing', () => {
+    render(
+      <FlightBoard
+        flights={{
+          ...flight,
+          primaryMode: 'Train',
+          duration: undefined,
+          fareRange: '₹8,000',
+        }}
+        destination="Jaipur"
+      />
+    );
+    expect(screen.queryByText('Est. train fare')).toBeNull();
+  });
+
+  it('normalizes legacy mode spellings such as Rail and Road', () => {
+    render(
+      <FlightBoard
+        flights={{
+          ...flight,
+          primaryMode: 'Road',
+          duration: undefined,
+          roadOption: {
+            mode: 'Road / Drive',
+            duration: '5h drive',
+            fareRange: '₹3,000',
+          },
+        }}
+        destination="Jaipur"
+      />
+    );
+    const label = screen.getByText('Est. road cost');
+    expect(label.parentElement?.textContent).toContain('₹3,000');
+    expect(label.parentElement?.textContent).not.toContain('₹8,000');
+  });
+
   it('notifies the app which plan to print before printing', async () => {
     const plan = {
       destinationTitle: 'Jaipur',

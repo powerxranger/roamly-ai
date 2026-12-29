@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { formatDate } from './format';
+import { cleanPlaceLabel, formatDate } from './format';
 import { copyToClipboard } from './share';
-import { formatTransitMode } from './transitMode';
+import { canonicalTransitMode, formatTransitMode } from './transitMode';
+import { transitQuickCard } from './quickCards';
+import { splitBudgetSummary } from './budget';
+import { parseTripResponse } from './parser';
+import { renderMarkdownToHtml } from './markdown';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -48,6 +52,69 @@ describe('audit utility regressions', () => {
     vi.spyOn(window, 'prompt').mockReturnValue(null);
 
     await expect(copyToClipboard('https://example.com/share/x')).resolves.toBe(false);
+  });
+
+  it('normalizes local trip markers and avoids the duplicate route title', () => {
+    expect(cleanPlaceLabel('Boston (Local)')).toBe('Boston');
+    const card = transitQuickCard({
+      origin: 'Boston (Local)',
+      destinationTitle: 'Boston',
+      flights: {
+        origin: 'Boston (Local)',
+        destination: 'Boston',
+        primaryMode: 'Local Transit',
+        modeSummary: 'Local transit',
+      },
+    });
+    expect(card.title).toBe('Local stay');
+    expect(JSON.stringify(card)).not.toContain('(Local)');
+  });
+
+  it('canonicalizes legacy transit mode spellings', () => {
+    expect(canonicalTransitMode('Rail')).toBe('train');
+    expect(canonicalTransitMode('Road')).toBe('road');
+    expect(canonicalTransitMode('Road / Drive')).toBe('road');
+    expect(canonicalTransitMode('Car')).toBe('road');
+    expect(canonicalTransitMode('Local Transit')).toBe('local');
+    expect(canonicalTransitMode('Multi-modal')).toBe('other');
+  });
+
+  it('parses legacy/corrupt plans missing flights or weather without crashing', () => {
+    const parsed = parseTripResponse('Jaipur', {
+      success: true,
+      thread_id: 't',
+      answer: 'Plan',
+      flight_results: '',
+      itinerary: '',
+      llm_calls: 1,
+      plan: {
+        destination_title: 'Jaipur',
+        duration_label: '3 Days',
+        overview_summary: 'Summary',
+        hotels: [],
+        itinerary_days: [],
+        recommendations: [],
+      } as never,
+    });
+    expect(parsed.destinationTitle).toBe('Jaipur');
+    expect(parsed.weather.packingList).toEqual([]);
+    expect(parsed.flights.rawText).toBe('');
+  });
+
+  it('shows structured budget breakdown when budget text is missing or simple', () => {
+    const items = [{ category: 'stays', label: 'stays', amount: 1000 }];
+    expect(splitBudgetSummary('', items, 'USD')).toEqual({
+      total: '$1,000',
+      breakdown: 'stays $1,000',
+      items: [{ category: 'stays', label: 'stays', amount: '$1,000' }],
+    });
+    expect(splitBudgetSummary('$1,000 total', items, 'USD').breakdown).toBe(
+      'stays $1,000'
+    );
+  });
+
+  it('rejects protocol-relative markdown links', () => {
+    expect(renderMarkdownToHtml('[bad](//evil.example/path)')).not.toContain('href="//');
   });
 
   it('reports true when clipboard write succeeds', async () => {

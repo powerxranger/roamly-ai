@@ -14,7 +14,11 @@ const escapeHtml = (value: string): string =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-const isSafeHref = (href: string): boolean => /^(https?:\/\/|mailto:|\/|#)/i.test(href.trim());
+const isSafeHref = (href: string): boolean => {
+  const value = href.trim();
+  if (value.startsWith('//')) return false;
+  return /^(https?:\/\/|mailto:|\/|#)/i.test(value);
+};
 
 /** Render the inline formatting used inside a single block of text. */
 export function formatInlineMarkdown(text: string): string {

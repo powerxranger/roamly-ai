@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { DestinationImage } from '../types';
 
@@ -19,6 +19,11 @@ export const PlaceImage: React.FC<PlaceImageProps> = ({
 }) => {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+    setLoaded(false);
+  }, [image.url]);
 
   if (failed) return null;
 

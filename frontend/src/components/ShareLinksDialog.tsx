@@ -92,7 +92,7 @@ export const ShareLinksDialog: React.FC<ShareLinksDialogProps> = ({
     if (copied) {
       showCopied(link.token);
     } else {
-      setError('Copy was cancelled. Use the share URL again when ready.');
+      setError('Copy was cancelled. Click the copy button to try again.');
     }
   };
 

@@ -18,6 +18,7 @@ interface HotelDeckProps {
   travelStartDate?: string;
   travelEndDate?: string;
   nights?: number;
+  travelerCount?: number;
   stayChoice?: string;
 }
 
@@ -28,6 +29,7 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
   travelStartDate,
   travelEndDate,
   nights,
+  travelerCount,
   stayChoice,
 }) => {
   const choice = (stayChoice || '').trim().toLowerCase();
@@ -41,8 +43,9 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
         travelStartDate,
         travelEndDate,
         nights,
+        adults: travelerCount && travelerCount > 0 ? travelerCount : undefined,
       }),
-    [destination, travelDates, travelStartDate, travelEndDate, nights]
+    [destination, travelDates, travelStartDate, travelEndDate, nights, travelerCount]
   );
   const multiCity = React.useMemo(() => isMultiCityStay(hotels), [hotels]);
   const stayGroups = React.useMemo(() => groupHotelsByCity(hotels), [hotels]);
@@ -158,6 +161,7 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
             travelStartDate: multiCity ? undefined : travelStartDate,
             travelEndDate: multiCity ? undefined : travelEndDate,
             nights: hotel.nights ?? (multiCity ? undefined : nights),
+            adults: travelerCount && travelerCount > 0 ? travelerCount : undefined,
           }).map((link, linkIndex) => (
             <a
               key={link.id}

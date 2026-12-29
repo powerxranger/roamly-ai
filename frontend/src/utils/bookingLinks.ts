@@ -36,6 +36,7 @@ export interface FlightBookingInput {
   travelDates?: string | null;
   travelStartDate?: string | null;
   travelEndDate?: string | null;
+  travelerCount?: number | null;
 }
 
 export interface HotelBookingInput {
@@ -140,11 +141,12 @@ const resolveStayRange = (range: TravelDateRange, nights?: number | null): Trave
 const skyscannerFlightUrl = (
   fromCode: string,
   toCode: string,
-  range: TravelDateRange
+  range: TravelDateRange,
+  adults = 1
 ): string => {
   const base = `https://www.skyscanner.com/transport/flights/${fromCode.toLowerCase()}/${toCode.toLowerCase()}/`;
   if (range.checkIn && range.checkOut) {
-    return `${base}${toSkyscannerDate(range.checkIn)}/${toSkyscannerDate(range.checkOut)}/?adultsv2=1&cabinclass=economy&rtn=1`;
+    return `${base}${toSkyscannerDate(range.checkIn)}/${toSkyscannerDate(range.checkOut)}/?adultsv2=${adults}&cabinclass=economy&rtn=1`;
   }
   return base;
 };
@@ -192,6 +194,10 @@ export function buildFlightBookingLinks(input: FlightBookingInput): BookingLink[
   const toCode = toIataCode(arrivalAirport) || codes[1];
 
   const range = resolveDateRange(input);
+  const adults =
+    Number.isInteger(input.travelerCount) && (input.travelerCount || 0) > 0
+      ? Number(input.travelerCount)
+      : 1;
   const dateText =
     (input.travelDates || '').trim() ||
     [range.checkIn, range.checkOut].filter(Boolean).join(' to ');
@@ -213,7 +219,7 @@ export function buildFlightBookingLinks(input: FlightBookingInput): BookingLink[
       id: 'skyscanner',
       provider: 'Skyscanner',
       label: 'Check Skyscanner',
-      url: skyscannerFlightUrl(fromCode, toCode, range),
+      url: skyscannerFlightUrl(fromCode, toCode, range, adults),
     });
     links.push({
       id: 'kayak',
@@ -287,7 +293,9 @@ export function buildHotelBookingLinks(input: HotelBookingInput): BookingLink[] 
 /** Nights inferred from a day-by-day plan (a 7-day trip is usually 6 nights). */
 export function nightsFromPlan(plan: ParsedTripPlan): number | undefined {
   const days = plan.itineraryDays?.length || 0;
-  return days > 1 ? days - 1 : undefined;
+  if (days > 1) return days - 1;
+  if (plan.durationDays && plan.durationDays > 1) return plan.durationDays - 1;
+  return undefined;
 }
 
 /** Convenience wrapper used by the trip header. */
@@ -309,6 +317,7 @@ export function buildPlanBookingLinks(plan: ParsedTripPlan): {
       travelDates: plan.travelDates,
       travelStartDate: plan.travelStartDate,
       travelEndDate: plan.travelEndDate,
+      travelerCount: plan.travelerCount,
     }),
     stays: buildHotelBookingLinks({
       destination: plan.destinationTitle,
@@ -316,6 +325,7 @@ export function buildPlanBookingLinks(plan: ParsedTripPlan): {
       travelStartDate: plan.travelStartDate,
       travelEndDate: plan.travelEndDate,
       nights: nightsFromPlan(plan),
+      adults: plan.travelerCount && plan.travelerCount > 0 ? plan.travelerCount : undefined,
     }),
   };
 }

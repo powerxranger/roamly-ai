@@ -87,6 +87,14 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ plan, printMode = fa
               hint={budget.breakdown}
               accent="text-forest"
             />
+            {plan.budgetWarning && (
+              <p
+                role="note"
+                className="sm:col-span-2 rounded-xl border border-marigold/40 bg-marigold/10 px-3 py-2 text-[11px] leading-relaxed text-[#8A5A00] print:col-span-2"
+              >
+                {plan.budgetWarning}
+              </p>
+            )}
             <Stat
               icon={<CloudSun className="h-3.5 w-3.5" />}
               label="Climate"

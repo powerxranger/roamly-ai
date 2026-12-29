@@ -173,6 +173,47 @@ describe('api client', () => {
     });
   });
 
+  it('adopts a newer guest token written by another tab', async () => {
+    const storage = installStorage({ roamly_guest_token: 'tab-a-token' });
+    const seenAuth: Array<string | null> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        seenAuth.push(authOf(init));
+        return jsonResponse({ success: true, trips: [] });
+      })
+    );
+
+    await api.listTrips();
+    // Another tab refreshes the profile in shared storage.
+    storage.setItem('roamly_guest_token', 'tab-b-token');
+    await api.listTrips();
+
+    expect(seenAuth).toEqual(['Bearer tab-a-token', 'Bearer tab-b-token']);
+  });
+
+  it('parses degraded 503 health responses instead of treating them as offline', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(
+          {
+            status: 'degraded',
+            message: 'Storage degraded',
+            ready: true,
+            missing: [],
+          },
+          503
+        )
+      )
+    );
+
+    await expect(api.checkHealth()).resolves.toMatchObject({
+      status: 'degraded',
+      ready: true,
+    });
+  });
+
   it('returns null when destination imagery is unavailable', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     await expect(api.getDestinationImage('Jaipur')).resolves.toBeNull();
