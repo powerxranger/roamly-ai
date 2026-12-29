@@ -282,7 +282,8 @@ async def check_weather(state: TripState):
             )
             weather_source = GENERAL_GUIDANCE
 
-    # Single structured LLM call to build the Weather
+    # Single structured LLM call to build the Weather (retry counted if used)
+    llm_increment = 0
     try:
         structured_llm = get_structured_llm(
             Weather, max_tokens=LLM_MAX_TOKENS_RESEARCH
@@ -301,10 +302,12 @@ async def check_weather(state: TripState):
             HumanMessage(content=prompt),
         ]
         weather_plan: Weather = await structured_llm.ainvoke(messages)
+        llm_increment = 1
         if not _has_weather_content(weather_plan):
             # Structured outputs occasionally come back all-null (for example
             # when strict grounding meets unusable source text). Retry once
             # before treating it as a failure.
+            llm_increment = 2
             weather_plan = await structured_llm.ainvoke(messages)
         if not _has_weather_content(weather_plan):
             raise RuntimeError(
@@ -338,5 +341,5 @@ async def check_weather(state: TripState):
         "messages": [
             AIMessage(content=f"{WEATHER_STATUS_PREFIX} via {label}")
         ],
-        "llm_calls": count_llm_calls(),
+        "llm_calls": count_llm_calls(llm_increment),
     }

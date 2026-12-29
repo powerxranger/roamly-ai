@@ -38,6 +38,8 @@ CREATE INDEX IF NOT EXISTS idx_search_cache_expires_at ON search_cache (expires_
 _connection: StoreConnection | None = None
 _lock: asyncio.Lock | None = None
 _auto_attempted = False
+_retry_after = 0.0
+AUTO_RETRY_SECONDS = 30.0
 
 
 def _get_lock() -> asyncio.Lock:
@@ -52,7 +54,7 @@ async def init_search_cache(
     dsn: str | None = None,
 ) -> StoreConnection | None:
     """Open the cache store. Explicit paths/dsn are intended for tests."""
-    global _connection, _lock, _auto_attempted
+    global _connection, _lock, _auto_attempted, _retry_after
 
     if _connection is not None:
         try:
@@ -61,7 +63,6 @@ async def init_search_cache(
             pass
         _connection = None
 
-    _auto_attempted = True
     target = dsn or (DATABASE_URL if db_path is None else None)
     conn: StoreConnection | None = None
     try:
@@ -73,13 +74,19 @@ async def init_search_cache(
             conn = await connect_sqlite(str(path))
         await conn.executescript(_SCHEMA)
         await conn.commit()
-    except Exception as exc:
+    except BaseException as exc:
         print(f"[SearchCache] Disabled: {exc}")
         if conn is not None:
             try:
                 await conn.close()
             except Exception:
                 pass
+        # Leave auto-attempt open so a later search can retry after a transient
+        # startup failure or cancellation instead of disabling cache for good.
+        if isinstance(exc, asyncio.CancelledError):
+            _retry_after = 0.0
+            raise
+        _retry_after = time.monotonic() + AUTO_RETRY_SECONDS
         return None
 
     try:
@@ -89,13 +96,15 @@ async def init_search_cache(
         count = 0
     _connection = conn
     _lock = asyncio.Lock()
+    _auto_attempted = True
+    _retry_after = 0.0
     print(f"[SearchCache] Ready ({conn.dialect}, {count} unexpired entries)")
     return _connection
 
 
 async def close_search_cache() -> None:
     """Close the cache store and reset module state (used on shutdown/tests)."""
-    global _connection, _lock, _auto_attempted
+    global _connection, _lock, _auto_attempted, _retry_after
 
     if _connection is not None:
         try:
@@ -105,12 +114,13 @@ async def close_search_cache() -> None:
     _connection = None
     _lock = None
     _auto_attempted = False
+    _retry_after = 0.0
 
 
 async def _ensure_cache() -> StoreConnection | None:
     if _connection is not None:
         return _connection
-    if _auto_attempted:
+    if _auto_attempted or time.monotonic() < _retry_after:
         return None
     return await init_search_cache()
 
@@ -129,10 +139,10 @@ def _cache_key(query: str, payload: dict[str, Any]) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def _row_values(row: Any) -> tuple[str, int]:
+def _row_values(row: Any) -> tuple[str, int, int]:
     if isinstance(row, dict):
-        return str(row["result_json"]), int(row["expires_at"])
-    return str(row[0]), int(row[1])
+        return str(row["result_json"]), int(row["expires_at"]), int(row["created_at"])
+    return str(row[0]), int(row[1]), int(row[2])
 
 
 def _row_total(row: Any) -> int:
@@ -169,9 +179,15 @@ async def search_cache_stats() -> dict[str, Any]:
         return {"backend": conn.dialect, "entries": 0}
 
 
-async def get_cached_search(query: str, payload: dict[str, Any]) -> Any | None:
+async def get_cached_search(
+    query: str,
+    payload: dict[str, Any],
+    *,
+    ttl_hours: float | None = None,
+) -> Any | None:
     """Return a cached search payload when present and unexpired."""
-    if SEARCH_CACHE_TTL_HOURS <= 0:
+    requested_ttl = SEARCH_CACHE_TTL_HOURS if ttl_hours is None else ttl_hours
+    if requested_ttl <= 0:
         return None
     conn = await _ensure_cache()
     if conn is None:
@@ -180,7 +196,8 @@ async def get_cached_search(query: str, payload: dict[str, Any]) -> Any | None:
     try:
         async with _get_lock():
             cursor = await conn.execute(
-                "SELECT result_json, expires_at FROM search_cache WHERE cache_key = ?",
+                "SELECT result_json, expires_at, created_at FROM search_cache "
+                "WHERE cache_key = ?",
                 (_cache_key(query, payload),),
             )
             row = await cursor.fetchone()
@@ -188,8 +205,13 @@ async def get_cached_search(query: str, payload: dict[str, Any]) -> Any | None:
             await conn.rollback()
         if row is None:
             return None
-        result_json, expires_at = _row_values(row)
-        if expires_at < int(time.time()):
+        result_json, expires_at, created_at = _row_values(row)
+        now = int(time.time())
+        if expires_at < now:
+            return None
+        # Respect the caller's TTL on reads too; a long-lived weather entry may
+        # not satisfy a caller that asked for a short-lived lookup.
+        if ttl_hours is not None and created_at + int(requested_ttl * 3600) < now:
             return None
         return json.loads(result_json)
     except Exception as exc:

@@ -9,6 +9,7 @@ from src.graph.state import TripState
 from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import Advice
 from src.utils.llm_calls import count_llm_calls
+from src.utils.place import is_place_like, normalize_place
 from src.utils.provenance import LIVE_SEARCH, MODEL_KNOWLEDGE
 
 
@@ -37,7 +38,12 @@ def _format_itinerary_summary(state: TripState) -> str:
 
 async def answer_question(state: TripState) -> dict:
     query = state.get("query", "")
-    destination = (state.get("destination") or "").strip()
+    intent = state.get("intent") or {}
+    asked_destination = intent.get("destination")
+    if is_place_like(asked_destination):
+        destination = normalize_place(asked_destination)
+    else:
+        destination = (state.get("destination") or "").strip()
 
     # Without an established destination, searching the literal phrase
     # "the destination" returns a random city and the model treats it as the

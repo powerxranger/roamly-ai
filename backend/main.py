@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 from src.clients.checkpointer import (
     close_checkpointer,
+    get_checkpointer,
     get_checkpointer_backend,
     init_checkpointer,
     ping_checkpointer,
@@ -37,6 +38,7 @@ from src.db.trips import (
 )
 from src.config.settings import (
     CORS_ORIGINS,
+    DATABASE_URL,
     DEEPSEEK_API_KEY,
     DEEPSEEK_MODEL,
     EVAL_API_KEY,
@@ -211,7 +213,7 @@ def _travel_error_details(exc: BaseException) -> tuple[int, dict]:
         return 429, {"error": exc.message, "retry_after": exc.retry_after}
     if isinstance(exc, PermissionError):
         return 403, {"error": str(exc)}
-    if isinstance(exc, ValueError):
+    if isinstance(exc, ValueError) and not has_llm_key():
         return 428, {"error": str(exc), "missing": _missing_llm_keys()}
 
     err_msg = str(exc)
@@ -237,7 +239,9 @@ async def require_eval_key(
             status_code=503,
             detail="Eval endpoint is not configured. Set EVAL_API_KEY on the backend.",
         )
-    if not x_eval_key or not hmac.compare_digest(x_eval_key, EVAL_API_KEY):
+    if not x_eval_key or not hmac.compare_digest(
+        x_eval_key.encode("utf-8"), EVAL_API_KEY.encode("utf-8")
+    ):
         raise HTTPException(status_code=401, detail="Invalid or missing X-Eval-Key.")
 
 
@@ -299,12 +303,11 @@ async def message_guard(
         ),
     )
 
-    for key, limit in windows:
-        allowed, retry_after, _remaining = await message_limiter.hit(key, limit)
-        if not allowed:
-            raise RateLimitExceeded(
-                limit_message(retry_after, "message"), retry_after
-            )
+    blocking_key, retry_after = await message_limiter.hit_all(list(windows))
+    if blocking_key is not None:
+        raise RateLimitExceeded(
+            limit_message(retry_after, "message"), retry_after
+        )
 
     return user
 
@@ -335,10 +338,14 @@ async def _storage_health() -> tuple[dict[str, str], dict[str, bool], bool]:
         "trips": await _ping_ok(ping_trips_db),
         "checkpoints": await _ping_ok(ping_checkpointer),
     }
+    storage_fallback = bool(DATABASE_URL) and (
+        storage["trips"] != "postgres" or storage["checkpoints"] != "postgres"
+    )
     healthy = (
         storage["trips"] != "uninitialized"
         and storage["checkpoints"] != "memory"
         and all(database.values())
+        and not storage_fallback
     )
     return storage, database, healthy
 
@@ -417,7 +424,7 @@ async def health_check():
             "message": (
                 "AI Travel Planner API is running"
                 if healthy
-                else "Storage ping failed; trip history or threads are unavailable."
+                else "Storage is unavailable or fell back from configured Postgres."
             ),
             "ready": is_ready,
             "storage": storage,
@@ -464,6 +471,42 @@ async def create_guest(request: Request):
 # Planning
 # =========================
 
+async def _stream_sse(events, interval: float = 15.0):
+    """Bridge an async event stream to SSE chunks with keep-alive comments."""
+    queue: asyncio.Queue = asyncio.Queue()
+
+    async def pump() -> None:
+        try:
+            async for event in events:
+                await queue.put(("event", event))
+            await queue.put(("done", None))
+        except Exception as exc:  # propagated to the SSE error formatter
+            await queue.put(("error", exc))
+
+    task = asyncio.create_task(pump())
+    try:
+        while True:
+            try:
+                kind, payload = await asyncio.wait_for(
+                    queue.get(), timeout=interval
+                )
+            except asyncio.TimeoutError:
+                yield ": keep-alive\n\n"
+                continue
+            if kind == "done":
+                break
+            if kind == "error":
+                raise payload
+            yield f"data: {json.dumps(payload)}\n\n"
+    finally:
+        if not task.done():
+            task.cancel()
+        try:
+            await task
+        except BaseException:
+            pass
+
+
 @app.post("/api/travel/stream")
 async def travel_planner_stream(
     request_data: TravelRequest,
@@ -475,14 +518,18 @@ async def travel_planner_stream(
     if not user_message:
         return _empty_message_response()
 
+    async def raw_events():
+        async for event_payload in stream_travel_agent(
+            user_input=user_message,
+            thread_id=request_data.thread_id,
+            user_id=user["id"],
+        ):
+            yield event_payload
+
     async def sse_event_generator():
         try:
-            async for event_payload in stream_travel_agent(
-                user_input=user_message,
-                thread_id=request_data.thread_id,
-                user_id=user["id"],
-            ):
-                yield f"data: {json.dumps(event_payload)}\n\n"
+            async for chunk in _stream_sse(raw_events()):
+                yield chunk
         except Exception as e:
             status_code, details = _travel_error_details(e)
             err_dict = {
@@ -540,6 +587,46 @@ async def travel_planner(
 # Verdict evaluation protocol
 # =========================
 
+EVAL_USER_ID = "eval_agent"
+
+
+async def _stream_eval_agent(
+    user_input: str,
+    thread_id: str | None = None,
+    user_id: str | None = None,
+):
+    """Run an eval turn without public quota, guest rows, or saved trips.
+
+    Checkpoints are deleted best-effort when the eval request finishes so eval
+    runs do not accumulate unreachable users/trips/threads in production.
+    """
+    active_thread = thread_id
+    try:
+        async for event in stream_travel_agent(
+            user_input=user_input,
+            thread_id=thread_id,
+            user_id=user_id or EVAL_USER_ID,
+            persist=False,
+            enforce_quota=False,
+        ):
+            if event.get("thread_id"):
+                active_thread = str(event["thread_id"])
+            if event.get("event") == "complete":
+                result = event.get("result") or {}
+                if result.get("thread_id"):
+                    active_thread = str(result["thread_id"])
+            yield event
+    finally:
+        if active_thread:
+            try:
+                saver = get_checkpointer()
+                delete_thread = getattr(saver, "adelete_thread", None)
+                if delete_thread is not None:
+                    await delete_thread(active_thread)
+            except Exception:
+                pass
+
+
 @app.post("/api/eval", dependencies=[Depends(require_eval_key)])
 async def eval_agent(payload: EvalRequest, request: Request):
     """Evaluate one generic Verdict task through the existing planning pipeline.
@@ -556,24 +643,18 @@ async def eval_agent(payload: EvalRequest, request: Request):
     wants_stream = "text/event-stream" in request.headers.get("accept", "").lower()
 
     if wants_stream:
+        async def raw_eval_events():
+            async for event in stream_eval_events(
+                payload,
+                user_id=EVAL_USER_ID,
+                stream_fn=_stream_eval_agent,
+            ):
+                yield event
+
         async def event_generator():
             try:
-                guest = await create_guest_user()
-            except RuntimeError as exc:
-                error_event = {
-                    "event": "error",
-                    "status_code": 503,
-                    "error": str(exc),
-                }
-                yield f"data: {json.dumps(error_event)}\n\n"
-                return
-            try:
-                async for event in stream_eval_events(
-                    payload,
-                    user_id=str(guest["id"]),
-                    stream_fn=stream_travel_agent,
-                ):
-                    yield f"data: {json.dumps(event)}\n\n"
+                async for chunk in _stream_sse(raw_eval_events()):
+                    yield chunk
             except Exception as exc:
                 status_code, details = _travel_error_details(exc)
                 error_event = {
@@ -594,17 +675,10 @@ async def eval_agent(payload: EvalRequest, request: Request):
         )
 
     try:
-        guest = await create_guest_user()
-    except RuntimeError as exc:
-        return JSONResponse(
-            status_code=503,
-            content={"success": False, "error": str(exc)},
-        )
-    try:
         result = await run_eval(
             payload,
-            user_id=str(guest["id"]),
-            stream_fn=stream_travel_agent,
+            user_id=EVAL_USER_ID,
+            stream_fn=_stream_eval_agent,
         )
     except Exception as exc:
         status_code, details = _travel_error_details(exc)
@@ -662,6 +736,13 @@ async def remove_trip(thread_id: str, user=Depends(require_user)):
             status_code=404,
             content={"success": False, "error": "Trip not found."},
         )
+    try:
+        saver = get_checkpointer()
+        delete_thread = getattr(saver, "adelete_thread", None)
+        if delete_thread is not None:
+            await delete_thread(thread_id)
+    except Exception:
+        pass
     return {"success": True}
 
 

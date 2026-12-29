@@ -19,6 +19,7 @@ import hashlib
 import json
 import math
 import secrets
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -223,6 +224,40 @@ def _get_lock() -> asyncio.Lock:
     return _write_lock
 
 
+@asynccontextmanager
+async def _read_scope(conn: StoreConnection):
+    """Run a read under the store lock and end its transaction afterwards.
+
+    SQLite ignores the rollback for read-only work; Postgres (autocommit=False)
+    would otherwise leave the shared connection idle in transaction.
+    """
+    async with _get_lock():
+        try:
+            yield
+        finally:
+            try:
+                await conn.rollback()
+            except Exception:
+                pass
+
+
+@asynccontextmanager
+async def _write_transaction(conn: StoreConnection):
+    """Run a write under the store lock, always ending its transaction.
+
+    Committed writes are unaffected by the trailing rollback; early returns and
+    exceptions cannot leave a Postgres connection idle in transaction/aborted.
+    """
+    async with _get_lock():
+        try:
+            yield
+        finally:
+            try:
+                await conn.rollback()
+            except Exception:
+                pass
+
+
 def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -244,7 +279,7 @@ async def create_guest_user() -> dict[str, str]:
     user_id = f"usr_{secrets.token_hex(12)}"
     now = datetime.now(timezone.utc).isoformat()
 
-    async with _get_lock():
+    async with _write_transaction(conn):
         cursor = await conn.execute("SELECT COUNT(*) AS total FROM users")
         row = await cursor.fetchone()
         await cursor.close()
@@ -283,7 +318,7 @@ async def get_user_by_token(token: str) -> dict[str, Any] | None:
 
     cursor = None
     row = None
-    async with _get_lock():
+    async with _read_scope(conn):
         cursor = await conn.execute(
             "SELECT id, is_guest, created_at, last_seen_at FROM users WHERE token_hash = ?",
             (_hash_token(token),),
@@ -347,7 +382,7 @@ async def list_trips(user_id: str, limit: int = 50) -> list[dict[str, Any]]:
 
     cursor = None
     rows = []
-    async with _get_lock():
+    async with _read_scope(conn):
         cursor = await conn.execute(
             """
             SELECT thread_id, title, destination, origin, duration_label,
@@ -412,7 +447,7 @@ async def get_trip(
 
     cursor = None
     row = None
-    async with _get_lock():
+    async with _read_scope(conn):
         if user_id is None:
             cursor = await conn.execute(
                 "SELECT * FROM trips WHERE thread_id = ?",
@@ -499,7 +534,6 @@ def _build_plan_snapshot(
     now = datetime.now(timezone.utc).isoformat()
     destination = plan.get("destination_title") or row.get("destination") or "Trip"
     return {
-        "thread_id": row.get("thread_id"),
         "title": destination,
         "destination": destination,
         "origin": plan.get("origin") or row.get("origin"),
@@ -575,7 +609,7 @@ async def create_share_link(
     if conn is None or not user_id:
         return None
 
-    async with _get_lock():
+    async with _write_transaction(conn):
         cursor = await conn.execute(
             "SELECT * FROM trips WHERE thread_id = ? AND user_id = ?",
             (thread_id, user_id),
@@ -625,7 +659,7 @@ async def list_share_links(
     if conn is None or not user_id:
         return None
 
-    async with _get_lock():
+    async with _read_scope(conn):
         cursor = await conn.execute(
             "SELECT thread_id, destination, duration_label, share_token, "
             "shared_at, updated_at FROM trips "
@@ -690,7 +724,7 @@ async def revoke_share_token(
     if conn is None or not user_id or not token:
         return False
 
-    async with _get_lock():
+    async with _write_transaction(conn):
         cursor = await conn.execute(
             "DELETE FROM shared_plans "
             "WHERE token = ? AND thread_id = ? AND user_id = ?",
@@ -716,7 +750,7 @@ async def revoke_share_link(thread_id: str, user_id: str) -> bool:
     if conn is None or not user_id:
         return False
 
-    async with _get_lock():
+    async with _write_transaction(conn):
         cursor = await conn.execute(
             "SELECT share_token FROM trips WHERE thread_id = ? AND user_id = ?",
             (thread_id, user_id),
@@ -750,7 +784,7 @@ async def get_shared_trip(token: str) -> dict[str, Any] | None:
     if conn is None or not token:
         return None
 
-    async with _get_lock():
+    async with _read_scope(conn):
         cursor = await conn.execute(
             "SELECT snapshot_json FROM shared_plans WHERE token = ?",
             (token,),
@@ -761,7 +795,8 @@ async def get_shared_trip(token: str) -> dict[str, Any] | None:
         if snapshot_row is not None:
             snapshot = _parse_json(_row_value(snapshot_row, "snapshot_json", 0), None)
             if isinstance(snapshot, dict) and isinstance(snapshot.get("plan"), dict):
-                return snapshot
+                # Older snapshots persisted thread_id; never expose internal ids.
+                return {key: value for key, value in snapshot.items() if key != "thread_id"}
             return None
 
         # Legacy links created before plan snapshots read the trip's current plan.
@@ -782,6 +817,7 @@ async def get_shared_trip(token: str) -> dict[str, Any] | None:
         return None
 
     trip = dict(row)
+    trip.pop("thread_id", None)
     plan = _parse_json(trip.pop("plan_json", None), None)
     if not plan:
         return None
@@ -798,7 +834,7 @@ async def list_thread_ids_without_transcript() -> list[dict[str, Any]]:
 
     cursor = None
     rows = []
-    async with _get_lock():
+    async with _read_scope(conn):
         cursor = await conn.execute(
             """
             SELECT thread_id, answer
@@ -820,7 +856,7 @@ async def update_trip_transcript(
     if conn is None:
         return
 
-    async with _get_lock():
+    async with _write_transaction(conn):
         cursor = await conn.execute(
             "UPDATE trips SET messages_json = ? WHERE thread_id = ?",
             (json.dumps(messages, ensure_ascii=False), thread_id),
@@ -842,7 +878,7 @@ async def delete_trip(thread_id: str, user_id: str | None = None) -> bool:
         query = "DELETE FROM trips WHERE thread_id = ? AND user_id = ?"
         params = (thread_id, user_id)
 
-    async with _get_lock():
+    async with _write_transaction(conn):
         cursor = await conn.execute(query, params)
         removed = cursor.rowcount > 0
         await cursor.close()
@@ -870,6 +906,14 @@ def _new_assistant_turn(result: dict[str, Any], now: str) -> dict[str, Any]:
 
     if plan:
         turn["plan"] = plan
+
+    suggestions = result.get("followup_suggestions")
+    if isinstance(suggestions, list) and suggestions:
+        turn["followup_suggestions"] = suggestions
+
+    source = result.get("source") or result.get("answer_source")
+    if source:
+        turn["source"] = source
 
     image_query = result.get("image_query")
     image_kind = result.get("image_kind") or "none"
@@ -932,7 +976,7 @@ async def save_trip_from_result(result: dict[str, Any], user_id: str) -> None:
     now = datetime.now(timezone.utc).isoformat()
 
     try:
-        async with _get_lock():
+        async with _write_transaction(conn):
             cursor = await conn.execute(
                 "SELECT * FROM trips WHERE thread_id = ?",
                 (thread_id,),

@@ -9,6 +9,7 @@ Redis (the interface is intentionally narrow).
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -23,6 +24,7 @@ from src.config.settings import (
     RATE_LIMIT_PLAN_GUEST_BURST_WINDOW,
     RATE_LIMIT_PLAN_GUEST_DAILY,
     RATE_LIMIT_PLAN_GUEST_DAILY_WINDOW,
+    TRUSTED_PROXY_IPS,
 )
 
 
@@ -48,7 +50,27 @@ class SlidingWindowLimiter:
 
     def __init__(self) -> None:
         self._hits: dict[str, deque[float]] = {}
+        self._last_seen: dict[str, float] = {}
         self._lock = asyncio.Lock()
+
+    def _prune(self, key: str, limit: RateLimit, current: float) -> deque[float]:
+        hits = self._hits.setdefault(key, deque())
+        cutoff = current - limit.window_seconds
+        while hits and hits[0] <= cutoff:
+            hits.popleft()
+        return hits
+
+    def _evict_idle(self, current: float) -> None:
+        if len(self._hits) <= 2048:
+            return
+        stale = [
+            key
+            for key, seen in self._last_seen.items()
+            if current - seen > 172800
+        ]
+        for key in stale:
+            self._hits.pop(key, None)
+            self._last_seen.pop(key, None)
 
     async def hit(
         self,
@@ -64,12 +86,10 @@ class SlidingWindowLimiter:
             return True, 0, 0
 
         current = time.monotonic() if now is None else now
-        cutoff = current - limit.window_seconds
 
         async with self._lock:
-            hits = self._hits.setdefault(key, deque())
-            while hits and hits[0] <= cutoff:
-                hits.popleft()
+            hits = self._prune(key, limit, current)
+            self._last_seen[key] = current
 
             if len(hits) >= limit.max_requests:
                 retry_after = max(
@@ -79,32 +99,99 @@ class SlidingWindowLimiter:
                 return False, retry_after, 0
 
             hits.append(current)
+            self._evict_idle(current)
             return True, 0, limit.max_requests - len(hits)
+
+    async def hit_all(
+        self,
+        windows: list[tuple[str, RateLimit]],
+        now: float | None = None,
+    ) -> tuple[str | None, int]:
+        """Atomically record one hit in every window, or reject all of them.
+
+        Returns ``(blocking_key, retry_after)``. ``blocking_key`` is None when
+        every window allowed the request. Rejected calls never consume quota
+        from the other windows.
+        """
+        if not windows:
+            return None, 0
+
+        current = time.monotonic() if now is None else now
+
+        async with self._lock:
+            for key, limit in windows:
+                if limit.max_requests <= 0:
+                    continue
+                hits = self._prune(key, limit, current)
+                self._last_seen[key] = current
+                if len(hits) >= limit.max_requests:
+                    retry_after = max(
+                        1,
+                        int(limit.window_seconds - (current - hits[0])) + 1,
+                    )
+                    return key, retry_after
+
+            for key, limit in windows:
+                if limit.max_requests <= 0:
+                    continue
+                self._hits.setdefault(key, deque()).append(current)
+                self._last_seen[key] = current
+            self._evict_idle(current)
+            return None, 0
 
     async def reset(self) -> None:
         """Clear all counters (used by tests)."""
         async with self._lock:
             self._hits.clear()
+            self._last_seen.clear()
+
+
+def _is_trusted_proxy(host: str) -> bool:
+    """True when a socket peer belongs to a configured trusted proxy network."""
+    try:
+        address = ipaddress.ip_address(str(host).split("%", 1)[0])
+    except ValueError:
+        return False
+    for token in str(TRUSTED_PROXY_IPS or "").split(","):
+        candidate = token.strip()
+        if not candidate:
+            continue
+        try:
+            network = ipaddress.ip_network(candidate, strict=False)
+        except ValueError:
+            continue
+        if address in network:
+            return True
+    return False
 
 
 def client_ip(request: Request) -> str:
-    """Best-effort client address, including proxy-forwarded requests.
+    """Best-effort client address, trusting proxy headers only from proxies.
 
-    Render and Vercel sit in front of the app, so the socket peer is usually a
-    proxy. The leftmost forwarded address is the original client. Locally the
-    header is absent and the socket peer is used directly.
+    Forwarded headers are client-controlled unless the immediate socket peer is
+    a configured trusted proxy. Behind a trusted proxy chain, read from the
+    right so a spoofed leftmost value cannot override the address appended by
+    the proxy.
     """
+    peer = request.client.host if request.client else "unknown"
+    if not _is_trusted_proxy(peer):
+        return peer
+
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        first = forwarded.split(",", 1)[0].strip()
-        if first:
-            return first
+        chain = [part.strip() for part in forwarded.split(",") if part.strip()]
+        for candidate in reversed(chain):
+            host = candidate.split("%", 1)[0]
+            if not _is_trusted_proxy(host):
+                return host
+        if chain:
+            return chain[0]
 
     real_ip = request.headers.get("x-real-ip")
     if real_ip:
         return real_ip.strip()
 
-    return request.client.host if request.client else "unknown"
+    return peer
 
 
 def limit_message(retry_after: int, kind: str = "planning") -> str:
@@ -143,14 +230,7 @@ async def charge_plan_quota(user_id: str) -> None:
     if not RATE_LIMIT_ENABLED or not user_id:
         return
 
-    windows = (
-        (
-            "plan-global-daily",
-            RateLimit(
-                RATE_LIMIT_PLAN_GLOBAL_DAILY,
-                RATE_LIMIT_PLAN_GLOBAL_DAILY_WINDOW,
-            ),
-        ),
+    windows = [
         (
             f"plan-plan-burst:{user_id}",
             RateLimit(RATE_LIMIT_PLAN_GUEST_BURST, RATE_LIMIT_PLAN_GUEST_BURST_WINDOW),
@@ -159,10 +239,16 @@ async def charge_plan_quota(user_id: str) -> None:
             f"plan-plan-daily:{user_id}",
             RateLimit(RATE_LIMIT_PLAN_GUEST_DAILY, RATE_LIMIT_PLAN_GUEST_DAILY_WINDOW),
         ),
-    )
+        (
+            "plan-global-daily",
+            RateLimit(
+                RATE_LIMIT_PLAN_GLOBAL_DAILY,
+                RATE_LIMIT_PLAN_GLOBAL_DAILY_WINDOW,
+            ),
+        ),
+    ]
 
-    for key, limit in windows:
-        allowed, retry_after, _remaining = await planning_limiter.hit(key, limit)
-        if not allowed:
-            kind = "global" if key == "plan-global-daily" else "planning"
-            raise RateLimitExceeded(limit_message(retry_after, kind), retry_after)
+    blocking_key, retry_after = await planning_limiter.hit_all(windows)
+    if blocking_key is not None:
+        kind = "global" if blocking_key == "plan-global-daily" else "planning"
+        raise RateLimitExceeded(limit_message(retry_after, kind), retry_after)

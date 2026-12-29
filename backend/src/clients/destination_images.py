@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import time
 from typing import TypedDict
 from urllib.parse import quote, unquote
 
@@ -18,7 +19,11 @@ WIKI_API_URL = "https://en.wikipedia.org/w/api.php"
 COMMONS_FILEPATH_URL = "https://commons.wikimedia.org/wiki/Special:FilePath/{filename}"
 COMMONS_FILE_PAGE_URL = "https://commons.wikimedia.org/wiki/File:{filename}"
 USER_AGENT = "RoamlyAI/1.0 (travel planner)"
-REQUEST_TIMEOUT = 6
+REQUEST_TIMEOUT = 5
+OVERALL_TIMEOUT = 12
+CACHE_TTL_SECONDS = 24 * 60 * 60
+MAX_CACHE_ENTRIES = 512
+MAX_SUBJECT_LENGTH = 120
 THUMBNAIL_WIDTH = 800
 MIN_IMAGE_WIDTH = 320
 CREDIT = "Wikimedia Commons"
@@ -54,7 +59,8 @@ class DestinationImage(TypedDict):
 # Successful lookups are cached so reloads and follow-ups do not re-hit
 # Wikipedia. Empty/failed lookups are deliberately not cached: a transient
 # timeout must not leave a destination without its hero until the next restart.
-_cache: dict[str, DestinationImage] = {}
+_cache: dict[str, tuple[float, DestinationImage]] = {}
+_inflight: dict[str, asyncio.Task[DestinationImage | None]] = {}
 
 
 def _primary_place(name: str) -> str:
@@ -329,31 +335,40 @@ def _resolve_page_image(page: dict, place: str) -> DestinationImage | None:
 
 
 def _fetch_sync(name: str) -> DestinationImage | None:
-    place = _primary_place(name)
-    if not place:
+    full_name = " ".join(name.split())
+    place = _primary_place(full_name)
+    if not full_name or not place:
         return None
 
-    exact = _wiki_get({"titles": place, "redirects": 1})
-    pages = (exact.get("query") or {}).get("pages") or []
-    if pages:
-        image = _resolve_page_image(pages[0], place)
-        if image:
-            return image
+    # Try the full subject first so qualified places such as "Paris, Texas"
+    # resolve to the right article instead of being reduced to "Paris".
+    candidates = [full_name]
+    if place.lower() != full_name.lower():
+        candidates.append(place)
+
+    for candidate in candidates:
+        exact = _wiki_get({"titles": candidate, "redirects": 1})
+        pages = (exact.get("query") or {}).get("pages") or []
+        if pages:
+            image = _resolve_page_image(pages[0], candidate)
+            if image:
+                return image
 
     # Topic queries (for example a landmark plus a city name) often do not
     # match a page title exactly. Fall back to the best search result, but only
     # when it shares a meaningful word with the request so we never illustrate
     # a dish with an unrelated place.
+    search_term = place
     search = _wiki_get(
         {
             "generator": "search",
-            "gsrsearch": place,
+            "gsrsearch": search_term,
             "gsrnamespace": 0,
             "gsrlimit": 3,
         }
     )
     pages = (search.get("query") or {}).get("pages") or []
-    wanted = _keywords(place)
+    wanted = _keywords(search_term)
     if not wanted:
         return None
 
@@ -361,7 +376,7 @@ def _fetch_sync(name: str) -> DestinationImage | None:
         title = str(page.get("title") or "")
         if not (wanted & _keywords(title)):
             continue
-        image = _resolve_page_image(page, place)
+        image = _resolve_page_image(page, search_term)
         if image:
             return image
 
@@ -370,18 +385,47 @@ def _fetch_sync(name: str) -> DestinationImage | None:
 
 async def fetch_destination_image_details(name: str) -> DestinationImage | None:
     """Return a destination's lead image and attribution, or None."""
-    key = _primary_place(name).lower()
-    if not key:
+    subject = " ".join((name or "").split())
+    if not subject or len(subject) > MAX_SUBJECT_LENGTH:
         return None
-    if key in _cache:
-        return _cache[key]
+    key = subject.lower()
+    now = time.monotonic()
+    cached = _cache.get(key)
+    if cached is not None:
+        cached_at, image = cached
+        if now - cached_at < CACHE_TTL_SECONDS:
+            return image
+        _cache.pop(key, None)
+
+    task = _inflight.get(key)
+    if task is None or task.done():
+        async def lookup() -> DestinationImage | None:
+            try:
+                return await asyncio.wait_for(
+                    asyncio.to_thread(_fetch_sync, subject),
+                    timeout=OVERALL_TIMEOUT,
+                )
+            except Exception as exc:  # imagery must never break a request
+                print(f"[Images] Lookup failed for '{subject}': {exc}")
+                return None
+
+        task = asyncio.create_task(lookup())
+        _inflight[key] = task
+
+        def _cleanup(done: asyncio.Task[DestinationImage | None], cache_key: str = key) -> None:
+            if _inflight.get(cache_key) is done:
+                _inflight.pop(cache_key, None)
+
+        task.add_done_callback(_cleanup)
 
     try:
-        image = await asyncio.to_thread(_fetch_sync, name)
-    except Exception as exc:  # imagery must never break a request
-        print(f"[Images] Lookup failed for '{name}': {exc}")
+        image = await asyncio.shield(task)
+    except Exception as exc:
+        print(f"[Images] Lookup failed for '{subject}': {exc}")
         return None
 
     if image:
-        _cache[key] = image
+        _cache[key] = (time.monotonic(), image)
+        while len(_cache) > MAX_CACHE_ENTRIES:
+            _cache.pop(next(iter(_cache)))
     return image

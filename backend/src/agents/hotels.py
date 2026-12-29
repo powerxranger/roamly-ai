@@ -183,6 +183,7 @@ async def find_hotels(state: TripState):
             "do not invent live rates, and keep all currency and policy rules."
         )
 
+    llm_increment = 0
     try:
         structured_llm = get_structured_llm(
             HotelList, max_tokens=LLM_MAX_TOKENS_RESEARCH
@@ -204,6 +205,7 @@ async def find_hotels(state: TripState):
             system_message,
             HumanMessage(content=prompt),
         ])
+        llm_increment = 1
 
         issues = _hotel_quality_issues(
             result.hotels,
@@ -225,6 +227,7 @@ async def find_hotels(state: TripState):
             )
             print(f"[Hotels] Retrying stay selection: {'; '.join(issues)}")
             try:
+                llm_increment = 2
                 retry_result: HotelList = await structured_llm.ainvoke([
                     system_message,
                     HumanMessage(content=f"{prompt}\n\n{correction}"),
@@ -288,5 +291,5 @@ async def find_hotels(state: TripState):
         "messages": [
             AIMessage(content=HOTELS_STATUS_MESSAGE)
         ],
-        "llm_calls": count_llm_calls(),
+        "llm_calls": count_llm_calls(llm_increment),
     }

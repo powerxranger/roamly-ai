@@ -33,8 +33,15 @@ def _fake_result(turn: int, *, response_type: str = "plan") -> dict:
 
 
 def _fake_stream_factory(calls: list[dict]):
-    async def fake_stream(user_input: str, thread_id=None, user_id=None):
-        calls.append({"message": user_input, "thread_id": thread_id, "user_id": user_id})
+    async def fake_stream(user_input: str, thread_id=None, user_id=None, **kwargs):
+        calls.append(
+            {
+                "message": user_input,
+                "thread_id": thread_id,
+                "user_id": user_id,
+                **kwargs,
+            }
+        )
         index = len(calls)
         resolved_thread = thread_id or f"thread-{index}"
         yield {"event": "start", "thread_id": resolved_thread}
@@ -144,20 +151,18 @@ def test_eval_endpoint_returns_json_and_sse_by_accept() -> None:
     calls: list[dict] = []
     payload = main.EvalRequest(input={"message": "Plan a trip to Kyoto"})
 
-    with patch("main.create_guest_user", new=AsyncMock(return_value={"id": "guest-1"})), patch(
-        "main.stream_travel_agent", new=_fake_stream_factory(calls)
-    ):
+    with patch("main.stream_travel_agent", new=_fake_stream_factory(calls)):
         response = asyncio.run(
             main.eval_agent(payload, SimpleNamespace(headers={"accept": "application/json"}))
         )
         assert response["output"]["thread_id"] == "thread-1"
         assert response["steps"][0]["name"] == "router"
-        assert calls[0]["user_id"] == "guest-1"
+        assert calls[0]["user_id"] == main.EVAL_USER_ID
+        assert calls[0]["persist"] is False
+        assert calls[0]["enforce_quota"] is False
 
     calls.clear()
-    with patch("main.create_guest_user", new=AsyncMock(return_value={"id": "guest-1"})), patch(
-        "main.stream_travel_agent", new=_fake_stream_factory(calls)
-    ):
+    with patch("main.stream_travel_agent", new=_fake_stream_factory(calls)):
         stream_response = asyncio.run(
             main.eval_agent(
                 payload,
@@ -199,9 +204,7 @@ def test_eval_endpoint_rejects_empty_message_and_maps_errors() -> None:
         raise RuntimeError("provider returned 429")
         yield {}  # pragma: no cover
 
-    with patch("main.create_guest_user", new=AsyncMock(return_value={"id": "guest-1"})), patch(
-        "main.stream_travel_agent", new=failing_stream
-    ):
+    with patch("main.stream_travel_agent", new=failing_stream):
         response = asyncio.run(
             main.eval_agent(
                 main.EvalRequest(input={"message": "Plan a trip"}),
@@ -217,9 +220,7 @@ def test_eval_endpoint_rejects_empty_message_and_maps_errors() -> None:
         raise RuntimeError("boom")
         yield {}  # pragma: no cover
 
-    with patch("main.create_guest_user", new=AsyncMock(return_value={"id": "guest-1"})), patch(
-        "main.stream_travel_agent", new=failing_stream_sse
-    ):
+    with patch("main.stream_travel_agent", new=failing_stream_sse):
         stream_response = asyncio.run(
             main.eval_agent(
                 main.EvalRequest(input={"message": "Plan a trip"}),

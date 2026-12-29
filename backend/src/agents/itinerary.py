@@ -37,11 +37,11 @@ def _cap_for_budget_scope(
     """Budget cap on the plan's own basis (party total vs per traveler)."""
     if budget_cap_party is None:
         return None
-    if scope == "total":
-        return budget_cap_party
-    if scope == "per_person" and traveler_count:
-        return budget_cap_party / traveler_count
-    return None
+    if str(scope or "unspecified") == "per_person":
+        return budget_cap_party / (traveler_count or 1)
+    # Total and unspecified plans are enforced as party totals (the common
+    # reading of an unqualified budget).
+    return budget_cap_party
 
 
 def _overnight_bases_text(hotel_data) -> str:
@@ -222,10 +222,10 @@ async def plan_itinerary(state: TripState):
                     if traveler_count
                     else "per person"
                 )
-                if traveler_count:
-                    budget_cap_party = budget_amount * traveler_count
+                budget_cap_party = budget_amount * (traveler_count or 1)
             else:
                 scope_text = "trip budget cap"
+                budget_cap_party = budget_amount
             budget_note = (
                 f"Traveler budget cap: {marker}{budget_amount:,.0f} {scope_text}. "
                 "Treat this as a hard ceiling: choose a stay, transit option, and paid activities "

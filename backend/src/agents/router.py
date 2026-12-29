@@ -72,7 +72,9 @@ def _resolve_route_fields(
     """Keep routing state clean: never store a raw question as a destination."""
     established_destination = _valid_place(existing_destination)
     established_origin = _valid_place(existing_origin)
-    if intent_type == "off_topic":
+    if intent_type == "off_topic" or (
+        intent_type == "question" and established_destination
+    ):
         return established_destination, established_origin
     return (
         _valid_place(destination) or established_destination,
@@ -135,13 +137,54 @@ async def classify_intent(state: TripState) -> dict:
     existing_scope = str(existing_intent.get("budget_scope") or "unspecified")
     if intent_dict.get("budget_scope") == "unspecified" and existing_scope != "unspecified":
         intent_dict["budget_scope"] = existing_scope
-    if intent.intent_type == "change_hotels" and has_itinerary:
-        # A new stay or neighborhood changes where the days start and end, so
-        # re-run the itinerary too instead of keeping days anchored to the old base.
+    if intent.intent_type in ("change_hotels", "change_transit") and has_itinerary:
+        # A new stay or transit mode changes the base/budget/day flow, so
+        # re-run the itinerary too instead of keeping a stale schedule.
         intent_dict["needs_itinerary"] = True
+
+    final_destination, final_origin = _resolve_route_fields(
+        intent.intent_type,
+        intent.destination,
+        intent.origin,
+        existing_dest,
+        existing_origin,
+    )
+    same_destination = bool(existing_dest) and (
+        final_destination.strip().lower() == existing_dest.strip().lower()
+    )
+
+    # Preserve trip context that the router omitted on this turn.
+    existing_currency = str(existing_intent.get("currency_code") or "").strip()
+    if not str(intent_dict.get("currency_code") or "").strip() and existing_currency:
+        intent_dict["currency_code"] = existing_currency
+    if same_destination:
+        for field in ("arrival_city", "return_city", "primary_city"):
+            if not str(intent_dict.get(field) or "").strip():
+                previous = str(existing_intent.get(field) or "").strip()
+                if previous:
+                    intent_dict[field] = previous
+    if (
+        intent.duration_days is None
+        and existing_intent.get("duration_days")
+        and (same_destination or intent.intent_type != "new_trip")
+    ):
+        intent_dict["duration_days"] = existing_intent["duration_days"]
+
     existing_dates = state.get("travel_dates")
-    final_travel_dates = intent.travel_dates or existing_dates
-    if intent.travel_start_date or intent.travel_end_date:
+    supplied_new_timing = bool(
+        intent.travel_dates or intent.travel_start_date or intent.travel_end_date
+    )
+    is_side_question = intent.intent_type == "question" and bool(existing_dest)
+    keep_existing_context = (
+        is_side_question or not existing_dest or same_destination or intent.intent_type != "new_trip"
+    )
+    base_dates = existing_dates if keep_existing_context else None
+    final_travel_dates = intent.travel_dates or base_dates
+    if is_side_question:
+        final_travel_dates = existing_dates
+        final_start_date = existing_start
+        final_end_date = existing_end
+    elif intent.travel_start_date or intent.travel_end_date:
         final_start_date = intent.travel_start_date
         final_end_date = intent.travel_end_date
     elif final_travel_dates == existing_dates:
@@ -151,13 +194,23 @@ async def classify_intent(state: TripState) -> dict:
         # Timing changed to a vague month/season: do not keep stale ISO dates.
         final_start_date = None
         final_end_date = None
-    final_destination, final_origin = _resolve_route_fields(
-        intent.intent_type,
-        intent.destination,
-        intent.origin,
-        existing_dest,
-        existing_origin,
+
+    existing_precision = str(
+        existing_intent.get("timeline_precision") or "unspecified"
     )
+    if (
+        not supplied_new_timing
+        and keep_existing_context
+        and existing_precision in {"exact", "month", "season"}
+        and intent_dict.get("timeline_precision") == "unspecified"
+    ):
+        intent_dict["timeline_precision"] = existing_precision
+    if not intent_dict.get("travel_dates") and final_travel_dates:
+        intent_dict["travel_dates"] = final_travel_dates
+    if not intent_dict.get("travel_start_date") and final_start_date:
+        intent_dict["travel_start_date"] = final_start_date
+    if not intent_dict.get("travel_end_date") and final_end_date:
+        intent_dict["travel_end_date"] = final_end_date
 
     # Never let planning proceed without a duration or a departure point:
     # - the itinerary agent must use a traveler-chosen or derivable length,
@@ -170,7 +223,7 @@ async def classify_intent(state: TripState) -> dict:
     # duration stay in state so the next reply can go straight to planning.
     # Leave reply_message empty on this fallback path so quick_reply can write a
     # context-aware question instead of a canned template.
-    missing_duration = not intent.duration_days
+    missing_duration = not intent_dict.get("duration_days")
     missing_origin = not final_origin
     if intent.intent_type == "new_trip" and (missing_duration or missing_origin):
         updates = {

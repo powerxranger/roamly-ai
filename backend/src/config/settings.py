@@ -19,8 +19,9 @@ load_dotenv(PROJECT_DIR / ".env")
 load_dotenv()
 
 # Windows / corporate networks need an explicit CA bundle for outbound TLS.
-os.environ["SSL_CERT_FILE"] = certifi.where()
-os.environ["REQUESTS_CA_BUNDLE"] = certifi.where()
+# Respect a bundle already supplied by the environment/user.
+os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+os.environ.setdefault("REQUESTS_CA_BUNDLE", certifi.where())
 
 
 # =========================
@@ -212,6 +213,15 @@ RATE_LIMIT_PLAN_GLOBAL_DAILY_WINDOW = int(
 RATE_LIMIT_GUEST_CREATE = int(os.getenv("RATE_LIMIT_GUEST_CREATE", "300"))
 RATE_LIMIT_GUEST_CREATE_WINDOW = int(
     os.getenv("RATE_LIMIT_GUEST_CREATE_WINDOW", "3600")
+)
+
+
+# Proxies whose forwarded client-IP headers may be trusted. Comma-separated IPs
+# or CIDRs; defaults cover loopback/private proxy networks used by hosts such as
+# Render. Set explicitly (or to an empty value) to tighten for your deployment.
+TRUSTED_PROXY_IPS = os.getenv(
+    "TRUSTED_PROXY_IPS",
+    "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7",
 )
 
 

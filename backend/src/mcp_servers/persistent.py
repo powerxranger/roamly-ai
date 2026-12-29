@@ -25,6 +25,9 @@ class PersistentMcpServer:
         self._session_cm: Any | None = None
         self._session: Any | None = None
         self._tools: dict[str, Any] | None = None
+        self._active_calls = 0
+        self._idle = asyncio.Event()
+        self._idle.set()
 
     async def get_tools(self) -> dict[str, Any]:
         if self._tools is not None:
@@ -51,8 +54,22 @@ class PersistentMcpServer:
             self._tools = {tool.name: tool for tool in tool_list}
             return self._tools
 
+    async def _begin_call(self) -> None:
+        self._active_calls += 1
+        self._idle.clear()
+
+    async def _end_call(self) -> None:
+        self._active_calls = max(self._active_calls - 1, 0)
+        if self._active_calls == 0:
+            self._idle.set()
+
     async def call(self, tool_name: str, arguments: dict[str, Any]) -> Any:
-        """Invoke a tool, reconnecting once if the persistent session dropped."""
+        """Invoke a tool, reconnecting once if the persistent session dropped.
+
+        If one call fails, its session reset waits for sibling calls sharing the
+        session to finish so a transient tool error cannot close their session
+        mid-flight.
+        """
         for attempt in (0, 1):
             tools = await self.get_tools()
             tool = tools.get(tool_name)
@@ -61,11 +78,18 @@ class PersistentMcpServer:
                     f"Missing {self.server_name} MCP tool: {tool_name}. "
                     f"Available tools: {', '.join(sorted(tools)) or 'none'}"
                 )
+            failed = False
+            await self._begin_call()
             try:
                 return await tool.ainvoke(arguments)
             except Exception:
                 if attempt == 1:
                     raise
+                failed = True
+            finally:
+                await self._end_call()
+            if failed:
+                await self._idle.wait()
                 await self.reset()
 
     async def reset(self) -> None:

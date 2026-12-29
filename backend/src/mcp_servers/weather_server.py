@@ -11,21 +11,25 @@ mcp = FastMCP("Weather MCP Server")
 
 
 OPENWEATHER_API_KEY = os.getenv("OPENWEATHER_API_KEY")
+REQUEST_TIMEOUT = 6
 
 
 @mcp.tool()
 def get_current_weather(city: str):
     """Fetch current instantaneous weather observations for a city."""
-    response = requests.get(
-        "https://api.openweathermap.org/data/2.5/weather",
-        params={
-            "q": city,
-            "appid": OPENWEATHER_API_KEY,
-            "units": "metric"
-        }
-    )
-
-    data = response.json()
+    try:
+        response = requests.get(
+            "https://api.openweathermap.org/data/2.5/weather",
+            params={
+                "q": city,
+                "appid": OPENWEATHER_API_KEY,
+                "units": "metric"
+            },
+            timeout=REQUEST_TIMEOUT,
+        )
+        data = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        return {"error": f"Weather lookup failed: {exc}"}
 
     if response.status_code != 200:
         return data
@@ -51,12 +55,15 @@ def get_forecast(city: str):
         "units": "metric"
     }
 
-    response = requests.get(
-        url,
-        params=params
-    )
-
-    data = response.json()
+    try:
+        response = requests.get(
+            url,
+            params=params,
+            timeout=REQUEST_TIMEOUT,
+        )
+        data = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        return {"error": f"Weather forecast failed: {exc}"}
 
     if response.status_code != 200:
         return data
