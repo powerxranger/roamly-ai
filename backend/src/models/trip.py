@@ -2,6 +2,7 @@
 Eliminates regex and string scraping across the entire agentic pipeline.
 """
 
+from datetime import date
 from typing import Literal, Optional, get_args
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -49,6 +50,14 @@ class Intent(BaseModel):
     travel_dates: Optional[str] = Field(
         default=None,
         description="Explicit travel dates, timeline, month, or season if specified by the user (e.g. 'next weekend', 'Dec 20 to Dec 25', 'December', 'in summer'). None if unspecified.",
+    )
+    travel_start_date: Optional[str] = Field(
+        default=None,
+        description="First day of the trip as an ISO date (YYYY-MM-DD) when concrete calendar dates can be determined; null for vague months, seasons, or unspecified timing.",
+    )
+    travel_end_date: Optional[str] = Field(
+        default=None,
+        description="Last day of the trip as an ISO date (YYYY-MM-DD) when concrete calendar dates can be determined; null for vague months, seasons, or unspecified timing.",
     )
     timeline_precision: Literal["exact", "month", "season", "unspecified"] = Field(
         default="unspecified",
@@ -141,6 +150,19 @@ class Intent(BaseModel):
     @classmethod
     def coerce_destination(cls, v):
         return "" if v is None else str(v).strip()
+
+    @field_validator("travel_start_date", "travel_end_date", mode="before")
+    @classmethod
+    def coerce_iso_date(cls, v):
+        if v is None:
+            return None
+        text = str(v).strip()
+        if not text:
+            return None
+        try:
+            return date.fromisoformat(text).isoformat()
+        except ValueError:
+            return None
 
     @field_validator("stay_style", mode="before")
     @classmethod
@@ -645,6 +667,14 @@ class TripPlan(BaseModel):
     travel_dates: Optional[str] = Field(
         default=None,
         description="User-specified travel dates or season, e.g. 'Dec 20 to Dec 25' or 'next weekend'",
+    )
+    travel_start_date: Optional[str] = Field(
+        default=None,
+        description="Concrete trip start date in ISO YYYY-MM-DD form when available; null for vague timing or legacy plans.",
+    )
+    travel_end_date: Optional[str] = Field(
+        default=None,
+        description="Concrete trip end date in ISO YYYY-MM-DD form when available; null for vague timing or legacy plans.",
     )
     duration_days: Optional[int] = Field(default=None, description="Trip length in days, e.g. 7")
     duration_label: str = Field(..., description="Duration label, e.g. '7 Days'")

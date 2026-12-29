@@ -1,9 +1,8 @@
 /**
- * Legacy plans sometimes stored verbose temperature labels such as
- * "5°C - 23°C (varies by season); 18°C - 23°C (monsoon)".
- *
- * Keep only the primary range and drop parenthetical notes so compact stats
- * and cards stay scannable. Seasonal nuance already lives in the summary.
+ * Legacy sanitizer only. Older saved plans stored verbose temperature labels
+ * such as "5°C - 23°C (varies by season); 18°C - 23°C (monsoon)". Current
+ * Weather prompts already emit one compact range; this cleans old payloads so
+ * stats and cards stay scannable (seasonal nuance lives in the summary).
  */
 export function formatTemperature(raw?: string | null): string {
   const text = (raw || '').replace(/\s+/g, ' ').trim();

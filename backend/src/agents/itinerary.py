@@ -464,6 +464,8 @@ async def plan_itinerary(state: TripState):
         destination=destination,
         origin=origin or None,
         travel_dates=state.get("travel_dates") or intent.get("travel_dates"),
+        travel_start_date=state.get("travel_start_date") or intent.get("travel_start_date"),
+        travel_end_date=state.get("travel_end_date") or intent.get("travel_end_date"),
         overview_summary=summary,
         estimated_budget=estimated_budget,
         recommendations=recommendations,

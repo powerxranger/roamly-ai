@@ -4,9 +4,9 @@ import { ParsedFlightInfo, ParsedTripPlan } from '../types';
  * Deterministic booking deep links.
  *
  * The backend never has to call a booking API: we translate the structured trip
- * plan into the same public search URLs a traveller would open by hand. This
- * mirrors the booking shortcuts used by the TravelBrain and awesome-llm-apps
- * reference projects, but adds trip dates and IATA codes when the plan has them.
+ * plan into the same public search URLs a traveller would open by hand. New
+ * plans carry structured ISO travel_start_date/travel_end_date values; the
+ * legacy ISO-only parser below is only a fallback for older saved plans.
  */
 
 export interface BookingLink {
@@ -34,52 +34,40 @@ export interface FlightBookingInput {
   fareRange?: string | null;
   airlines?: string[] | null;
   travelDates?: string | null;
+  travelStartDate?: string | null;
+  travelEndDate?: string | null;
 }
 
 export interface HotelBookingInput {
   destination: string;
   hotelName?: string | null;
   travelDates?: string | null;
+  travelStartDate?: string | null;
+  travelEndDate?: string | null;
   /** Fallback stay length when only a check-in date is known. */
   nights?: number | null;
   adults?: number;
 }
 
-const MONTH_PATTERN =
-  'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
-
-const MONTH_INDEX: Record<string, number> = {
-  jan: 0,
-  feb: 1,
-  mar: 2,
-  apr: 3,
-  may: 4,
-  jun: 5,
-  jul: 6,
-  aug: 7,
-  sep: 8,
-  oct: 9,
-  nov: 10,
-  dec: 11,
-};
-
 const GROUND_PRIMARY_MODES = new Set(['Train', 'Road', 'Road / Drive', 'Bus', 'Local Transit']);
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
-const monthIndex = (value: string): number | undefined => MONTH_INDEX[value.slice(0, 3).toLowerCase()];
-
-const isValidDate = (year: number, month: number, day: number): boolean => {
-  const date = new Date(Date.UTC(year, month, day));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month &&
-    date.getUTCDate() === day
-  );
+const validIsoDate = (value?: string | null): string | undefined => {
+  const text = (value || '').trim();
+  const match = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (!match) return undefined;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return undefined;
+  }
+  return `${year}-${pad(month)}-${pad(day)}`;
 };
-
-const toIso = (year: number, month: number, day: number): string =>
-  `${year}-${pad(month + 1)}-${pad(day)}`;
 
 const addDays = (isoDate: string, days: number): string => {
   const date = new Date(`${isoDate}T00:00:00Z`);
@@ -90,156 +78,31 @@ const addDays = (isoDate: string, days: number): string => {
 /** Skyscanner uses YYMMDD in its dated flight paths. */
 const toSkyscannerDate = (isoDate: string): string => isoDate.slice(2).replace(/-/g, '');
 
-const resolveYear = (text: string, month: number, day: number): number => {
-  const explicitYear = text.match(/\b(20\d{2})\b/);
-  if (explicitYear) return Number(explicitYear[1]);
-
-  const now = new Date();
-  const year = now.getUTCFullYear();
-  const candidate = Date.UTC(year, month, day);
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  return candidate < today ? year + 1 : year;
-};
-
 /**
- * Parse the free-text `travel_dates` the router extracted, e.g.
- * "2026-12-20 to 2026-12-25", "Dec 20 to Dec 25", "20-25 December 2026".
- * Returns an empty object when the text is vague ("next weekend", "summer").
+ * Legacy fallback: pull ISO dates out of free-text travel_dates saved before
+ * structured dates existed (e.g. "2026-12-20 to 2026-12-25"). Month-name text
+ * and vague seasons return an empty range instead of being regex-guessed.
  */
 export function parseTravelDates(raw?: string | null): TravelDateRange {
-  const text = (raw || '').replace(/\s+/g, ' ').trim();
-  if (!text) return {};
-
-  // Normalise YYYY/MM/DD before checking for ISO dates.
-  const isoText = text.replace(/\b(\d{4})\/(\d{1,2})\/(\d{1,2})\b/g, (_, year, month, day) =>
-    `${year}-${pad(Number(month))}-${pad(Number(day))}`
-  );
-
-  const isoMatches = isoText.match(/\b\d{4}-\d{2}-\d{2}\b/g);
-  if (isoMatches) {
-    const valid = isoMatches.filter((value) => {
-      const [year, month, day] = value.split('-').map(Number);
-      return isValidDate(year, month - 1, day);
-    });
-    if (valid.length >= 2) return { checkIn: valid[0], checkOut: valid[1] };
-    if (valid.length === 1) return { checkIn: valid[0] };
-    return {};
-  }
-
-  // Years and commas between the two dates ("Dec 20, 2026 to Dec 25, 2026")
-  // otherwise break the range pattern. Parse the days separately.
-  const workingText = text
-    .replace(/\b(?:19|20)\d{2}\b/g, ' ')
-    .replace(/,/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  // "December 20 to 25", "Dec 20 to Dec 25", "Dec 20-25"
-  const monthFirst = new RegExp(
-    `\\b(${MONTH_PATTERN})\\s+(\\d{1,2})(?!\\d)(?:\\s*(?:-|–|—|to|until|through)\\s*(?:(${MONTH_PATTERN})\\s+)?(\\d{1,2})(?!\\d))?`,
-    'i'
-  );
-  const monthFirstMatch = workingText.match(monthFirst);
-  if (monthFirstMatch) {
-    const firstMonth = monthIndex(monthFirstMatch[1]);
-    const firstDay = Number(monthFirstMatch[2]);
-    if (firstMonth !== undefined && isValidDate(2000, firstMonth, firstDay)) {
-      const firstYear = resolveYear(text, firstMonth, firstDay);
-      const checkIn = toIso(firstYear, firstMonth, firstDay);
-
-      if (monthFirstMatch[4]) {
-        const secondDay = Number(monthFirstMatch[4]);
-        let secondMonth =
-          monthFirstMatch[3] !== undefined ? monthIndex(monthFirstMatch[3]) : firstMonth;
-        let secondYear = firstYear;
-
-        if (secondMonth === undefined) return { checkIn };
-
-        if (monthFirstMatch[3] === undefined && secondDay < firstDay) {
-          // "Dec 30 to 2" means the following month.
-          secondMonth += 1;
-          if (secondMonth > 11) {
-            secondMonth = 0;
-            secondYear += 1;
-          }
-        } else if (monthFirstMatch[3] !== undefined && secondMonth < firstMonth) {
-          secondYear += 1;
-        }
-
-        if (isValidDate(secondYear, secondMonth, secondDay)) {
-          return {
-            checkIn,
-            checkOut: toIso(secondYear, secondMonth, secondDay),
-          };
-        }
-      }
-
-      return { checkIn };
-    }
-  }
-
-  // "20-25 December 2026", "20 to 25 Dec"
-  const dayFirst = new RegExp(
-    `\\b(\\d{1,2})(?!\\d)\\s*(?:-|–|—|to|until|through)\\s*(\\d{1,2})(?!\\d)\\s+(${MONTH_PATTERN})\\b`,
-    'i'
-  );
-  const dayFirstMatch = workingText.match(dayFirst);
-  if (dayFirstMatch) {
-    const month = monthIndex(dayFirstMatch[3]);
-    const firstDay = Number(dayFirstMatch[1]);
-    const secondDay = Number(dayFirstMatch[2]);
-    if (
-      month !== undefined &&
-      isValidDate(2000, month, firstDay) &&
-      isValidDate(2000, month, secondDay)
-    ) {
-      const year = resolveYear(text, month, firstDay);
-      return {
-        checkIn: toIso(year, month, firstDay),
-        checkOut: toIso(year, month, secondDay),
-      };
-    }
-  }
-
-  // "20 December to 25 December"
-  const dayFirstRepeatedMonth = new RegExp(
-    `\\b(\\d{1,2})(?!\\d)\\s+(${MONTH_PATTERN})\\s*(?:-|–|—|to|until|through)\\s*(\\d{1,2})(?!\\d)\\s+(${MONTH_PATTERN})\\b`,
-    'i'
-  );
-  const repeatedMonthMatch = workingText.match(dayFirstRepeatedMonth);
-  if (repeatedMonthMatch) {
-    const firstMonth = monthIndex(repeatedMonthMatch[2]);
-    const secondMonth = monthIndex(repeatedMonthMatch[4]);
-    const firstDay = Number(repeatedMonthMatch[1]);
-    const secondDay = Number(repeatedMonthMatch[3]);
-    if (
-      firstMonth !== undefined &&
-      secondMonth !== undefined &&
-      isValidDate(2000, firstMonth, firstDay) &&
-      isValidDate(2000, secondMonth, secondDay)
-    ) {
-      const firstYear = resolveYear(text, firstMonth, firstDay);
-      const secondYear = secondMonth < firstMonth ? firstYear + 1 : firstYear;
-      return {
-        checkIn: toIso(firstYear, firstMonth, firstDay),
-        checkOut: toIso(secondYear, secondMonth, secondDay),
-      };
-    }
-  }
-
-  // A lone "20 December" is enough for a check-in date.
-  const dayMonth = new RegExp(`\\b(\\d{1,2})(?!\\d)\\s+(${MONTH_PATTERN})\\b`, 'i');
-  const dayMonthMatch = workingText.match(dayMonth);
-  if (dayMonthMatch) {
-    const month = monthIndex(dayMonthMatch[2]);
-    const day = Number(dayMonthMatch[1]);
-    if (month !== undefined && isValidDate(2000, month, day)) {
-      return { checkIn: toIso(resolveYear(text, month, day), month, day) };
-    }
-  }
-
+  const matches = (raw || '').match(/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b/g) || [];
+  const valid = matches
+    .map(validIsoDate)
+    .filter((value): value is string => Boolean(value));
+  if (valid.length >= 2) return { checkIn: valid[0], checkOut: valid[1] };
+  if (valid.length === 1) return { checkIn: valid[0] };
   return {};
 }
+
+const resolveDateRange = (input: {
+  travelStartDate?: string | null;
+  travelEndDate?: string | null;
+  travelDates?: string | null;
+}): TravelDateRange => {
+  const checkIn = validIsoDate(input.travelStartDate);
+  const checkOut = validIsoDate(input.travelEndDate);
+  if (checkIn || checkOut) return { checkIn, checkOut };
+  return parseTravelDates(input.travelDates);
+};
 
 /** Extract an IATA code from strings like "DEL", "HND", or "Haneda (HND)". */
 export function toIataCode(value?: string | null): string | undefined {
@@ -267,11 +130,7 @@ const cleanPlace = (value?: string | null): string =>
 const samePlace = (a: string, b: string): boolean =>
   a.toLowerCase().replace(/[^a-z0-9]/g, '') === b.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-const resolveStayRange = (
-  travelDates?: string | null,
-  nights?: number | null
-): TravelDateRange => {
-  const range = parseTravelDates(travelDates);
+const resolveStayRange = (range: TravelDateRange, nights?: number | null): TravelDateRange => {
   if (range.checkIn && !range.checkOut && nights && nights > 0) {
     return { ...range, checkOut: addDays(range.checkIn, nights) };
   }
@@ -332,7 +191,10 @@ export function buildFlightBookingLinks(input: FlightBookingInput): BookingLink[
   const fromCode = toIataCode(departureAirport) || codes[0];
   const toCode = toIataCode(arrivalAirport) || codes[1];
 
-  const dateText = (input.travelDates || '').trim();
+  const range = resolveDateRange(input);
+  const dateText =
+    (input.travelDates || '').trim() ||
+    [range.checkIn, range.checkOut].filter(Boolean).join(' to ');
   const query = `flights from ${fromCode || fromPlace} to ${toCode || toPlace}${
     dateText ? ` ${dateText}` : ''
   }`;
@@ -346,7 +208,6 @@ export function buildFlightBookingLinks(input: FlightBookingInput): BookingLink[
     },
   ];
 
-  const range = parseTravelDates(input.travelDates);
   if (fromCode && toCode) {
     links.push({
       id: 'skyscanner',
@@ -371,7 +232,7 @@ export function buildHotelBookingLinks(input: HotelBookingInput): BookingLink[] 
   if (!destination) return [];
 
   const hotelName = cleanPlace(input.hotelName);
-  const range = resolveStayRange(input.travelDates, input.nights);
+  const range = resolveStayRange(resolveDateRange(input), input.nights);
   const adults = Math.max(1, input.adults ?? 2);
   const searchTerm = hotelName ? `${hotelName}, ${destination}` : destination;
 
@@ -446,10 +307,14 @@ export function buildPlanBookingLinks(plan: ParsedTripPlan): {
       fareRange: plan.flights.fareRange,
       airlines: plan.flights.airlines,
       travelDates: plan.travelDates,
+      travelStartDate: plan.travelStartDate,
+      travelEndDate: plan.travelEndDate,
     }),
     stays: buildHotelBookingLinks({
       destination: plan.destinationTitle,
       travelDates: plan.travelDates,
+      travelStartDate: plan.travelStartDate,
+      travelEndDate: plan.travelEndDate,
       nights: nightsFromPlan(plan),
     }),
   };
@@ -458,7 +323,10 @@ export function buildPlanBookingLinks(plan: ParsedTripPlan): {
 /** Convenience wrapper for the transit card, which already has parsed flights. */
 export function buildFlightLinksForPlan(
   flights: ParsedFlightInfo,
-  plan: Pick<ParsedTripPlan, 'origin' | 'destinationTitle' | 'travelDates'>
+  plan: Pick<
+    ParsedTripPlan,
+    'origin' | 'destinationTitle' | 'travelDates' | 'travelStartDate' | 'travelEndDate'
+  >
 ): BookingLink[] {
   return buildFlightBookingLinks({
     origin: flights.origin || plan.origin,
@@ -471,5 +339,7 @@ export function buildFlightLinksForPlan(
     fareRange: flights.fareRange,
     airlines: flights.airlines,
     travelDates: plan.travelDates,
+    travelStartDate: plan.travelStartDate,
+    travelEndDate: plan.travelEndDate,
   });
 }

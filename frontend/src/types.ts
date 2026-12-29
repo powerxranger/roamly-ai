@@ -70,6 +70,8 @@ export interface TravelPlanPayload {
   destination_title: string;
   origin?: string;
   travel_dates?: string;
+  travel_start_date?: string | null;
+  travel_end_date?: string | null;
   duration_days?: number;
   duration_label: string;
   currency_code?: string;
@@ -98,6 +100,7 @@ export interface TravelPlanPayload {
     train_option?: TransitOptionPayload;
     road_option?: TransitOptionPayload;
     season_tips?: string;
+    source?: string | null;
   };
   hotels: {
     name: string;
@@ -108,6 +111,7 @@ export interface TravelPlanPayload {
     location?: string;
     amenities?: string[];
     description: string;
+    source?: string | null;
   }[];
   itinerary_days: {
     day_number: number;
@@ -170,6 +174,7 @@ export interface TravelSuccessResponse {
   followup_suggestions?: string[];
   image_query?: string | null;
   image_kind?: ImageKind | null;
+  source?: string | null;
   llm_calls: number;
   usage?: TravelUsage;
 }
@@ -275,6 +280,7 @@ export interface ParsedFlightInfo {
   trainOption?: ParsedTransitOption;
   roadOption?: ParsedTransitOption;
   seasonTips?: string;
+  source?: string;
   rawText: string;
 }
 
@@ -287,6 +293,7 @@ export interface ParsedHotelItem {
   location?: string;
   amenities?: string[];
   description: string;
+  source?: string;
 }
 
 export interface ParsedItineraryDay {
@@ -364,6 +371,8 @@ export interface ParsedTripPlan {
   destinationTitle: string;
   origin?: string;
   travelDates?: string;
+  travelStartDate?: string;
+  travelEndDate?: string;
   durationDays?: number;
   durationLabel: string;
   currencyCode?: string;

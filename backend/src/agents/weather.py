@@ -97,6 +97,30 @@ def _timeline_is_concrete(timeline: str, precision: str | None) -> bool:
     return _has_concrete_timeline(timeline)
 
 
+def _iso_date(value: Any) -> str | None:
+    """Return a normalized YYYY-MM-DD date string, or None when invalid/absent."""
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(str(value).strip()).isoformat()
+    except ValueError:
+        return None
+
+
+def _forecast_covers_window(
+    start: str | None, end: str | None, forecast_dates: list[str]
+) -> bool:
+    """True when a concrete structured trip window overlaps the forecast window."""
+    trip_start = _iso_date(start) or _iso_date(end)
+    trip_end = _iso_date(end) or trip_start
+    if not trip_start or not trip_end:
+        return False
+    forecast = [parsed for day in forecast_dates if (parsed := _iso_date(day))]
+    if not forecast:
+        return False
+    return trip_start <= max(forecast) and trip_end >= min(forecast)
+
+
 def _forecast_covers_timeline(timeline: str, forecast_dates: list[str]) -> bool:
     """Return True only when the trip timeline falls inside the live forecast window.
 
@@ -218,7 +242,15 @@ async def check_weather(state: TripState):
     precision = intent.get("timeline_precision")
     if not isinstance(precision, str):
         precision = None
+    window_start = _iso_date(
+        intent.get("travel_start_date") or state.get("travel_start_date")
+    )
+    window_end = _iso_date(
+        intent.get("travel_end_date") or state.get("travel_end_date")
+    )
     timeline = raw_timeline if _timeline_is_concrete(raw_timeline, precision) else ""
+    if not timeline and (window_start or window_end):
+        timeline = " to ".join(day for day in (window_start, window_end) if day)
     weather_data = ""
     weather_source = ""
     data_note = ""
@@ -242,7 +274,12 @@ async def check_weather(state: TripState):
         if isinstance(item, dict) and item.get("date")
     ]
 
-    if daily_items and _forecast_covers_timeline(timeline, forecast_dates):
+    covers_forecast = (
+        _forecast_covers_window(window_start, window_end, forecast_dates)
+        if (window_start or window_end)
+        else _forecast_covers_timeline(timeline, forecast_dates)
+    )
+    if daily_items and covers_forecast:
         day_lines = []
         for d in daily_items:
             if isinstance(d, dict):
