@@ -16,6 +16,7 @@ interface HotelDeckProps {
   destination: string;
   travelDates?: string;
   nights?: number;
+  stayChoice?: string;
 }
 
 export const HotelDeck: React.FC<HotelDeckProps> = ({
@@ -23,7 +24,11 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
   destination,
   travelDates,
   nights,
+  stayChoice,
 }) => {
+  const choice = (stayChoice || '').trim().toLowerCase();
+  const isChosen = (hotel: ParsedHotelItem) =>
+    Boolean(choice && hotel.name.trim().toLowerCase() === choice);
   const allStayLinks = React.useMemo(
     () => buildHotelBookingLinks({ destination, travelDates, nights }),
     [destination, travelDates, nights]
@@ -67,7 +72,7 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
   const renderHotelCard = (
     hotel: ParsedHotelItem,
     index: number,
-    { wide = false, neutralBadge = false }: { wide?: boolean; neutralBadge?: boolean } = {}
+    { wide = false, neutralBadge = false, chosen = false }: { wide?: boolean; neutralBadge?: boolean; chosen?: boolean } = {}
   ) => (
     <div
       key={`${hotel.city || ''}-${hotel.name}-${index}`}
@@ -79,7 +84,16 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
     >
       <div className={wide ? 'min-w-0 flex-1' : ''}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          {neutralBadge ? getTierBadge('Recommended', 'Our pick') : getTierBadge(hotel.tier)}
+          {chosen ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-forest/25 bg-forest/10 px-3 py-1 text-xs font-semibold text-forest">
+              <CheckCircle className="h-3 w-3 text-forest" />
+              <span>Budgeted pick</span>
+            </span>
+          ) : neutralBadge ? (
+            getTierBadge('Recommended', 'Our pick')
+          ) : (
+            getTierBadge(hotel.tier)
+          )}
           {hotel.priceRange && (
             <span className="break-anywhere rounded-lg border border-forest/20 bg-forest/10 px-2.5 py-1 text-xs font-semibold text-forest">
               {hotel.priceRange}
@@ -216,10 +230,12 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
           ))}
         </div>
       ) : hotels.length === 1 ? (
-        renderHotelCard(hotels[0], 0, { wide: true })
+        renderHotelCard(hotels[0], 0, { wide: true, chosen: isChosen(hotels[0]) })
       ) : (
         <div className={gridClassFor(hotels.length)}>
-          {hotels.map((hotel, index) => renderHotelCard(hotel, index))}
+          {hotels.map((hotel, index) =>
+            renderHotelCard(hotel, index, { chosen: isChosen(hotel) })
+          )}
         </div>
       )}
     </div>

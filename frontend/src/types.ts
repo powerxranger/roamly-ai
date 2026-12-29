@@ -60,12 +60,24 @@ export interface EssentialsPayload {
   researched_on?: string;
 }
 
+export interface BudgetItemPayload {
+  category: string;
+  label: string;
+  amount: number;
+}
+
 export interface TravelPlanPayload {
   destination_title: string;
   origin?: string;
   travel_dates?: string;
+  duration_days?: number;
   duration_label: string;
+  currency_code?: string;
   estimated_budget?: string;
+  budget_scope?: 'total' | 'per_person';
+  budget_basis?: string;
+  stay_choice?: string;
+  budget_items?: BudgetItemPayload[];
   overview_summary: string;
   flights: {
     origin?: string;
@@ -342,12 +354,24 @@ export interface ParsedEssentials {
   researchedOn?: string;
 }
 
+export interface ParsedBudgetItem {
+  category: string;
+  label: string;
+  amount: number;
+}
+
 export interface ParsedTripPlan {
   destinationTitle: string;
   origin?: string;
   travelDates?: string;
+  durationDays?: number;
   durationLabel: string;
+  currencyCode?: string;
   estimatedBudget?: string;
+  budgetScope?: 'total' | 'per_person';
+  budgetBasis?: string;
+  stayChoice?: string;
+  budgetItems: ParsedBudgetItem[];
   overviewSummary: string;
   flights: ParsedFlightInfo;
   hotels: ParsedHotelItem[];
