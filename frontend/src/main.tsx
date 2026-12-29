@@ -5,10 +5,18 @@ import { SharedTripPage } from './components/SharedTripPage'
 import './index.css'
 
 const shareMatch = window.location.pathname.match(/^\/share\/([^/]+)\/?$/)
-const sharedToken = shareMatch ? decodeURIComponent(shareMatch[1]) : null
+let sharedToken: string | null = null
+if (shareMatch) {
+  try {
+    sharedToken = decodeURIComponent(shareMatch[1])
+  } catch {
+    // Malformed percent-encoding should render the unavailable state, not crash.
+    sharedToken = ''
+  }
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    {sharedToken ? <SharedTripPage token={sharedToken} /> : <App />}
+    {sharedToken !== null ? <SharedTripPage token={sharedToken} /> : <App />}
   </React.StrictMode>,
 )

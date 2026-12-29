@@ -39,6 +39,7 @@ const SharedHeader: React.FC = () => (
 export const SharedTripPage: React.FC<SharedTripPageProps> = ({ token }) => {
   const [trip, setTrip] = useState<SharedTrip | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
+  const [retryNonce, setRetryNonce] = useState(0);
   const heroImage = useDestinationImage(
     trip?.plan?.destination_title || trip?.destination
   );
@@ -47,6 +48,11 @@ export const SharedTripPage: React.FC<SharedTripPageProps> = ({ token }) => {
     let cancelled = false;
     setState('loading');
     setTrip(null);
+    if (!token) {
+      setState('missing');
+      document.title = 'Shared itinerary unavailable — Roamly';
+      return;
+    }
 
     getSharedTrip(token)
       .then((shared) => {
@@ -70,7 +76,7 @@ export const SharedTripPage: React.FC<SharedTripPageProps> = ({ token }) => {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, retryNonce]);
 
   if (state === 'loading') {
     return (
@@ -86,22 +92,38 @@ export const SharedTripPage: React.FC<SharedTripPageProps> = ({ token }) => {
   }
 
   if (!trip || state !== 'ready') {
+    const isTransientError = state === 'error';
     return (
       <div className="min-h-screen bg-paper text-ink print:bg-white">
         <SharedHeader />
         <main className="mx-auto max-w-xl px-4 py-24 text-center sm:px-6 print:hidden">
           <h1 className="font-display text-3xl font-semibold text-ink">
-            This itinerary isn&apos;t available
+            {isTransientError
+              ? "We couldn't load this itinerary"
+              : "This itinerary isn't available"}
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-muted">
-            The link may have been removed, or sharing was turned off.
+            {isTransientError
+              ? 'The server may be waking up or your connection dropped. Your link is probably fine — try again in a moment.'
+              : 'The link may have been removed, or sharing was turned off.'}
           </p>
-          <a
-            href="/"
-            className="mt-6 inline-flex rounded-full border border-terracotta bg-terracotta px-5 py-2.5 text-xs font-semibold text-cream transition hover:bg-[#8F371A]"
-          >
-            Go to Roamly
-          </a>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            {isTransientError && (
+              <button
+                type="button"
+                onClick={() => setRetryNonce((nonce) => nonce + 1)}
+                className="inline-flex rounded-full border border-terracotta bg-terracotta px-5 py-2.5 text-xs font-semibold text-cream transition hover:bg-[#8F371A]"
+              >
+                Try again
+              </button>
+            )}
+            <a
+              href="/"
+              className="inline-flex rounded-full border border-line bg-cream px-5 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/40 hover:text-terracotta"
+            >
+              Go to Roamly
+            </a>
+          </div>
         </main>
       </div>
     );
@@ -109,7 +131,7 @@ export const SharedTripPage: React.FC<SharedTripPageProps> = ({ token }) => {
 
   const data: TravelSuccessResponse = {
     success: true,
-    thread_id: trip.thread_id,
+    thread_id: trip.thread_id || '',
     response_type: 'plan',
     answer: trip.answer || '',
     plan: trip.plan,

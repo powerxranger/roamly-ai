@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('./api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./api')>();
+  return {
+    ...actual,
+    checkHealth: vi.fn(),
+    ensureGuestToken: vi.fn().mockResolvedValue('guest-token'),
+    getTrip: vi.fn(),
+    planTravelStream: vi.fn(),
+    listShareLinks: vi.fn().mockResolvedValue([]),
+    createShareLink: vi.fn(),
+    revokeShareLink: vi.fn(),
+    revokeAllShareLinks: vi.fn(),
+    listTrips: vi.fn().mockResolvedValue([]),
+    deleteTrip: vi.fn(),
+    getDestinationImage: vi.fn().mockResolvedValue(null),
+  };
+});
+
+import App from './App';
+import { ApiError, checkHealth, getTrip } from './api';
+
+const mockedHealth = vi.mocked(checkHealth);
+const mockedGetTrip = vi.mocked(getTrip);
+
+const plan = {
+  destination_title: 'Tokyo',
+  duration_label: '3 Days',
+  overview_summary: 'Temples and food.',
+  flights: {},
+  hotels: [],
+  itinerary_days: [],
+  weather: { packing_list: [] },
+  recommendations: [],
+};
+
+const trip = {
+  thread_id: 'saved-thread',
+  title: 'Tokyo',
+  destination: 'Tokyo',
+  origin: 'Delhi',
+  status: 'completed',
+  created_at: '2026-12-01T00:00:00Z',
+  updated_at: '2026-12-01T00:00:00Z',
+  plan,
+  messages: [
+    { role: 'user' as const, content: 'Plan Tokyo', ts: '2026-12-01T00:00:00Z' },
+    {
+      role: 'assistant' as const,
+      content: 'Here is your plan.',
+      ts: '2026-12-01T00:00:01Z',
+      response_type: 'plan' as const,
+      plan,
+      llm_calls: 2,
+    },
+  ],
+};
+
+describe('App restore flow', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    Element.prototype.scrollIntoView = vi.fn();
+    mockedHealth.mockResolvedValue({
+      status: 'ok',
+      message: 'ok',
+      ready: true,
+    } as never);
+  });
+
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  it('retries a failed initial restore instead of staying stuck forever', async () => {
+    localStorage.setItem('roamly_thread_id', 'saved-thread');
+    mockedGetTrip
+      .mockRejectedValueOnce(new ApiError('Temporary failure', 502))
+      .mockResolvedValue(trip as never);
+
+    render(<App />);
+
+    await waitFor(() => expect(mockedGetTrip).toHaveBeenCalledTimes(2), {
+      timeout: 3000,
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(/restoring your trip/i)).toBeNull();
+      expect(screen.getAllByText(/Tokyo/).length).toBeGreaterThan(0);
+    });
+  });
+
+  it('returns to the landing view when the stored trip no longer exists', async () => {
+    localStorage.setItem('roamly_thread_id', 'missing-thread');
+    mockedGetTrip.mockRejectedValueOnce(new ApiError('Trip not found.', 404));
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: /travel, thoughtfully/i })
+      ).toBeTruthy();
+      expect(localStorage.getItem('roamly_thread_id')).toBeNull();
+    });
+  });
+});

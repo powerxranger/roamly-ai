@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ChevronDown,
   ChevronUp,
+  Bus,
   Car,
   Train,
   Route,
@@ -48,10 +49,27 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
     [flights, destination, travelDates, travelStartDate, travelEndDate]
   );
 
-  // Ground-only route (road/drive or train without flight duration)
-  const isGroundOnly = (flights.primaryMode === 'Road / Drive' ||
-    flights.primaryMode === 'Road' ||
-    flights.primaryMode === 'Train') && !flights.duration;
+  const primaryMode = flights.primaryMode || '';
+  const isTrainPrimary = primaryMode === 'Train';
+  const isRoadPrimary = primaryMode === 'Road / Drive' || primaryMode === 'Road';
+  const isLocalTransit = primaryMode === 'Local Transit' || primaryMode === 'Bus';
+
+  // Fare value and label must come from the same primary mode.
+  const primaryFare = isTrainPrimary
+    ? flights.trainOption?.fareRange || flights.fareRange
+    : isRoadPrimary
+      ? flights.roadOption?.fareRange
+      : isLocalTransit
+        ? undefined
+        : flights.fareRange;
+  const primaryFareLabel = isTrainPrimary
+    ? 'Est. train fare'
+    : isRoadPrimary
+      ? 'Est. road cost'
+      : 'Est. roundtrip airfare';
+
+  // Ground-only route (road/drive, train, or local transit without flight duration)
+  const isGroundOnly = (isRoadPrimary || isTrainPrimary || isLocalTransit) && !flights.duration;
 
   // Multi-modal transit applies ONLY when a genuine flight connects two distinct airports
   const hasDistinctAirports = Boolean(
@@ -88,10 +106,12 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-6">
           <div className="flex min-w-0 items-center gap-3">
             <div className="shrink-0 rounded-full border border-terracotta/20 bg-terracotta/10 p-3 text-terracotta">
-              {flights.primaryMode === 'Train' ? (
+              {isTrainPrimary ? (
                 <Train className="h-6 w-6" />
-              ) : flights.primaryMode === 'Road / Drive' || flights.primaryMode === 'Road' ? (
+              ) : isRoadPrimary ? (
                 <Car className="h-6 w-6" />
+              ) : isLocalTransit ? (
+                <Bus className="h-6 w-6" />
               ) : (
                 <Plane className="h-6 w-6" />
               )}
@@ -106,15 +126,13 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
             </div>
           </div>
 
-          {(flights.fareRange || flights.trainOption?.fareRange) && (
+          {primaryFare && (
             <div className="w-full rounded-2xl border border-forest/20 bg-forest/10 px-4 py-2.5 sm:w-auto sm:text-right">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-forest">
-                {flights.primaryMode === 'Train' ? 'Est. train fare' : (flights.primaryMode === 'Road / Drive' ? 'Est. road cost' : 'Est. roundtrip airfare')}
+                {primaryFareLabel}
               </div>
               <div className="break-anywhere text-lg font-semibold text-forest">
-                {flights.primaryMode === 'Train'
-                  ? (flights.trainOption?.fareRange || flights.fareRange)
-                  : (flights.fareRange || flights.roadOption?.fareRange)}
+                {primaryFare}
               </div>
             </div>
           )}
@@ -336,13 +354,15 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
             <div className="mt-1 break-anywhere text-xs text-muted">
               {isMultiModal && flights.departureAirport
                 ? `Via ${flights.departureAirport}`
-                : flights.primaryMode === 'Train' && flights.trainOption?.terminals?.[0]
+                : isTrainPrimary && flights.trainOption?.terminals?.[0]
                   ? `Station: ${flights.trainOption.terminals[0]}`
-                  : (flights.primaryMode === 'Road / Drive' || flights.primaryMode === 'Road') && flights.roadOption?.operators?.[0]
+                  : isRoadPrimary && flights.roadOption?.operators?.[0]
                     ? `Corridor: ${flights.roadOption.operators[0]}`
-                    : flights.departureAirport && !isGroundOnly
-                      ? `Airport: ${flights.departureAirport}`
-                      : (flights.origin ? 'Departure gateway' : 'Origin location')}
+                    : isLocalTransit
+                      ? 'Local transit'
+                      : flights.departureAirport && !isGroundOnly
+                        ? `Airport: ${flights.departureAirport}`
+                        : (flights.origin ? 'Departure gateway' : 'Origin location')}
             </div>
           </div>
 
@@ -364,10 +384,12 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
               <div className="h-2 w-2 shrink-0 rounded-full bg-terracotta" />
               <div className="relative flex flex-1 items-center">
                 <div className="w-full border-t-2 border-dashed border-line" />
-                {flights.primaryMode === 'Train' ? (
+                {isTrainPrimary ? (
                   <Train className="absolute left-1/2 h-4 w-4 -translate-x-1/2 text-[#8A5A00]" />
-                ) : flights.primaryMode === 'Road / Drive' || flights.primaryMode === 'Road' ? (
+                ) : isRoadPrimary ? (
                   <Car className="absolute left-1/2 h-4 w-4 -translate-x-1/2 text-forest" />
+                ) : isLocalTransit ? (
+                  <Bus className="absolute left-1/2 h-4 w-4 -translate-x-1/2 text-forest" />
                 ) : (
                   <Plane className="absolute left-1/2 h-4 w-4 -translate-x-1/2 rotate-90 text-terracotta" />
                 )}
@@ -386,13 +408,15 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
             <div className="mt-1 break-anywhere text-xs text-muted">
               {isMultiModal && flights.arrivalAirport
                 ? `Via ${flights.arrivalAirport}`
-                : flights.primaryMode === 'Train' && flights.trainOption?.terminals?.[1]
+                : isTrainPrimary && flights.trainOption?.terminals?.[1]
                   ? `Station: ${flights.trainOption.terminals[1]}`
-                  : (flights.primaryMode === 'Road / Drive' || flights.primaryMode === 'Road')
+                  : isRoadPrimary
                     ? 'Direct road arrival'
-                    : flights.arrivalAirport && !isGroundOnly
-                      ? `Airport: ${flights.arrivalAirport}`
-                      : 'Arrival gateway'}
+                    : isLocalTransit
+                      ? 'Local arrival'
+                      : flights.arrivalAirport && !isGroundOnly
+                        ? `Airport: ${flights.arrivalAirport}`
+                        : 'Arrival gateway'}
             </div>
           </div>
         </div>

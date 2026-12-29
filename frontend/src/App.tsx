@@ -43,6 +43,11 @@ export const App: React.FC = () => {
   const [isOnline, setIsOnline] = useState<boolean | null>(null);
   const [progress, setProgress] = useState(createInitialProgress);
   const [error, setError] = useState<string | null>(null);
+  const [tripLoadError, setTripLoadError] = useState<{
+    message: string;
+    threadId: string;
+  } | null>(null);
+  const [printMessageId, setPrintMessageId] = useState<string | null>(null);
   const [threadId, setThreadId] = useState<string | null>(() => {
     try {
       return localStorage.getItem(THREAD_STORAGE_KEY);
@@ -63,6 +68,8 @@ export const App: React.FC = () => {
   const shouldFocusInputRef = useRef(false);
   const hydratedRef = useRef(false);
   const hydrationFailedRef = useRef(false);
+  const hydratingRef = useRef(threadId !== null);
+  const restoreFailuresRef = useRef(0);
   // Invalidates an in-flight trip fetch if the user resets or opens another trip.
   const tripLoadSeqRef = useRef(0);
   const activeRequestRef = useRef<AbortController | null>(null);
@@ -86,9 +93,17 @@ export const App: React.FC = () => {
   const pipelineVisible = isProcessing && showsPipeline(progress.phase);
 
   const printPreview = React.useMemo(() => {
-    const assistant = [...messages].reverse().find(
-      (message) => message.role === 'assistant' && message.data?.plan
+    const candidates = messages.filter(
+      (message) =>
+        message.role === 'assistant' &&
+        message.data &&
+        message.data.response_type !== 'conversation' &&
+        Boolean(message.data.plan)
     );
+    const assistant =
+      (printMessageId
+        ? candidates.find((message) => message.id === printMessageId)
+        : undefined) || candidates[candidates.length - 1];
     if (!assistant?.data) return null;
 
     const index = messages.indexOf(assistant);
@@ -100,7 +115,7 @@ export const App: React.FC = () => {
       plan: parseTripResponse(queryForPlan, assistant.data, baseQuery),
       data: assistant.data,
     };
-  }, [messages]);
+  }, [messages, printMessageId]);
 
   // Each visual subject is shown once per thread. Plans own their destination
   // photo; conversational answers own a new food, landmark, market, or hotel
@@ -113,7 +128,10 @@ export const App: React.FC = () => {
   // Reopen a saved trip, restoring the full transcript rather than one turn.
   // Resolves true when this load is still the latest one and handled the
   // result, false when a newer load or a reset superseded it.
-  const loadTrip = React.useCallback(async (tripThreadId: string): Promise<boolean> => {
+  const loadTrip = React.useCallback(async (
+    tripThreadId: string,
+    options: { initial?: boolean } = {}
+  ): Promise<boolean> => {
     // Opening another trip replaces the current conversation, so drop any
     // request still streaming into it.
     cancelActiveRequest();
@@ -161,6 +179,10 @@ export const App: React.FC = () => {
           Boolean(turn.image_query) &&
           Boolean(turn.image_kind) &&
           turn.image_kind !== 'none';
+        const hasConversationExtras =
+          !plan &&
+          (Boolean(turn.source) ||
+            Boolean(turn.followup_suggestions && turn.followup_suggestions.length > 0));
 
         const data: TravelSuccessResponse | undefined = plan
           ? {
@@ -172,12 +194,14 @@ export const App: React.FC = () => {
               destination: plan.destination_title || trip.destination,
               flight_results: '',
               itinerary: '',
-              followup_suggestions: plan.followup_suggestions || [],
+              followup_suggestions:
+                turn.followup_suggestions || plan.followup_suggestions || [],
               image_query: turn.image_query,
               image_kind: turn.image_kind,
+              source: turn.source || null,
               llm_calls: turn.llm_calls ?? trip.llm_calls ?? 0,
             }
-          : hasConversationImage
+          : hasConversationImage || hasConversationExtras
           ? {
               success: true,
               thread_id: trip.thread_id,
@@ -186,9 +210,10 @@ export const App: React.FC = () => {
               destination: trip.destination,
               flight_results: '',
               itinerary: '',
-              followup_suggestions: [],
+              followup_suggestions: turn.followup_suggestions || [],
               image_query: turn.image_query,
               image_kind: turn.image_kind,
+              source: turn.source || null,
               llm_calls: turn.llm_calls ?? trip.llm_calls ?? 0,
             }
           : undefined;
@@ -205,20 +230,48 @@ export const App: React.FC = () => {
       setThreadId(trip.thread_id);
       setMessages(restoredMessages);
       setError(null);
+      setTripLoadError(null);
       setIsTripsOpen(false);
       setIsRestoring(false);
+      hydratingRef.current = false;
+      hydrationFailedRef.current = false;
+      restoreFailuresRef.current = 0;
       return true;
     } catch (err) {
       if (loadSeq !== tripLoadSeqRef.current) return false;
       // A stored thread may not have a saved plan (e.g. a chat-only reply).
       if (err instanceof ApiError && err.status === 404) {
-        setThreadId(null);
-        setIsRestoring(false);
-        return true;
+        if (options.initial) {
+          setThreadId(null);
+          setMessages([]);
+          setError(null);
+          setIsRestoring(false);
+          hydratingRef.current = false;
+          restoreFailuresRef.current = 0;
+          return true;
+        }
+        throw err;
       }
       throw err;
     }
   }, [cancelActiveRequest]);
+
+  const recordRestoreFailure = React.useCallback((failedThreadId: string) => {
+    restoreFailuresRef.current += 1;
+    if (restoreFailuresRef.current >= 3) {
+      hydrationFailedRef.current = false;
+      hydratingRef.current = false;
+      setIsRestoring(false);
+      setTripLoadError({
+        threadId: failedThreadId,
+        message:
+          'Could not restore your last trip. Check your connection and try again.',
+      });
+      return;
+    }
+    hydrationFailedRef.current = true;
+    setHealthNonce((nonce) => nonce + 1);
+  }, []);
 
   // Keep the active thread id across refreshes so a reload can resume it.
   useEffect(() => {
@@ -239,34 +292,20 @@ export const App: React.FC = () => {
     hydratedRef.current = true;
 
     if (threadId) {
-      hydrationFailedRef.current = true;
+      hydrationFailedRef.current = false;
+      hydratingRef.current = true;
+      restoreFailuresRef.current = 0;
       setIsRestoring(true);
-      void loadTrip(threadId)
-        .then((current) => {
-          if (current) hydrationFailedRef.current = false;
-        })
-        .catch(() => {
-          // Retried once health confirms the backend is awake.
-        });
+      const initialThreadId = threadId;
+      void loadTrip(initialThreadId, { initial: true }).catch(() => {
+        // The health poll retries the restore with backoff.
+        recordRestoreFailure(initialThreadId);
+      });
     } else {
       setIsRestoring(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // A returning visitor may load the page while the backend is cold-starting.
-  // Restore their saved trip as soon as health confirms the API is reachable.
-  useEffect(() => {
-    if (isOnline !== true || !hydrationFailedRef.current || !threadId) return;
-    hydrationFailedRef.current = false;
-    void loadTrip(threadId)
-      .then((current) => {
-        if (current) hydrationFailedRef.current = false;
-      })
-      .catch(() => {
-        hydrationFailedRef.current = true;
-      });
-  }, [isOnline, threadId, loadTrip]);
 
   const checkBackend = React.useCallback(async (): Promise<boolean> => {
     try {
@@ -295,10 +334,22 @@ export const App: React.FC = () => {
       if (cancelled || inFlight) return;
       inFlight = true;
       const ready = await checkBackend();
+      if (!cancelled && ready && hydrationFailedRef.current && threadId) {
+        hydrationFailedRef.current = false;
+        try {
+          await loadTrip(threadId, { initial: hydratingRef.current });
+        } catch {
+          recordRestoreFailure(threadId);
+        }
+      }
       inFlight = false;
       if (cancelled) return;
 
-      delay = ready ? 60000 : Math.min(delay * 2, 5000);
+      delay = ready
+        ? hydrationFailedRef.current
+          ? 3000
+          : 60000
+        : Math.min(delay * 2, 5000);
       timer = window.setTimeout(poll, delay);
     };
 
@@ -317,7 +368,7 @@ export const App: React.FC = () => {
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [checkBackend, healthNonce]);
+  }, [checkBackend, healthNonce, threadId, loadTrip, recordRestoreFailure]);
 
   // Mint the guest profile only once the API is up, so the first send does
   // not spend extra seconds on cold-start failures.
@@ -351,9 +402,13 @@ export const App: React.FC = () => {
     // user has chosen to start fresh.
     tripLoadSeqRef.current += 1;
     hydrationFailedRef.current = false;
+    hydratingRef.current = false;
+    restoreFailuresRef.current = 0;
     setIsRestoring(false);
     setMessages([]);
     setError(null);
+    setTripLoadError(null);
+    setPrintMessageId(null);
     setQuery('');
     setThreadId(null);
     setProgress(createInitialProgress());
@@ -502,10 +557,15 @@ export const App: React.FC = () => {
         onClose={() => setIsTripsOpen(false)}
         onTripDeleted={handleTripDeleted}
         onSelectTrip={(id) => {
+          setTripLoadError(null);
           void loadTrip(id).catch((err) => {
-            setError(
-              err instanceof ApiError ? err.message : 'Could not open that saved trip.'
-            );
+            setTripLoadError({
+              threadId: id,
+              message:
+                err instanceof ApiError
+                  ? err.message
+                  : 'Could not open that saved trip. Please try again.',
+            });
           });
         }}
       />
@@ -520,6 +580,50 @@ export const App: React.FC = () => {
           hasStarted ? 'py-6 sm:py-8 pb-36' : 'flex flex-col items-center justify-center min-h-[calc(100vh-5rem)] py-12'
         }`}
       >
+
+        {tripLoadError && (
+          <div
+            role="alert"
+            className="mx-auto mb-6 flex max-w-3xl items-start gap-3 rounded-2xl border border-terracotta/30 bg-terracotta/[0.06] p-4 text-ink shadow-paper"
+          >
+            <ShieldAlert className="mt-0.5 h-5 w-5 flex-shrink-0 text-terracotta" />
+            <div className="flex-1 text-xs sm:text-sm">
+              <div className="font-display text-base font-semibold text-terracotta">
+                Couldn&apos;t open that trip
+              </div>
+              <p className="mt-0.5 leading-relaxed text-muted">{tripLoadError.message}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const failedId = tripLoadError.threadId;
+                    setTripLoadError(null);
+                    void loadTrip(failedId).catch((err) => {
+                      setTripLoadError({
+                        threadId: failedId,
+                        message:
+                          err instanceof ApiError
+                            ? err.message
+                            : 'Could not open that saved trip. Please try again.',
+                      });
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 py-1.5 text-xs font-semibold text-terracotta transition hover:bg-terracotta/15"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  <span>Try again</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTripLoadError(null)}
+                  className="rounded-full border border-line bg-cream px-3 py-1.5 text-xs font-semibold text-muted transition hover:text-ink"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ==================================================================== */}
         {/* SCENARIO A: INITIAL CENTERED HERO & INPUT (Clean, like ChatGPT/Perplexity) */}
@@ -714,6 +818,7 @@ export const App: React.FC = () => {
                     baseQuery={initialQuery}
                     timestamp={message.timestamp}
                     onSelectPrompt={(prompt) => handlePlanTrip(prompt)}
+                    onPrint={() => setPrintMessageId(message.id)}
                     image={messageImages.get(message.id)}
                   />
                 );

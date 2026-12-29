@@ -209,6 +209,7 @@ export interface StreamEvent {
   error?: string;
   status_code?: number;
   missing?: string[];
+  retry_after?: number;
 }
 
 export interface HealthResponse {
@@ -420,6 +421,8 @@ export interface StoredTurn {
   plan?: TravelPlanPayload | null;
   image_query?: string | null;
   image_kind?: ImageKind | null;
+  followup_suggestions?: string[];
+  source?: string | null;
 }
 
 export interface TripRecord extends TripSummary {
@@ -431,7 +434,7 @@ export interface TripRecord extends TripSummary {
 }
 
 export interface SharedTrip {
-  thread_id: string;
+  thread_id?: string;
   title: string;
   destination: string;
   origin?: string | null;

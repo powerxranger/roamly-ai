@@ -13,6 +13,7 @@ interface AssistantMessageCardProps {
   baseQuery: string;
   timestamp: Date;
   onSelectPrompt?: (prompt: string) => void;
+  onPrint?: () => void;
   image?: MessageImageAssignment;
 }
 
@@ -23,6 +24,7 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
   baseQuery,
   timestamp,
   onSelectPrompt,
+  onPrint,
   image,
 }) => {
   const formattedTime = timestamp.toLocaleTimeString([], {
@@ -68,6 +70,7 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
             query={query}
             baseQuery={baseQuery}
             onSelectPrompt={onSelectPrompt}
+            onPrint={onPrint}
             heroImage={heroImage}
           />
         </div>

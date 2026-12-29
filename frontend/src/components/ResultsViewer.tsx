@@ -35,6 +35,7 @@ interface ResultsViewerProps {
   query: string;
   baseQuery?: string;
   onSelectPrompt?: (prompt: string) => void;
+  onPrint?: () => void;
   shareEnabled?: boolean;
   heroImage?: DestinationImage | null;
 }
@@ -44,6 +45,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
   query,
   baseQuery,
   onSelectPrompt,
+  onPrint,
   shareEnabled = true,
   heroImage,
 }) => {
@@ -149,6 +151,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
         <TripHeader
           plan={parsedPlan}
           onShare={shareHandler}
+          onPrint={onPrint}
           onManageSharing={
             shareEnabled && data.thread_id && hasShareLinks
               ? () => setShareManagerOpen(true)
@@ -217,8 +220,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
         tabIndex={0}
         className="transition-all duration-300 print:hidden"
       >
-        {currentTab === 'overview' && (
-          <div className="space-y-5">
+        <div hidden={currentTab !== 'overview'} className="space-y-5">
             <TripOverview
               plan={parsedPlan}
               onOpenItinerary={
@@ -575,24 +577,23 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                 </div>
               </div>
             )}
-          </div>
-        )}
+        </div>
 
-        {currentTab === 'itinerary' && (
+        <div hidden={currentTab !== 'itinerary'}>
           <DailyTimeline
             days={parsedPlan.itineraryDays}
             rawText={data.itinerary}
           />
-        )}
+        </div>
 
-        {currentTab === 'essentials' && (
+        <div hidden={currentTab !== 'essentials'}>
           <EssentialsPanel
             essentials={parsedPlan.essentials}
             destination={parsedPlan.destinationTitle}
           />
-        )}
+        </div>
 
-        {currentTab === 'flights' && (
+        <div hidden={currentTab !== 'flights'}>
           <FlightBoard
             flights={parsedPlan.flights}
             destination={parsedPlan.destinationTitle}
@@ -600,24 +601,26 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
             travelStartDate={parsedPlan.travelStartDate}
             travelEndDate={parsedPlan.travelEndDate}
           />
-        )}
+        </div>
 
-        {currentTab === 'hotels' && (
+        <div hidden={currentTab !== 'hotels'}>
           <HotelDeck
             hotels={parsedPlan.hotels}
             destination={parsedPlan.destinationTitle}
             travelDates={parsedPlan.travelDates}
+            travelStartDate={parsedPlan.travelStartDate}
+            travelEndDate={parsedPlan.travelEndDate}
             nights={stayNights}
             stayChoice={parsedPlan.stayChoice}
           />
-        )}
+        </div>
 
-        {currentTab === 'weather' && (
+        <div hidden={currentTab !== 'weather'}>
           <WeatherWidget
             weather={parsedPlan.weather}
             destination={parsedPlan.destinationTitle}
           />
-        )}
+        </div>
       </div>
 
       {shareEnabled && data.thread_id && (

@@ -49,11 +49,16 @@ export function useModalA11y(isOpen: boolean, onClose: () => void) {
 
       const firstItem = items[0];
       const lastItem = items[items.length - 1];
+      const active = document.activeElement;
+      const inside = Boolean(active && panel.contains(active) && active !== panel);
 
-      if (event.shiftKey && document.activeElement === firstItem) {
+      if (!inside) {
+        event.preventDefault();
+        (event.shiftKey ? lastItem : firstItem).focus();
+      } else if (event.shiftKey && active === firstItem) {
         event.preventDefault();
         lastItem.focus();
-      } else if (!event.shiftKey && document.activeElement === lastItem) {
+      } else if (!event.shiftKey && active === lastItem) {
         event.preventDefault();
         firstItem.focus();
       }

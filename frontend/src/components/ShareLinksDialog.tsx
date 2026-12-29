@@ -87,8 +87,13 @@ export const ShareLinksDialog: React.FC<ShareLinksDialogProps> = ({
   };
 
   const handleCopy = async (link: SharedLinkSummary) => {
-    await copyToClipboard(buildShareUrl(link.token));
-    showCopied(link.token);
+    setError(null);
+    const copied = await copyToClipboard(buildShareUrl(link.token));
+    if (copied) {
+      showCopied(link.token);
+    } else {
+      setError('Copy was cancelled. Use the share URL again when ready.');
+    }
   };
 
   const handleRevoke = async (link: SharedLinkSummary) => {
