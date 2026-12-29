@@ -660,9 +660,12 @@ class QualityPromptGuardTests(unittest.TestCase):
         self.assertIn("never average across alternatives", ITINERARY_PROMPT)
         self.assertIn("structured budget fields", ITINERARY_PROMPT)
         self.assertIn("category 'stays'", ITINERARY_PROMPT)
-        self.assertIn("When a Traveler budget cap is provided", ITINERARY_PROMPT)
+        self.assertIn("Traveler budget cap in the Traveler Style & Refinement Context", ITINERARY_PROMPT)
         self.assertIn("stay_choice", ITINERARY_PROMPT)
         self.assertIn("the final day must actually drive back to the origin", ITINERARY_PROMPT)
+        self.assertIn("When Transit Context contains no verified return flight", ITINERARY_PROMPT)
+        self.assertIn("on a road-trip return day, the road-trip rules above govern", ITINERARY_PROMPT)
+        self.assertIn("use exactly those base cities, visiting order, and night counts as the source of truth", ITINERARY_PROMPT)
         self.assertIn("include the outbound driving overnight stops between the Trip Origin", HOTELS_PROMPT)
 
 

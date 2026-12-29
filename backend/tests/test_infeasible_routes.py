@@ -28,26 +28,25 @@ class InfeasibleRouteTests(unittest.TestCase):
             "'infeasible' when the requested trip is physically impossible or clearly unrealistic as asked",
             ROUTER_PROMPT,
         )
+        self.assertIn("car/bus/train across an ocean or between continents", ROUTER_PROMPT)
         self.assertIn(
-            "'only by car from India to Boston'",
-            ROUTER_PROMPT,
-        )
-        self.assertIn(
-            "follow-up like 'but I wanted to go only by car, no flights'",
+            "a follow-up insisting on a mode that cannot cover an established route",
             ROUTER_PROMPT,
         )
         self.assertIn(
             "For 'off_topic', 'needs_details', and 'infeasible': Set ALL needs_* flags",
             ROUTER_PROMPT,
         )
-        self.assertIn("For 'infeasible': Lead with the clear answer", ROUTER_PROMPT)
         self.assertIn("'by car', 'from car', 'drive', 'road only', 'no flights', and 'only train'", ROUTER_PROMPT)
         self.assertIn("A mode preference that is feasible for the route is NOT infeasible", ROUTER_PROMPT)
+        self.assertIn("Leave reply_message null.", ROUTER_PROMPT)
 
     def test_quick_reply_prompt_handles_impossible_request_fallback(self):
         self.assertIn("If the request is travel-related but physically impossible", QUICK_REPLY_PROMPT)
         self.assertIn("State clearly and kindly that it is not possible as asked", QUICK_REPLY_PROMPT)
         self.assertIn("Never pretend to plan the impossible request", QUICK_REPLY_PROMPT)
+        self.assertIn("offer 1 to 2 realistic alternatives", QUICK_REPLY_PROMPT)
+        self.assertIn("state a realistic minimum number of days", QUICK_REPLY_PROMPT)
 
     def test_intent_accepts_infeasible_type(self):
         intent = Intent(
@@ -114,7 +113,8 @@ class InfeasibleRouteTests(unittest.TestCase):
             "needs_itinerary",
         ):
             self.assertFalse(result["intent"][flag])
-        self.assertIn("can't drive from Bihar to Boston", result["intent"]["reply_message"])
+        # The router preserves the fields but defers the reply to quick_reply.
+        self.assertIsNone(result["intent"]["reply_message"])
         self.assertEqual(result["destination"], "Boston")
         self.assertEqual(result["origin"], "Bihar")
         prompt = llm.ainvoke.await_args.args[0][1].content

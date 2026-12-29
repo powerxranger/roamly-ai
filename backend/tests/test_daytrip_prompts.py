@@ -27,8 +27,7 @@ class DayTripAndTransferPromptTests(unittest.TestCase):
 
     def test_itinerary_prompt_requires_daytrip_timing_and_consistent_tips(self):
         self.assertIn("name the airport transfer from the city back to the airport", ITINERARY_PROMPT)
-        self.assertIn("state the return-flight timing", ITINERARY_PROMPT)
-        self.assertIn("book a flight departing after 21:00 from FCO", ITINERARY_PROMPT)
+        self.assertIn("state the return-flight timing with enough buffer after the excursion", ITINERARY_PROMPT)
         self.assertIn("if no suitably late flight exists, say an extra night is needed", ITINERARY_PROMPT)
         self.assertIn("Keep every tip consistent with the current itinerary", ITINERARY_PROMPT)
         self.assertIn(

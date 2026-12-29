@@ -55,10 +55,8 @@ class MissingOriginPolicyTests(unittest.TestCase):
         self.assertIs(result["intent"]["needs_hotels"], False)
         self.assertIs(result["intent"]["needs_weather"], False)
         self.assertIs(result["intent"]["needs_itinerary"], False)
-        reply = result["intent"]["reply_message"].lower()
-        self.assertIn("which city will you be traveling from", reply)
-        self.assertIn("tokyo & kyoto", reply)
-        self.assertIn("7-day", reply)
+        # The guard defers the question to quick_reply's LLM for a tailored reply.
+        self.assertIsNone(result["intent"]["reply_message"])
         # State is preserved for the follow-up turn.
         self.assertEqual(result["destination"], "Tokyo & Kyoto, Japan")
         self.assertEqual(result["origin"], "")
@@ -83,9 +81,7 @@ class MissingOriginPolicyTests(unittest.TestCase):
 
         self.assertEqual(result["intent"]["intent_type"], "needs_details")
         self.assertIsNone(result["intent"]["duration_days"])
-        reply = result["intent"]["reply_message"].lower()
-        self.assertIn("which city will you be traveling from", reply)
-        self.assertIn("how many days", reply)
+        self.assertIsNone(result["intent"]["reply_message"])
         self.assertEqual(result["destination"], "Paris")
 
     def test_origin_only_follow_up_starts_planning(self):
@@ -141,7 +137,7 @@ class MissingOriginPolicyTests(unittest.TestCase):
         self.assertEqual(result["origin"], "Boston (Local)")
         self.assertTrue(result["intent"]["needs_itinerary"])
 
-    def test_duration_only_clarification_message_is_unchanged(self):
+    def test_duration_only_clarification_defers_message_to_quick_reply(self):
         intent = Intent(
             intent_type="new_trip",
             destination="Paris",
@@ -162,8 +158,7 @@ class MissingOriginPolicyTests(unittest.TestCase):
             )
 
         self.assertEqual(result["intent"]["intent_type"], "needs_details")
-        self.assertIn("how many days", result["intent"]["reply_message"].lower())
-        self.assertIn("Paris", result["intent"]["reply_message"])
+        self.assertIsNone(result["intent"]["reply_message"])
         self.assertEqual(result["intent"]["origin"], "New York")
         self.assertIsNone(result["intent"]["duration_days"])
 

@@ -46,8 +46,8 @@ class RouterDurationPolicyTests(unittest.TestCase):
         self.assertIs(result["intent"]["needs_hotels"], False)
         self.assertIs(result["intent"]["needs_weather"], False)
         self.assertIs(result["intent"]["needs_itinerary"], False)
-        self.assertIn("how many days", result["intent"]["reply_message"].lower())
-        self.assertIn("Paris", result["intent"]["reply_message"])
+        # The guard defers the question to quick_reply's LLM for a tailored reply.
+        self.assertIsNone(result["intent"]["reply_message"])
         # Destination/origin/dates are preserved for the next turn.
         self.assertEqual(result["destination"], "Paris")
         self.assertEqual(result["origin"], "New York")

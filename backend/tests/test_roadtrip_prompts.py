@@ -2,7 +2,7 @@
 
 import unittest
 
-from src.agents.prompts import HOTELS_PROMPT, ITINERARY_PROMPT, ROUTER_PROMPT
+from src.agents.prompts import FLIGHTS_PROMPT, HOTELS_PROMPT, ITINERARY_PROMPT, ROUTER_PROMPT
 
 
 class RoadTripConsistencyPromptTests(unittest.TestCase):
@@ -11,15 +11,19 @@ class RoadTripConsistencyPromptTests(unittest.TestCase):
             "Use a city name for both fields, never a country or region",
             ROUTER_PROMPT,
         )
-        self.assertIn("'Reykjavik', not 'Iceland'", ROUTER_PROMPT)
+        self.assertIn("'Lisbon', not 'Portugal'", ROUTER_PROMPT)
 
     def test_hotels_narrow_overlong_road_trip_bases(self):
         self.assertIn(
-            "keep every stay inside the realistic regional route the itinerary can cover",
+            "Route scope check first: if the request names a full loop or ring route",
             HOTELS_PROMPT,
         )
         self.assertIn(
-            "never add distant bases from the rest of the loop (such as Akureyri)",
+            "an overlong loop stays inside the compact regional route the itinerary can cover",
+            HOTELS_PROMPT,
+        )
+        self.assertIn(
+            "never add far-side or northern bases from the rest of the loop",
             HOTELS_PROMPT,
         )
         self.assertIn(
@@ -28,20 +32,15 @@ class RoadTripConsistencyPromptTests(unittest.TestCase):
         )
 
     def test_itinerary_spreads_road_trip_return_drive_and_states_tradeoff(self):
+        self.assertIn("Road-trip return legs and overnight bases:", ITINERARY_PROMPT)
         self.assertIn(
-            "Road-trip return legs: for regional road-trip loops",
+            "use exactly those base cities, visiting order, and night counts as the source of truth",
             ITINERARY_PROMPT,
         )
+        self.assertIn("Do not add a new single-night base just to split a drive", ITINERARY_PROMPT)
+        self.assertIn("within about 3-4 hours of the departure hub", ITINERARY_PROMPT)
         self.assertIn(
-            "Do not add a new single-night base just to split the drive",
-            ITINERARY_PROMPT,
-        )
-        self.assertIn(
-            "for a 6-day Iceland trip this means staying as far as Vík and returning west in stages",
-            ITINERARY_PROMPT,
-        )
-        self.assertIn(
-            "the final night is at the hub or within about 1-2 hours of the departure airport",
+            "put the final night at the hub or within about 1-2 hours of the departure airport",
             ITINERARY_PROMPT,
         )
         self.assertIn("never a 3+ hour drive plus flight", ITINERARY_PROMPT)
@@ -49,24 +48,20 @@ class RoadTripConsistencyPromptTests(unittest.TestCase):
             "including how many extra days the full route would need",
             ITINERARY_PROMPT,
         )
-        self.assertIn(
-            "as far as Vík — or Jökulsárlón only if the return drive still fits within 3-4 hours per day",
-            ITINERARY_PROMPT,
-        )
+        self.assertIn("If a famous full loop needs more days than the trip length", ITINERARY_PROMPT)
 
-    def test_flights_prompt_does_not_promise_ring_road_on_short_trips(self):
-        from src.agents.prompts import FLIGHTS_PROMPT
-
+    def test_flights_prompt_does_not_promise_full_loop_on_short_trips(self):
         self.assertIn(
-            "Overlong loop names: if the traveler names a famous long loop that cannot fit the trip length",
+            "Overlong loop names: check whether a named full loop fits the trip length at about 3-4 hours of driving per day",
             FLIGHTS_PROMPT,
         )
-        self.assertIn("Never call it a 'Ring Road adventure' or promise the full loop", FLIGHTS_PROMPT)
-        self.assertIn("'Iceland's South Coast and Golden Circle'", FLIGHTS_PROMPT)
+        self.assertIn("If it needs more days than the trip has", FLIGHTS_PROMPT)
+        self.assertIn("Never call it by the full loop name or promise the full loop", FLIGHTS_PROMPT)
+        self.assertIn("mention how many days the full loop needs", FLIGHTS_PROMPT)
 
     def test_itinerary_reconciles_multiple_stays_lodging_total(self):
         self.assertIn(
-            "the stays line equals the sum over every listed stay of (nights × the midpoint of that stay's price_range)",
+            "the stays amount equals the sum over every listed stay of (nights × the midpoint of that stay's price_range)",
             ITINERARY_PROMPT,
         )
         self.assertIn(

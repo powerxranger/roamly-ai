@@ -493,7 +493,11 @@ class QualityPromptGuardTests(unittest.TestCase):
             "spread the stays along the route at sensible overnight stops", HOTELS_PROMPT
         )
         self.assertIn(
-            "Do not list out-of-season amenities such as Northern Lights viewing in summer",
+            "Do not list out-of-season amenities such as winter-only viewing or festivals in summer",
+            HOTELS_PROMPT,
+        )
+        self.assertIn(
+            "The city and nights you set become the authoritative overnight bases",
             HOTELS_PROMPT,
         )
         self.assertIn(
@@ -604,7 +608,7 @@ class QualityPromptGuardTests(unittest.TestCase):
             "With an AUD, CAD, NZD, or SGD total, write the code next to every component",
             ITINERARY_PROMPT,
         )
-        self.assertIn("Base the stays line on one named option", ITINERARY_PROMPT)
+        self.assertIn("never average across alternatives", ITINERARY_PROMPT)
         self.assertIn(
             "every stay, transit option, and paid activity you recommend must fit inside it",
             ITINERARY_PROMPT,
@@ -617,7 +621,7 @@ class QualityPromptGuardTests(unittest.TestCase):
             ITINERARY_PROMPT,
         )
         self.assertIn(
-            "if the return flight leaves Porto, stay the last night in Porto rather than Aveiro",
+            "if the return flight leaves from a city, stay the last night there rather than in a nearby town",
             ITINERARY_PROMPT,
         )
         self.assertIn(
@@ -628,11 +632,11 @@ class QualityPromptGuardTests(unittest.TestCase):
     def test_itinerary_prompt_has_pacing_seasonal_and_budget_rules(self):
         self.assertIn("Departure day (last day)", ITINERARY_PROMPT)
         self.assertIn("plan a well-paced regional route instead", ITINERARY_PROMPT)
-        self.assertIn("cherry blossoms peak late March to early April", ITINERARY_PROMPT)
-        self.assertIn("midpoint of that stay's listed price_range", ITINERARY_PROMPT)
+        self.assertIn("Align seasonal highlights with the stated travel dates", ITINERARY_PROMPT)
+        self.assertIn("midpoint of that stay's price_range", ITINERARY_PROMPT)
         self.assertIn("a 6-day trip has 5 nights", ITINERARY_PROMPT)
         self.assertIn(
-            "Keep multi-stop sightseeing (such as the Colosseum and Forum together) off arrival day",
+            "Keep multi-stop sightseeing off arrival day",
             ITINERARY_PROMPT,
         )
         self.assertIn(
@@ -647,16 +651,16 @@ class QualityPromptGuardTests(unittest.TestCase):
             ITINERARY_PROMPT,
         )
         self.assertIn("Total for 2 travelers", ITINERARY_PROMPT)
-        self.assertIn("compact itemized breakdown", ITINERARY_PROMPT)
+        self.assertIn("with the itemized breakdown in the form", ITINERARY_PROMPT)
         self.assertIn(
             "Use ONE currency for the total and every component", ITINERARY_PROMPT
         )
         self.assertIn(
-            "the itemized components must sum exactly to the stated total",
+            "The items must sum exactly to the total",
             ITINERARY_PROMPT,
         )
         self.assertIn(
-            "Never quote a total that the listed hotels and transit make impossible",
+            "never quote a total the listed hotels and transit make impossible",
             ITINERARY_PROMPT,
         )
         self.assertIn(
@@ -668,9 +672,9 @@ class QualityPromptGuardTests(unittest.TestCase):
             "never cram a route that needs more days than the traveler has",
             ITINERARY_PROMPT,
         )
-        self.assertIn("for a 6-day or shorter request", ITINERARY_PROMPT)
+        self.assertIn("If a famous full loop needs more days than the trip length", ITINERARY_PROMPT)
         self.assertIn("rename destination and destination_title", ITINERARY_PROMPT)
-        self.assertIn("Never keep the original route name", ITINERARY_PROMPT)
+        self.assertIn("never keep the original route name", ITINERARY_PROMPT)
         self.assertIn(
             "Keep overnight bases continuous and consistent", ITINERARY_PROMPT
         )
@@ -682,12 +686,12 @@ class QualityPromptGuardTests(unittest.TestCase):
             ITINERARY_PROMPT,
         )
         self.assertIn(
-            "no Northern Lights or aurora viewing on a May-to-August trip",
+            "Do not present out-of-season features as highlights",
             ITINERARY_PROMPT,
         )
         self.assertIn("a trip of N days has N-1 nights", ITINERARY_PROMPT)
 
-    def test_essentials_prompt_requests_even_list_counts(self):
+    def test_essentials_prompt_requests_balanced_but_flexible_list_counts(self):
         from src.agents.prompts import ESSENTIALS_PROMPT
 
         self.assertIn("exactly 8 essential phrases", ESSENTIALS_PROMPT)
@@ -696,8 +700,8 @@ class QualityPromptGuardTests(unittest.TestCase):
         self.assertIn("exactly 2 short ATM", ESSENTIALS_PROMPT)
         self.assertIn("exactly 4 local transport", ESSENTIALS_PROMPT)
         self.assertIn("exactly 4 short, practical safety notes", ESSENTIALS_PROMPT)
-        self.assertIn("2 or 4 emergency contacts", ESSENTIALS_PROMPT)
-        self.assertIn("even number of items in every list", ESSENTIALS_PROMPT)
+        self.assertIn("2 to 4 emergency contacts", ESSENTIALS_PROMPT)
+        self.assertNotIn("even number of items in every list", ESSENTIALS_PROMPT)
         self.assertIn("Never invent a phone number.", ESSENTIALS_PROMPT)
         self.assertIn(
             "Use ONLY numbers explicitly present in the Live Destination Research above.",
