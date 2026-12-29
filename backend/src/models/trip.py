@@ -638,10 +638,28 @@ class TripPlan(BaseModel):
         default=None,
         description="User-specified travel dates or season, e.g. 'Dec 20 to Dec 25' or 'next weekend'",
     )
+    duration_days: Optional[int] = Field(default=None, description="Trip length in days, e.g. 7")
     duration_label: str = Field(..., description="Duration label, e.g. '7 Days'")
+    currency_code: Optional[str] = Field(default=None, description="ISO 4217 currency code for prices and budget amounts, e.g. 'USD', 'INR'")
     estimated_budget: Optional[str] = Field(
         default=None,
         description="Total budget estimate with its basis (party total vs per person) and a compact itemized breakdown that matches the listed transit and stays",
+    )
+    budget_scope: Optional[Literal["total", "per_person"]] = Field(
+        default=None,
+        description="Whether budget_items are whole-party totals or per traveler; None for legacy plans.",
+    )
+    budget_basis: Optional[str] = Field(
+        default=None,
+        description="Human basis label for the budget, e.g. 'Total for 2 travelers' or 'Per person'.",
+    )
+    stay_choice: Optional[str] = Field(
+        default=None,
+        description="Name of the single-city hotel option priced in budget_items; None for multi-city plans.",
+    )
+    budget_items: Optional[list[BudgetItem]] = Field(
+        default_factory=list,
+        description="Reconciled itemized budget components in the trip currency.",
     )
     overview_summary: str = Field(..., description="Trip overview summary")
     flights: TransitInfo = Field(default_factory=TransitInfo, description="Multi-modal transit plan across air, rail, and road")
@@ -655,7 +673,7 @@ class TripPlan(BaseModel):
         description="Destination know-how: phrases, etiquette, souvenirs, cash, and grounded emergency contacts",
     )
 
-    @field_validator("hotels", "itinerary_days", "recommendations", "followup_suggestions", mode="before")
+    @field_validator("hotels", "itinerary_days", "recommendations", "followup_suggestions", "budget_items", mode="before")
     @classmethod
     def coerce_trip_plan_lists(cls, v):
         return [] if v is None else v

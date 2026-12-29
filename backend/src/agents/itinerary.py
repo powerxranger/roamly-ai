@@ -11,7 +11,12 @@ from src.config.settings import (
 )
 from src.graph.state import TripState
 from src.models.trip import Itinerary, ItineraryDay
-from src.utils.budget import budget_marker, budget_total, format_budget
+from src.utils.budget import (
+    budget_marker,
+    budget_total,
+    format_budget,
+    reconcile_budget_items,
+)
 from src.utils.currency import (
     currency_rule,
     normalize_budget_currency,
@@ -110,6 +115,11 @@ async def plan_itinerary(state: TripState):
     essentials = None
     image_query = None
     image_kind = "none"
+    budget_items_out: list[dict] = []
+    budget_scope_out: str | None = None
+    budget_basis_out: str | None = None
+    stay_choice_out: str | None = None
+    currency_code_out: str | None = None
 
     # If the router decided the itinerary is not needed:
     if not needs_itinerary:
@@ -127,6 +137,12 @@ async def plan_itinerary(state: TripState):
         recommendations = state.get("recommendations") or (existing_plan.get("recommendations", []) if existing_plan else [])
         followup_suggestions = state.get("followup_suggestions") or (existing_plan.get("followup_suggestions", []) if existing_plan else [])
         essentials = state.get("essentials_data") or state.get("essentials") or (existing_plan.get("essentials") if existing_plan else None)
+        if existing_plan:
+            budget_items_out = existing_plan.get("budget_items") or []
+            budget_scope_out = existing_plan.get("budget_scope")
+            budget_basis_out = existing_plan.get("budget_basis")
+            stay_choice_out = existing_plan.get("stay_choice")
+            currency_code_out = existing_plan.get("currency_code")
         llm_increment = 0
     else:
         requested_duration = intent.get("duration_days")
@@ -306,17 +322,31 @@ async def plan_itinerary(state: TripState):
             days = result.days or []
             rationale = result.duration_rationale
             summary = result.summary
+            budget_item_dicts = [item.model_dump() for item in (result.budget_items or [])]
+            budget_nights = max(len(days) - 1, 0)
+            reconciled_items = reconcile_budget_items(
+                budget_item_dicts,
+                hotel_data=hotel_data,
+                total_nights=budget_nights,
+                selected_stay=result.stay_choice,
+            )
             structured_budget = format_budget(
-                [item.model_dump() for item in (result.budget_items or [])],
+                budget_item_dicts,
                 basis=result.budget_basis,
                 currency=currency,
                 hotel_data=hotel_data,
-                total_nights=max(len(days) - 1, 0),
+                total_nights=budget_nights,
                 selected_stay=result.stay_choice,
             )
             estimated_budget = structured_budget or normalize_budget_currency(
                 result.estimated_budget, currency_hint=currency
             )
+            budget_items_out = reconciled_items
+            if budget_item_dicts:
+                budget_scope_out = result.budget_scope
+                budget_basis_out = result.budget_basis
+                stay_choice_out = result.stay_choice
+            currency_code_out = currency
             recommendations = result.recommendations
             followup_suggestions = result.followup_suggestions
             essentials = state.get("essentials_data")
@@ -337,6 +367,12 @@ async def plan_itinerary(state: TripState):
                 essentials = state.get("essentials_data")
                 if not essentials and intent_type != "new_trip" and existing_plan:
                     essentials = existing_plan.get("essentials")
+                if existing_plan:
+                    budget_items_out = existing_plan.get("budget_items") or []
+                    budget_scope_out = existing_plan.get("budget_scope")
+                    budget_basis_out = existing_plan.get("budget_basis")
+                    stay_choice_out = existing_plan.get("stay_choice")
+                    currency_code_out = existing_plan.get("currency_code")
                 llm_increment = 0
             else:
                 raise RuntimeError(f"Itinerary failed to generate itinerary for '{prompt_destination}': {e}") from e
@@ -385,6 +421,11 @@ async def plan_itinerary(state: TripState):
         duration_days=intent.get("duration_days") or (len(days) if days else None),
         followup_suggestions=followup_suggestions,
         essentials=essentials,
+        currency_code=currency_code_out,
+        budget_scope=budget_scope_out,
+        budget_basis=budget_basis_out,
+        budget_items=budget_items_out,
+        stay_choice=stay_choice_out,
     )
 
     budget_line = f"- Total Estimated Budget: {estimated_budget}\n\n" if estimated_budget else ""

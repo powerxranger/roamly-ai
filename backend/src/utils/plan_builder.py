@@ -25,6 +25,11 @@ def build_trip_plan(
     duration_days: int | None = None,
     followup_suggestions: list[str] | None = None,
     essentials: dict[str, Any] | None = None,
+    currency_code: str | None = None,
+    budget_scope: str | None = None,
+    budget_basis: str | None = None,
+    budget_items: list[dict[str, Any]] | None = None,
+    stay_choice: str | None = None,
 ) -> dict[str, Any]:
     """Assemble a typed TripPlan directly from structured agent outputs (No regex)."""
 
@@ -43,8 +48,14 @@ def build_trip_plan(
         destination_title=destination or "",
         origin=origin,
         travel_dates=travel_dates,
+        duration_days=days_count or None,
         duration_label=duration_label,
+        currency_code=currency_code,
         estimated_budget=estimated_budget,
+        budget_scope=budget_scope,
+        budget_basis=budget_basis,
+        stay_choice=stay_choice,
+        budget_items=budget_items or [],
         overview_summary=overview_summary or (f"Travel plan for {destination}." if destination else ""),
         flights=flights,
         hotels=hotels,

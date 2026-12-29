@@ -19,8 +19,18 @@ export function parseTripResponse(
       destinationTitle: data.plan.destination_title,
       origin: data.plan.origin || data.plan.flights.origin,
       travelDates: data.plan.travel_dates,
+      durationDays: data.plan.duration_days,
       durationLabel: data.plan.duration_label,
+      currencyCode: data.plan.currency_code,
       estimatedBudget: data.plan.estimated_budget,
+      budgetScope: data.plan.budget_scope,
+      budgetBasis: data.plan.budget_basis,
+      stayChoice: data.plan.stay_choice,
+      budgetItems: (data.plan.budget_items || []).map((item) => ({
+        category: item.category,
+        label: item.label,
+        amount: item.amount,
+      })),
       overviewSummary: data.plan.overview_summary,
       flights: {
         origin: data.plan.flights.origin || data.plan.origin,
@@ -128,6 +138,7 @@ export function parseTripResponse(
   return {
     destinationTitle: data.destination || baseQuery || query || '',
     durationLabel: '',
+    budgetItems: [],
     overviewSummary: data.answer || '',
     flights: { rawText: data.flight_results || '' },
     hotels: [],

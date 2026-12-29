@@ -170,6 +170,7 @@ describe('buildHotelBookingLinks', () => {
 describe('buildPlanBookingLinks', () => {
   const plan = {
     destinationTitle: 'Tokyo, Japan',
+    budgetItems: [],
     origin: 'Delhi',
     travelDates: '2026-12-20 to 2026-12-25',
     durationLabel: '6 Days',

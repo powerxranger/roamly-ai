@@ -37,7 +37,11 @@ const Stat: React.FC<StatProps> = ({ icon, label, value, hint, accent = 'text-te
 };
 
 export const TripOverview: React.FC<TripOverviewProps> = ({ plan, printMode = false, onOpenItinerary }) => {
-  const budget = splitBudgetSummary(plan.estimatedBudget);
+  const budget = splitBudgetSummary(
+    plan.estimatedBudget,
+    plan.budgetItems,
+    plan.currencyCode,
+  );
   return (
     <section className="print-avoid overflow-hidden rounded-2xl border border-line bg-cream shadow-paper">
       <div className="grid lg:grid-cols-[1.7fr_1fr] print:grid-cols-[1.7fr_1fr]">
