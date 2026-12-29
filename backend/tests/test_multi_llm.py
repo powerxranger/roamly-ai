@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from src.clients.llm import (
     _build_available_llms,
+    _deepseek_json_instructions,
     _with_cap,
     get_llm,
     get_structured_llm,
@@ -123,3 +124,22 @@ def test_output_cap_uses_gemini_parameter():
 
     assert _with_cap("Gemini", runnable, 1500) is runnable
     runnable.bind.assert_called_once_with(max_output_tokens=1500)
+
+
+def test_get_llm_has_exactly_one_fallback():
+    with patch("src.clients.llm.DEEPSEEK_API_KEY", "test_deepseek_key"), patch(
+        "src.clients.llm.GEMINI_API_KEY", "test_gemini_key"
+    ):
+        runnable = get_llm()
+
+        assert hasattr(runnable, "fallbacks")
+        assert len(runnable.fallbacks) == 1
+
+
+def test_deepseek_json_hint_is_compact_and_includes_json_keyword():
+    hint = _deepseek_json_instructions(DummySchema)
+
+    assert hint.startswith("Respond with one valid JSON object only")
+    assert "json" in hint.lower()
+    assert "summary" in hint
+    assert len(hint) < 500

@@ -35,6 +35,7 @@ class TripState(TypedDict, total=False):
     plan: Optional[dict[str, Any]]
     history: list[str]
     response_type: Optional[str]
+    answer_source: Optional[str]
 
 
 class PlanBranchState(TypedDict, total=False):
@@ -135,4 +136,5 @@ def initial_state(query: str, user_id: str = "") -> TripState:
         "plan": None,
         "history": [],
         "response_type": "plan",
+        "answer_source": None,
     }

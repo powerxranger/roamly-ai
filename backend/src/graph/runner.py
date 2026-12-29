@@ -123,6 +123,7 @@ def _build_input(
             "history": history,
             "llm_calls": 0,
             "response_type": "plan",
+            "answer_source": None,
         }
 
     return initial_state(user_input, user_id)
@@ -151,6 +152,7 @@ def _build_response(thread_id: str, result: dict, run_llm_calls: int | None = No
         "followup_suggestions": suggestions,
         "image_query": result.get("image_query"),
         "image_kind": result.get("image_kind") or "none",
+        "source": result.get("answer_source"),
         "llm_calls": calls,
     }
 

@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import re
 import traceback
 from contextlib import asynccontextmanager
 
@@ -163,6 +164,65 @@ class ShareRequest(BaseModel):
     plan: dict | None = None
 
 
+_RATE_LIMIT_TEXT_RE = re.compile(r"(?:rate[\s_-]*limit|too many requests)", re.I)
+_RATE_LIMIT_STATUS_RE = re.compile(r"\b(?:429|413)\b")
+
+
+def _missing_llm_keys() -> list[str]:
+    """Return the missing-key hint only when no LLM provider is configured."""
+    return [] if has_llm_key() else ["DEEPSEEK_API_KEY or GEMINI_API_KEY"]
+
+
+def _empty_message_response() -> JSONResponse:
+    return JSONResponse(
+        status_code=400,
+        content={"success": False, "error": "Message cannot be empty."},
+    )
+
+
+def _exception_status_code(exc: BaseException) -> int | None:
+    for attr in ("status_code", "status"):
+        value = getattr(exc, attr, None)
+        if isinstance(value, int):
+            return value
+    response = getattr(exc, "response", None)
+    value = getattr(response, "status_code", None)
+    return value if isinstance(value, int) else None
+
+
+def _is_provider_rate_limit(exc: BaseException) -> bool:
+    status = _exception_status_code(exc)
+    if status in (429, 413):
+        return True
+    if "ratelimit" in type(exc).__name__.lower():
+        return True
+    text = str(exc)
+    return bool(_RATE_LIMIT_TEXT_RE.search(text) or _RATE_LIMIT_STATUS_RE.search(text))
+
+
+def _travel_error_details(exc: BaseException) -> tuple[int, dict]:
+    """Map planner exceptions to one HTTP/SSE error shape for both endpoints."""
+    if isinstance(exc, RateLimitExceeded):
+        return 429, {"error": exc.message, "retry_after": exc.retry_after}
+    if isinstance(exc, PermissionError):
+        return 403, {"error": str(exc)}
+    if isinstance(exc, ValueError):
+        return 428, {"error": str(exc), "missing": _missing_llm_keys()}
+
+    err_msg = str(exc)
+    print("ERROR:", exc)
+    traceback.print_exc()
+    if _is_provider_rate_limit(exc):
+        return 429, {
+            "error": (
+                "AI rate limit temporarily reached. "
+                "Please wait 10-15 seconds and try again."
+            ),
+            "raw_error": err_msg,
+        }
+    return 500, {"error": err_msg, "raw_error": err_msg}
+
+
 async def require_user(authorization: str | None = Header(default=None)) -> dict:
     """Resolve the browser-scoped guest token on protected endpoints."""
     if not authorization or not authorization.lower().startswith("bearer "):
@@ -299,9 +359,7 @@ async def read_config():
             "configured_providers": configured_providers,
             "storage": storage,
             "database": database,
-            "missing": []
-            if is_ready
-            else ["DEEPSEEK_API_KEY or GEMINI_API_KEY"],
+            "missing": _missing_llm_keys(),
             "credentials": {
                 "DEEPSEEK_API_KEY": {
                     "label": "DeepSeek API key (Primary)",
@@ -347,7 +405,7 @@ async def health_check():
             "storage": storage,
             "database": database,
             "cache": await _search_cache_health(),
-            "missing": [] if is_ready else ["DEEPSEEK_API_KEY or GEMINI_API_KEY"],
+            "missing": _missing_llm_keys(),
         },
     )
 
@@ -397,13 +455,7 @@ async def travel_planner_stream(
     user_message = request_data.message.strip()
 
     if not user_message:
-        return JSONResponse(
-            status_code=400,
-            content={
-                "success": False,
-                "error": "Message cannot be empty."
-            }
-        )
+        return _empty_message_response()
 
     async def sse_event_generator():
         try:
@@ -413,49 +465,12 @@ async def travel_planner_stream(
                 user_id=user["id"],
             ):
                 yield f"data: {json.dumps(event_payload)}\n\n"
-        except RateLimitExceeded as e:
-            err_dict = {
-                "event": "error",
-                "status_code": 429,
-                "error": e.message,
-                "retry_after": e.retry_after,
-            }
-            yield f"data: {json.dumps(err_dict)}\n\n"
-        except PermissionError as e:
-            err_dict = {
-                "event": "error",
-                "status_code": 403,
-                "error": str(e),
-            }
-            yield f"data: {json.dumps(err_dict)}\n\n"
-        except ValueError as e:
-            missing_keys = []
-            if not DEEPSEEK_API_KEY and not GEMINI_API_KEY:
-                missing_keys = ["DEEPSEEK_API_KEY or GEMINI_API_KEY"]
-            err_dict = {
-                "event": "error",
-                "status_code": 428,
-                "error": str(e),
-                "missing": missing_keys,
-            }
-            yield f"data: {json.dumps(err_dict)}\n\n"
         except Exception as e:
-            err_msg = str(e)
-            status_code = 500
-            user_friendly = err_msg
-            if "rate_limit_exceeded" in err_msg or "429" in err_msg or "413" in err_msg:
-                status_code = 429
-                user_friendly = (
-                    "AI rate limit temporarily reached. "
-                    "Please wait 10-15 seconds and try again."
-                )
-            print("ERROR in stream:", e)
-            traceback.print_exc()
+            status_code, details = _travel_error_details(e)
             err_dict = {
                 "event": "error",
                 "status_code": status_code,
-                "error": user_friendly,
-                "raw_error": err_msg,
+                **details,
             }
             yield f"data: {json.dumps(err_dict)}\n\n"
 
@@ -478,77 +493,28 @@ async def travel_planner(
     if request_data.stream:
         return await travel_planner_stream(request_data, user)
 
+    user_message = request_data.message.strip()
+    if not user_message:
+        return _empty_message_response()
+
     try:
-        user_message = request_data.message.strip()
-
-        if not user_message:
-            return JSONResponse(
-                status_code=400,
-                content={
-                    "success": False,
-                    "error": "Message cannot be empty."
-                }
-            )
-
         result = await run_travel_agent(
             user_input=user_message,
             thread_id=request_data.thread_id,
             user_id=user["id"],
         )
         return JSONResponse(content=result)
-
-    except PermissionError as e:
-        return JSONResponse(
-            status_code=403,
-            content={"success": False, "error": str(e)},
-        )
-
-    except ValueError as e:
-        missing_keys = []
-        if not DEEPSEEK_API_KEY and not GEMINI_API_KEY:
-            missing_keys = ["DEEPSEEK_API_KEY or GEMINI_API_KEY"]
-        return JSONResponse(
-            status_code=428,
-            content={
-                "success": False,
-                "error": str(e),
-                "missing": missing_keys,
-            }
-        )
-
-    except RateLimitExceeded as e:
-        return JSONResponse(
-            status_code=429,
-            content={
-                "success": False,
-                "error": e.message,
-                "retry_after": e.retry_after,
-            },
-            headers={"Retry-After": str(e.retry_after)},
-        )
-
     except Exception as e:
-        err_msg = str(e)
-        status_code = 500
-        user_friendly_error = err_msg
-
-        if "rate_limit_exceeded" in err_msg or "429" in err_msg or "413" in err_msg:
-            status_code = 429
-            user_friendly_error = (
-                "AI rate limit temporarily reached. "
-                "Please wait 10-15 seconds and try again."
-            )
-
-        print("ERROR:", e)
-        traceback.print_exc()
-
+        status_code, details = _travel_error_details(e)
+        headers = (
+            {"Retry-After": str(details["retry_after"])}
+            if "retry_after" in details
+            else None
+        )
         return JSONResponse(
             status_code=status_code,
-            content={
-                "success": False,
-                "error": user_friendly_error,
-                "raw_error": err_msg,
-            }
+            content={"success": False, **details},
+            headers=headers,
         )
 
 

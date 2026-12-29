@@ -15,7 +15,12 @@ from src.agents.itinerary import _overnight_bases_text, plan_itinerary
 from src.agents.prompts import HOTELS_PROMPT, ITINERARY_PROMPT, ROUTER_PROMPT
 from src.agents.router import classify_intent
 from src.models.trip import Hotel, HotelList, Intent, Itinerary, ItineraryDay
-from src.utils.budget import budget_total, format_budget
+from src.utils.budget import (
+    budget_total,
+    clamp_budget_items_to_cap,
+    format_budget,
+    stay_budget_nightly_cap,
+)
 
 
 def _hotel_change_intent() -> Intent:
@@ -618,6 +623,44 @@ class BudgetCapAndSelectionTests(unittest.TestCase):
             result = asyncio.run(plan_itinerary(self._paris_state()))
         self.assertEqual(llm.ainvoke.await_count, 1)
         self.assertEqual(result["estimated_budget"].split(" = ")[0], "Total for 2: $2,080")
+
+    def test_itinerary_rejects_over_cap_retry_and_trims_soft_items(self):
+        over_cap = self._itinerary("Expensive Hotel", food=600, buffer=100)
+        # Reconciled: 1000 + 1200 + 600 + 100 = 2900 > 2800 cap. Retry returns
+        # the same over-cap draft; it must not be accepted via a tolerance.
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(side_effect=[over_cap, over_cap])
+        with patch("src.agents.itinerary.get_structured_llm", return_value=llm):
+            result = asyncio.run(plan_itinerary(self._paris_state()))
+
+        self.assertEqual(llm.ainvoke.await_count, 2)
+        items = result["plan"]["budget_items"]
+        self.assertEqual(sum(item["amount"] for item in items), 2800.0)
+        self.assertEqual([item["category"] for item in items], ["transport", "stays", "food"])
+        self.assertEqual(
+            result["estimated_budget"],
+            "Total for 2: $2,800 = flights $1,000 + stays $1,200 + food $600",
+        )
+
+
+class BudgetCapHelperTests(unittest.TestCase):
+    def test_stay_share_nightly_cap_handles_scopes(self):
+        self.assertEqual(stay_budget_nightly_cap(2800, "total", 2, 4), 245.0)
+        self.assertEqual(stay_budget_nightly_cap(1000, "per_person", 2, 5), 140.0)
+        self.assertIsNone(stay_budget_nightly_cap(0, "total", 2, 4))
+        self.assertIsNone(stay_budget_nightly_cap(2800, "total", 2, None))
+
+    def test_clamp_trims_only_soft_categories(self):
+        items = [
+            {"category": "transport", "label": "flights", "amount": 1000},
+            {"category": "stays", "label": "stays", "amount": 1200},
+            {"category": "food", "label": "food", "amount": 600},
+            {"category": "buffer", "label": "buffer", "amount": 100},
+        ]
+        clamped, trimmed = clamp_budget_items_to_cap(items, cap=2800)
+        self.assertTrue(trimmed)
+        self.assertEqual(sum(item["amount"] for item in clamped), 2800.0)
+        self.assertNotIn("buffer", [item["category"] for item in clamped])
 
 
 class QualityPromptGuardTests(unittest.TestCase):

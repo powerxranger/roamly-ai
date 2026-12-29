@@ -16,6 +16,12 @@ from src.mcp_servers.weather_tools import forecast_mcp_search
 from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import Weather
 from src.utils.llm_calls import count_llm_calls
+from src.utils.provenance import (
+    GENERAL_GUIDANCE,
+    LIVE_SEARCH,
+    OPENWEATHER,
+    source_label,
+)
 
 _MONTH_NAMES: dict[str, int] = {
     name.lower(): index for index, name in enumerate(calendar.month_name) if name
@@ -155,33 +161,43 @@ def _has_weather_content(plan: Weather) -> bool:
 
 
 def _parse_weather_data(raw: Any) -> dict:
+    """Extract the forecast dict returned by the OpenWeather MCP tool.
+
+    MCP tool results can arrive as a dict, a tool-message object with
+    ``content``, or a list of content blocks. Only JSON text is decoded; no
+    Python-literal fallback is attempted on untrusted tool output.
+    """
     if isinstance(raw, dict):
-        return raw
-    if hasattr(raw, "content"):
-        raw = raw.content
-    if isinstance(raw, list) and len(raw) > 0:
-        first = raw[0]
-        if hasattr(first, "text"):
-            raw = first.text
-        elif isinstance(first, dict) and "text" in first:
-            raw = first["text"]
-        elif isinstance(first, dict):
-            return first
-    text = str(raw).strip()
-    if not text:
+        if "daily_forecast" in raw or "forecast" in raw:
+            return raw
+        content = raw.get("content")
+        if content is None:
+            return {}
+    else:
+        content = getattr(raw, "content", raw)
+    if isinstance(content, list):
+        for block in content:
+            if isinstance(block, dict):
+                if "daily_forecast" in block or "forecast" in block:
+                    return block
+                text = block.get("text")
+                if isinstance(text, str) and text.strip():
+                    content = text
+                    break
+            else:
+                text = getattr(block, "text", None)
+                if isinstance(text, str) and text.strip():
+                    content = text
+                    break
+        else:
+            return {}
+    if not isinstance(content, str):
         return {}
     try:
-        return json.loads(text)
-    except Exception:
-        pass
-    try:
-        import ast
-        val = ast.literal_eval(text)
-        if isinstance(val, dict):
-            return val
-    except Exception:
-        pass
-    return {}
+        parsed = json.loads(content)
+    except (TypeError, ValueError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
 
 
 async def check_weather(state: TripState):
@@ -254,7 +270,7 @@ async def check_weather(state: TripState):
             f"forecast window: {forecast_dates[0]} to {forecast_dates[-1]}):\n"
             + "\n".join(day_lines)
         )
-        weather_source = "openweather"
+        weather_source = OPENWEATHER
         data_note = (
             "LIVE FORECAST: a short-range meteorological forecast that overlaps "
             "the travel dates."
@@ -309,7 +325,7 @@ async def check_weather(state: TripState):
             weather_data = (
                 f"{header}\nLive web search results:\n{weather_search_results}"
             )
-            weather_source = "live_search"
+            weather_source = LIVE_SEARCH
         except Exception as e:
             if existing_model and intent_type != "new_trip":
                 weather_plan = Weather(**existing_model)
@@ -350,7 +366,7 @@ async def check_weather(state: TripState):
                 "seasonal guidance without assuming a season. Never mention search "
                 "errors or outages in traveler-facing text."
             )
-            weather_source = "general_guidance"
+            weather_source = GENERAL_GUIDANCE
 
     # Single structured LLM call to build the Weather
     try:
@@ -390,15 +406,10 @@ async def check_weather(state: TripState):
             raise RuntimeError(f"Weather failed to structure weather plan for '{city}': {e}") from e
 
     model_dict = weather_plan.model_dump()
-    if "openweather" in weather_source:
-        source_label = "OpenWeather API"
-    elif weather_source == "general_guidance":
-        source_label = "General seasonal guidance"
-    else:
-        source_label = "Live Web Search (Tavily)"
+    label = source_label(weather_source)
     timeline_header = f"Travel Timeline: {timeline}\n" if timeline else ""
     formatted_text = (
-        f"Data Source: {source_label}\n"
+        f"Data Source: {label}\n"
         f"{timeline_header}"
         f"Conditions: {weather_plan.current_conditions}\n"
         f"Temperature: {weather_plan.temperature}\n"
@@ -411,7 +422,7 @@ async def check_weather(state: TripState):
         "weather_data": model_dict,
         "weather": formatted_text,
         "messages": [
-            AIMessage(content=f"Weather intelligence fetched via {source_label}")
+            AIMessage(content=f"Weather intelligence fetched via {label}")
         ],
         "llm_calls": count_llm_calls(),
     }

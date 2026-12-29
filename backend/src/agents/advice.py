@@ -7,8 +7,9 @@ from src.clients.llm import get_llm, get_structured_llm
 from src.config.settings import LLM_MAX_TOKENS_ADVICE
 from src.graph.state import TripState
 from src.mcp_servers.web_search import tavily_mcp_search
-from src.models.trip import Advice, IMAGE_KINDS
+from src.models.trip import Advice
 from src.utils.llm_calls import count_llm_calls
+from src.utils.provenance import LIVE_SEARCH, MODEL_KNOWLEDGE
 
 
 def _format_itinerary_summary(state: TripState) -> str:
@@ -67,6 +68,7 @@ async def answer_question(state: TripState) -> dict:
             "followup_suggestions": [],
             "image_query": None,
             "image_kind": "none",
+            "answer_source": MODEL_KNOWLEDGE,
             "llm_calls": count_llm_calls(),
         }
 
@@ -75,13 +77,23 @@ async def answer_question(state: TripState) -> dict:
 
     # Targeted real-time web search for authentic local recommendations.
     search_context = ""
+    advice_source = MODEL_KNOWLEDGE
+    fallback_note = (
+        f"No live web search results were available for {destination}. "
+        "Answer from general travel knowledge and do not claim live verification."
+    )
     try:
         search_query = f"{destination} {query} recommendations authentic top spots"
         search_results = await tavily_mcp_search(search_query)
-        search_context = str(search_results) if search_results else ""
+        if search_results:
+            search_context = str(search_results)
+            advice_source = LIVE_SEARCH
+        else:
+            print("[Advice] Live web search returned no results. Falling back to local knowledge...")
+            search_context = fallback_note
     except Exception as search_err:
         print(f"[Advice] Live web search unavailable ({search_err}). Falling back to local knowledge...")
-        search_context = f"Local knowledge and recommendations for {destination} regarding: {query}."
+        search_context = fallback_note
 
     prompt = ADVICE_PROMPT.format(
         destination=destination,
@@ -95,42 +107,21 @@ async def answer_question(state: TripState) -> dict:
         structured_llm = get_structured_llm(
             Advice, max_tokens=LLM_MAX_TOKENS_ADVICE
         )
-        response = await structured_llm.ainvoke([
+        response: Advice = await structured_llm.ainvoke([
             SystemMessage(content=f"You are an expert local guide and travel advisor for {destination}."),
             HumanMessage(content=prompt),
         ])
-        if isinstance(response, Advice):
-            answer = response.answer
-            followup_suggestions = response.followup_suggestions or []
-            image_query = response.image_query
-            image_kind = response.image_kind
-        elif isinstance(response, dict):
-            answer = response.get("answer", "")
-            followup_suggestions = response.get("followup_suggestions", [])
-            image_query = response.get("image_query")
-            image_kind = response.get("image_kind", "none")
-        else:
-            answer = getattr(response, "answer", str(response))
-            followup_suggestions = getattr(response, "followup_suggestions", [])
-            image_query = getattr(response, "image_query", None)
-            image_kind = getattr(response, "image_kind", "none")
     except Exception as e:
         raise RuntimeError(f"Advice failed to answer '{query}': {e}") from e
 
-    # Dict/attribute fallbacks bypass the Pydantic validators, so apply the
-    # same contract here before the UI ever sees these fields.
-    image_kind = str(image_kind or "none").strip().lower()
-    if image_kind not in IMAGE_KINDS:
-        image_kind = "none"
-    image_query = str(image_query).strip() if image_query else None
-    if image_kind == "none":
-        image_query = None
-
+    # get_structured_llm returns a validated Advice model; its ImageIntent
+    # validators already normalize image fields.
     return {
-        "messages": [AIMessage(content=answer)],
+        "messages": [AIMessage(content=response.answer)],
         "response_type": "conversation",
-        "followup_suggestions": followup_suggestions,
-        "image_query": image_query,
-        "image_kind": image_kind,
+        "followup_suggestions": response.followup_suggestions or [],
+        "image_query": response.image_query,
+        "image_kind": response.image_kind,
+        "answer_source": advice_source,
         "llm_calls": count_llm_calls(),
     }

@@ -8,16 +8,22 @@ from src.config.settings import LLM_MAX_TOKENS_RESEARCH
 from src.graph.state import TripState
 from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import HotelList, Hotel
-from src.utils.budget import budget_marker
+from src.utils.budget import (
+    budget_marker,
+    nightly_rate_midpoint,
+    stay_budget_nightly_cap,
+)
 from src.utils.currency import currency_rule, resolve_currency
 from src.utils.llm_calls import count_llm_calls
 from src.utils.logistics import align_hotels_to_route, route_constraint
+from src.utils.provenance import LIVE_SEARCH, MODEL_KNOWLEDGE, source_label
 
 def _hotel_quality_issues(
     hotels: list[Hotel],
     *,
     stay_style: str,
     total_nights: int | None,
+    nightly_cap: float | None = None,
 ) -> list[str]:
     """Return policy violations to fix in one retry (empty when acceptable)."""
     issues: list[str] = []
@@ -69,6 +75,20 @@ def _hotel_quality_issues(
                     f"Stay nights sum to {nights_sum}, but the trip has "
                     f"{total_nights} nights. Adjust the nights so they sum to {total_nights}."
                 )
+
+    if nightly_cap is not None and nightly_cap > 0:
+        over_cap = []
+        for hotel in hotels:
+            midpoint = nightly_rate_midpoint(hotel.price_range)
+            if midpoint is not None and midpoint > nightly_cap + 0.01:
+                over_cap.append(f"{hotel.name} (~{midpoint:,.0f}/night)")
+        if over_cap:
+            issues.append(
+                f"These stays exceed the affordable stay share of the trip budget "
+                f"(about {nightly_cap:,.0f}/night for this trip length): "
+                + ", ".join(over_cap)
+                + ". Replace them with cheaper options within the cap."
+            )
     return issues
 
 
@@ -116,8 +136,12 @@ async def find_hotels(state: TripState):
         budget_amount = float(intent.get("budget_amount") or 0)
     except (TypeError, ValueError):
         budget_amount = 0.0
+    budget_scope = str(intent.get("budget_scope") or "unspecified")
+    traveler_count = intent.get("traveler_count")
+    nightly_cap = stay_budget_nightly_cap(
+        budget_amount, budget_scope, traveler_count, total_nights
+    )
     if budget_amount > 0:
-        budget_scope = str(intent.get("budget_scope") or "unspecified")
         marker = budget_marker(currency).strip()
         if budget_scope == "total":
             scope_text = "total for the party"
@@ -137,12 +161,26 @@ async def find_hotels(state: TripState):
     if not search_query:
         search_query = f"hotels accommodations in {destination} {stay_preferences} rates"
 
+    hotel_source = MODEL_KNOWLEDGE
     try:
         hotel_search_results = await tavily_mcp_search(search_query)
-        search_context = str(hotel_search_results) if hotel_search_results else ""
+        if hotel_search_results:
+            search_context = str(hotel_search_results)
+            hotel_source = LIVE_SEARCH
+        else:
+            print("[Hotels] Live web search returned no results. Falling back to model accommodation knowledge...")
+            search_context = (
+                f"No live web search results were available for {destination}. "
+                "Use general model knowledge for well-known accommodation options, "
+                "do not invent live rates, and keep all currency and policy rules."
+            )
     except Exception as search_err:
         print(f"[Hotels] Live web search unavailable ({search_err}). Falling back to model accommodation knowledge...")
-        search_context = f"Top accommodations, luxury stays, and boutique hotels in {destination}."
+        search_context = (
+            f"No live web search results were available for {destination}. "
+            "Use general model knowledge for well-known accommodation options, "
+            "do not invent live rates, and keep all currency and policy rules."
+        )
 
     try:
         structured_llm = get_structured_llm(
@@ -170,6 +208,7 @@ async def find_hotels(state: TripState):
             result.hotels,
             stay_style=stay_style,
             total_nights=total_nights,
+            nightly_cap=nightly_cap,
         )
         if issues:
             previous = "; ".join(
@@ -193,8 +232,9 @@ async def find_hotels(state: TripState):
                     retry_result.hotels,
                     stay_style=stay_style,
                     total_nights=total_nights,
+                    nightly_cap=nightly_cap,
                 )
-                if len(retry_issues) <= len(issues):
+                if len(retry_issues) < len(issues):
                     result = retry_result
             except Exception as retry_err:
                 print(f"[Hotels] Stay-selection retry failed ({retry_err}); keeping first list.")
@@ -210,6 +250,8 @@ async def find_hotels(state: TripState):
                 f"({arrival_city or '?'} -> {return_city or '?'})."
             )
         hotels = [Hotel(**h) for h in hotel_dicts]
+        for hotel in hotels:
+            hotel.source = hotel_source
 
     except Exception as e:
         if existing_model and intent_type != "new_trip":
@@ -235,6 +277,9 @@ async def find_hotels(state: TripState):
             h_lines.append(f"- Overview: {h.description}")
         hotel_blocks.append("\n".join(h_lines))
     formatted_text = "\n\n".join(hotel_blocks)
+    output_source = next((hotel.source for hotel in hotels if hotel.source), None)
+    if output_source:
+        formatted_text = f"Data Source: {source_label(output_source)}\n\n{formatted_text}"
 
     return {
         "hotel_data": model_dicts,
