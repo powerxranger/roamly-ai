@@ -15,6 +15,8 @@ interface HotelDeckProps {
   hotels: ParsedHotelItem[];
   destination: string;
   travelDates?: string;
+  travelStartDate?: string;
+  travelEndDate?: string;
   nights?: number;
   stayChoice?: string;
 }
@@ -23,6 +25,8 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
   hotels,
   destination,
   travelDates,
+  travelStartDate,
+  travelEndDate,
   nights,
   stayChoice,
 }) => {
@@ -30,8 +34,15 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
   const isChosen = (hotel: ParsedHotelItem) =>
     Boolean(choice && hotel.name.trim().toLowerCase() === choice);
   const allStayLinks = React.useMemo(
-    () => buildHotelBookingLinks({ destination, travelDates, nights }),
-    [destination, travelDates, nights]
+    () =>
+      buildHotelBookingLinks({
+        destination,
+        travelDates,
+        travelStartDate,
+        travelEndDate,
+        nights,
+      }),
+    [destination, travelDates, travelStartDate, travelEndDate, nights]
   );
   const multiCity = React.useMemo(() => isMultiCityStay(hotels), [hotels]);
   const stayGroups = React.useMemo(() => groupHotelsByCity(hotels), [hotels]);
@@ -144,6 +155,8 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
             // The trip-wide date range only fits single-city stays; multi-city
             // cards search their own city without wrong dates.
             travelDates: multiCity ? undefined : travelDates,
+            travelStartDate: multiCity ? undefined : travelStartDate,
+            travelEndDate: multiCity ? undefined : travelEndDate,
             nights: hotel.nights ?? (multiCity ? undefined : nights),
           }).map((link, linkIndex) => (
             <a
@@ -207,8 +220,8 @@ export const HotelDeck: React.FC<HotelDeckProps> = ({
 
       {multiCity ? (
         <div className="space-y-7">
-          {stayGroups.map((group) => (
-            <section key={group.city} className="space-y-3">
+          {stayGroups.map((group, groupIndex) => (
+            <section key={`${group.city}-${groupIndex}`} className="space-y-3">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h4 className="font-display text-xl font-semibold tracking-tight text-ink">
                   {group.city}

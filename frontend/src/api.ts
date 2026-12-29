@@ -19,13 +19,21 @@ export class ApiError extends Error {
   status: number;
   rawError?: string;
   missing?: string[];
+  retryAfter?: number;
 
-  constructor(message: string, status: number, rawError?: string, missing?: string[]) {
+  constructor(
+    message: string,
+    status: number,
+    rawError?: string,
+    missing?: string[],
+    retryAfter?: number
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.rawError = rawError;
     this.missing = missing;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -48,7 +56,15 @@ async function readJson(response: Response): Promise<{ data: any; parsed: boolea
 }
 
 function apiErrorFrom(data: any, fallback: string, status: number): ApiError {
-  return new ApiError(data?.error || fallback, status, data?.raw_error, data?.missing);
+  const retryAfter =
+    typeof data?.retry_after === 'number' ? data.retry_after : undefined;
+  return new ApiError(
+    data?.error || fallback,
+    status,
+    data?.raw_error,
+    data?.missing,
+    retryAfter
+  );
 }
 
 async function assertSuccessResponse(
@@ -72,9 +88,10 @@ async function assertOkResponse(response: Response, fallback: string): Promise<v
 // Browser-scoped guest profile. The token is a bearer secret: clearing site
 // data or switching browsers/devices starts a fresh profile.
 const GUEST_TOKEN_KEY = 'roamly_guest_token';
+let guestToken: string | null = null;
 let guestTokenPromise: Promise<string> | null = null;
 
-function readGuestToken(): string | null {
+function readStoredGuestToken(): string | null {
   try {
     return localStorage.getItem(GUEST_TOKEN_KEY);
   } catch {
@@ -82,7 +99,15 @@ function readGuestToken(): string | null {
   }
 }
 
+function currentGuestToken(): string | null {
+  if (guestToken) return guestToken;
+  const stored = readStoredGuestToken();
+  if (stored) guestToken = stored;
+  return guestToken;
+}
+
 export function clearGuestToken(): void {
+  guestToken = null;
   try {
     localStorage.removeItem(GUEST_TOKEN_KEY);
   } catch {
@@ -105,17 +130,20 @@ async function requestGuestToken(): Promise<string> {
     (payload) => Boolean(payload?.success && payload?.token)
   );
 
+  guestToken = data.token as string;
+
   try {
-    localStorage.setItem(GUEST_TOKEN_KEY, data.token);
+    localStorage.setItem(GUEST_TOKEN_KEY, guestToken);
   } catch {
-    // Storage is best effort; the in-memory request still succeeds.
+    // Storage is best effort; the in-memory token still keeps this profile
+    // stable for the rest of the session.
   }
 
-  return data.token as string;
+  return guestToken;
 }
 
 export async function ensureGuestToken(): Promise<string> {
-  const existing = readGuestToken();
+  const existing = currentGuestToken();
   if (existing) return existing;
 
   if (!guestTokenPromise) {
@@ -124,6 +152,18 @@ export async function ensureGuestToken(): Promise<string> {
     });
   }
 
+  return guestTokenPromise;
+}
+
+async function refreshGuestToken(failedToken: string): Promise<string> {
+  const current = currentGuestToken();
+  if (current && current !== failedToken) return current;
+  if (guestTokenPromise) return guestTokenPromise;
+
+  clearGuestToken();
+  guestTokenPromise = requestGuestToken().finally(() => {
+    guestTokenPromise = null;
+  });
   return guestTokenPromise;
 }
 
@@ -139,10 +179,10 @@ async function authFetch(
   const response = await fetch(input, { ...init, headers });
 
   // A server reset or cleared profile store invalidates the old token. Mint a
-  // fresh guest once and retry the request.
+  // fresh guest once and retry the request. Concurrent 401s share one refresh
+  // so every caller stays on the same guest profile.
   if (response.status === 401 && retry) {
-    clearGuestToken();
-    const fresh = await ensureGuestToken();
+    const fresh = await refreshGuestToken(token);
     const retryHeaders = new Headers(init.headers || {});
     retryHeaders.set('Authorization', `Bearer ${fresh}`);
     return fetch(input, { ...init, headers: retryHeaders });
@@ -183,13 +223,18 @@ export async function getDestinationImage(name: string): Promise<DestinationImag
   const subject = name.trim();
   if (!subject) return null;
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
   let response: Response;
   try {
     response = await fetch(
-      `${BASE_URL}/api/destination-image?name=${encodeURIComponent(subject)}`
+      `${BASE_URL}/api/destination-image?name=${encodeURIComponent(subject)}`,
+      { signal: controller.signal }
     );
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 
   const { data, parsed } = await readJson(response);
@@ -286,10 +331,26 @@ export async function revokeAllShareLinks(threadId: string): Promise<void> {
   await assertOkResponse(response, 'Could not stop sharing.');
 }
 
-export async function getSharedTrip(token: string): Promise<SharedTrip | null> {
-  const response = await fetch(
-    `${BASE_URL}/api/share/${encodeURIComponent(token)}`
-  );
+export async function getSharedTrip(
+  token: string,
+  timeoutMs = 20000
+): Promise<SharedTrip | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response: Response;
+  try {
+    response = await fetch(
+      `${BASE_URL}/api/share/${encodeURIComponent(token)}`,
+      { signal: controller.signal }
+    );
+  } catch {
+    throw new ApiError(
+      'Could not load shared itinerary. Please try again.',
+      0
+    );
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (response.status === 404) {
     return null;
@@ -321,8 +382,9 @@ export async function planTravelStream(
       signal,
     });
   } catch (err: unknown) {
-    // A cancelled request is not a connection failure; let the caller handle it.
-    if (isAbortError(err)) throw err;
+    // A cancelled request is not a connection failure; preserve API errors
+    // (guest creation rate limits, storage outages) instead of masking them.
+    if (isAbortError(err) || err instanceof ApiError) throw err;
 
     throw new ApiError(
       'Unable to connect to Roamly. Please check your connection and try again.',
@@ -352,41 +414,56 @@ export async function planTravelStream(
   let buffer = '';
   let finalResult: TravelSuccessResponse | null = null;
 
+  const processBlock = (block: string) => {
+    const dataLines = block
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith('data:'))
+      .map((line) => line.slice(5).trimStart());
+    if (dataLines.length === 0) return; // comment/keep-alive block
+    const jsonStr = dataLines.join('\n').trim();
+    if (!jsonStr) return;
+
+    try {
+      const parsed: StreamEvent = JSON.parse(jsonStr);
+      onEvent(parsed);
+
+      if (parsed.event === 'complete' && parsed.result) {
+        finalResult = parsed.result;
+      } else if (parsed.event === 'error') {
+        throw new ApiError(
+          parsed.error || 'Something went wrong while preparing your plan. Please try again.',
+          parsed.status_code || 500,
+          undefined,
+          parsed.missing,
+          parsed.retry_after
+        );
+      }
+    } catch (e) {
+      if (e instanceof ApiError) throw e;
+      console.error('[SSE] Failed to parse stream event JSON:', jsonStr, e);
+    }
+  };
+
+  const processBuffer = (flush = false) => {
+    const blocks = buffer.split(/\r?\n\r?\n/);
+    buffer = blocks.pop() || '';
+    for (const block of blocks) processBlock(block);
+    if (flush && buffer.trim()) {
+      processBlock(buffer);
+      buffer = '';
+    }
+  };
+
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
 
       buffer += decoder.decode(value, { stream: true });
-      const blocks = buffer.split('\n\n');
-      buffer = blocks.pop() || '';
-
-      for (const block of blocks) {
-        const trimmed = block.trim();
-        if (!trimmed.startsWith('data:')) continue;
-        const jsonStr = trimmed.slice(5).trim();
-        if (!jsonStr) continue;
-
-        try {
-          const parsed: StreamEvent = JSON.parse(jsonStr);
-          onEvent(parsed);
-
-          if (parsed.event === 'complete' && parsed.result) {
-            finalResult = parsed.result;
-          } else if (parsed.event === 'error') {
-            throw new ApiError(
-              parsed.error || 'Something went wrong while preparing your plan. Please try again.',
-              parsed.status_code || 500,
-              undefined,
-              parsed.missing
-            );
-          }
-        } catch (e) {
-          if (e instanceof ApiError) throw e;
-          console.error('[SSE] Failed to parse stream event JSON:', jsonStr, e);
-        }
-      }
+      processBuffer();
     }
+    buffer += decoder.decode();
+    processBuffer(true);
   } finally {
     reader.releaseLock();
   }

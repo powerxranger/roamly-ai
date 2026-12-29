@@ -17,6 +17,7 @@ import { PlaceImage } from './PlaceImage';
 interface TripHeaderProps {
   plan: ParsedTripPlan;
   onShare?: () => Promise<string>;
+  onPrint?: () => void;
   onManageSharing?: () => void;
   heroImage?: DestinationImage | null;
 }
@@ -24,6 +25,7 @@ interface TripHeaderProps {
 export const TripHeader: React.FC<TripHeaderProps> = ({
   plan,
   onShare,
+  onPrint,
   onManageSharing,
   heroImage,
 }) => {
@@ -57,9 +59,13 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
     };
 
     window.addEventListener('afterprint', restoreTitle);
-    window.print();
-    // Safari sometimes skips afterprint; restore the title regardless.
-    window.setTimeout(restoreTitle, 1500);
+    onPrint?.();
+    // Let the selected plan render into the print sheet before opening dialog.
+    window.setTimeout(() => {
+      window.print();
+      // Safari sometimes skips afterprint; restore the title regardless.
+      window.setTimeout(restoreTitle, 1500);
+    }, 0);
   };
 
   const handleShare = async () => {
@@ -75,8 +81,8 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
 
     try {
       const url = await onShare();
-      await copyToClipboard(url);
-      setShareStatus('copied');
+      const copied = await copyToClipboard(url);
+      setShareStatus(copied ? 'copied' : 'error');
       shareResetTimerRef.current = window.setTimeout(() => {
         shareResetTimerRef.current = undefined;
         setShareStatus('idle');

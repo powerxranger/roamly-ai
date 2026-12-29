@@ -26,6 +26,17 @@ const isLegacyMultiModalLabel = (value: string): boolean => {
   );
 };
 
+/** A raw internal summary label; do not reject valid plain-language summaries
+ * that happen to contain words like "mixed taxi/bus transfer". */
+const isRawInternalSummary = (value: string): boolean => {
+  const text = value.toLowerCase().trim();
+  return (
+    text.includes('multi-modal') ||
+    text.includes('multi modal') ||
+    text.includes('multimodal')
+  );
+};
+
 /**
  * Turn raw internal transit modes into labels a traveler can scan.
  *
@@ -35,7 +46,7 @@ const isLegacyMultiModalLabel = (value: string): boolean => {
  */
 export function formatTransitMode(flights: TransitModeInput): string {
   const summary = (flights.modeSummary || '').trim();
-  if (summary && !isLegacyMultiModalLabel(summary)) {
+  if (summary && !isRawInternalSummary(summary)) {
     return summary;
   }
 
@@ -70,6 +81,8 @@ export function formatTransitMode(flights: TransitModeInput): string {
       if (flights.roadOption) return 'Train + road transfer';
       return 'Train';
     }
+    if (flights.roadOption) return 'Road trip';
+    return 'Ground transfer';
   }
 
   switch (lower) {
