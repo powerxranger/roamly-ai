@@ -458,7 +458,9 @@ async def plan_itinerary(state: TripState):
         "followup_suggestions": followup_suggestions,
         "image_query": image_query,
         "image_kind": image_kind,
-        "essentials": structured_plan.get("essentials"),
+        # Essentials are written by the parallel essentials lane and attached in
+        # finalize_plan; the trip branch must not also write the same channel in
+        # the same graph step (LangGraph rejects concurrent last-value writes).
         "plan": structured_plan,
         "response_type": "plan",
         "messages": [AIMessage(content=formatted_answer)],
