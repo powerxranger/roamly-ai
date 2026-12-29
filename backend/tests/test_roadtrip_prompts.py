@@ -11,7 +11,7 @@ class RoadTripConsistencyPromptTests(unittest.TestCase):
             "Use a city name for both fields, never a country or region",
             ROUTER_PROMPT,
         )
-        self.assertIn("'Lisbon', not 'Portugal'", ROUTER_PROMPT)
+        self.assertIn("for example a city name, not its country name", ROUTER_PROMPT)
 
     def test_hotels_narrow_overlong_road_trip_bases(self):
         self.assertIn(

@@ -21,7 +21,7 @@ def _fold(text: Any) -> str:
 
 
 def first_destination_city(destination: str | None) -> str:
-    """Leading city of a destination string (e.g. 'Lisbon' from 'Lisbon & Porto')."""
+    """Leading city of a destination string (e.g. the first city in 'City A & City B')."""
     raw = str(destination or "").strip()
     if not raw:
         return ""

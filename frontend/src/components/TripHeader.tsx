@@ -37,8 +37,8 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
   const primaryFlightLink = flightBookingLinks[0];
   const primaryStayLink = stayBookingLinks[0];
 
-  // Local trips can report the destination as the origin (e.g. "Tokyo (Local)").
-  // Avoid rendering "Tokyo to Tokyo" in the hero.
+  // Local trips can report the destination as the origin (e.g. "Destination (Local)").
+  // Avoid rendering "Destination to Destination" in the hero.
   const originLabel = (plan.origin || '').replace(/\s*\(local\)\s*$/i, '').trim();
   const destinationLabel = plan.destinationTitle.trim();
   const showOrigin =
