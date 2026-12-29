@@ -16,6 +16,7 @@ Per-agent output caps use each provider's supported parameter to control cost
 and prevent small tasks from requesting unnecessarily large completions.
 """
 
+import json
 import time
 from functools import lru_cache
 from itertools import count
@@ -194,6 +195,49 @@ def _with_cap(name: str, runnable: Any, max_tokens: int | None):
     return runnable.bind(max_tokens=max_tokens)
 
 
+def _provider_runnables(
+    request_timeout: float,
+    thinking: bool,
+    build_runnable,
+):
+    """Build provider runnables and wire the single DeepSeek -> Gemini fallback."""
+    available = _build_available_llms(request_timeout, thinking)
+    if not available:
+        raise ValueError(
+            "No LLM API keys found. Please set DEEPSEEK_API_KEY or "
+            "GEMINI_API_KEY in your .env file."
+        )
+    runnables = [
+        build_runnable(name, client).with_config(
+            callbacks=[_ProviderLogHandler(name)]
+        )
+        for name, client in available
+    ]
+    primary = runnables[0]
+    if len(runnables) > 1:
+        return primary.with_fallbacks(runnables[1:])
+    return primary
+
+
+def _deepseek_json_instructions(schema) -> str:
+    """Compact JSON-schema hint for DeepSeek's JSON mode.
+
+    DeepSeek's OpenAI-compatible endpoint exposes JSON mode, not strict
+    json_schema, and requires the word "json" in the prompt. A compact schema
+    replaces PydanticOutputParser's verbose format instructions on every call.
+    """
+    try:
+        schema_json = json.dumps(schema.model_json_schema(), separators=(",", ":"))
+    except Exception:
+        schema_json = ""
+    if schema_json:
+        return (
+            "Respond with one valid JSON object only, matching this JSON Schema: "
+            f"{schema_json}"
+        )
+    return "Respond with one valid JSON object only."
+
+
 @lru_cache(maxsize=16)
 def get_llm(
     max_tokens: int | None = None,
@@ -202,24 +246,11 @@ def get_llm(
 ):
     """Return DeepSeek with Gemini as its sole automatic fallback."""
     request_timeout = LLM_REQUEST_TIMEOUT if timeout is None else timeout
-    available = _build_available_llms(request_timeout, thinking)
-    if not available:
-        raise ValueError(
-            "No LLM API keys found. Please set DEEPSEEK_API_KEY or "
-            "GEMINI_API_KEY in your .env file."
-        )
-
-    runnables = [
-        _with_cap(name, client, max_tokens).with_config(
-            callbacks=[_ProviderLogHandler(name)]
-        )
-        for name, client in available
-    ]
-
-    primary = runnables[0]
-    if len(runnables) > 1:
-        return primary.with_fallbacks(runnables[1:])
-    return primary
+    return _provider_runnables(
+        request_timeout,
+        thinking,
+        lambda name, client: _with_cap(name, client, max_tokens),
+    )
 
 
 def _structured_runnable(
@@ -230,20 +261,10 @@ def _structured_runnable(
 ):
     """Build a capped structured-output runnable for the given provider."""
     if name.startswith("DeepSeek"):
-        # DeepSeek's OpenAI-compatible endpoint exposes JSON mode, not strict
-        # json_schema, so the schema is described in the prompt instead.
-        # Its API also rejects response_format=json_object unless the word
-        # "json" appears in the prompt, and LangChain does not inject the
-        # schema into json_mode prompts. Inject the parser's format instructions
-        # centrally so every agent gets schema-faithful JSON from DeepSeek.
         from langchain_core.messages import HumanMessage, SystemMessage
-        from langchain_core.output_parsers import PydanticOutputParser
         from langchain_core.runnables import RunnableLambda
 
-        try:
-            instructions = PydanticOutputParser(pydantic_object=schema).get_format_instructions()
-        except Exception:
-            instructions = "Respond with a single valid JSON object only."
+        instructions = _deepseek_json_instructions(schema)
 
         def _add_json_hint(messages):
             hint = SystemMessage(content=instructions)
@@ -274,21 +295,8 @@ def get_structured_llm(
 ):
     """Return structured DeepSeek output with Gemini as the sole fallback."""
     request_timeout = LLM_REQUEST_TIMEOUT if timeout is None else timeout
-    available = _build_available_llms(request_timeout, thinking)
-    if not available:
-        raise ValueError(
-            "No LLM API keys found. Please set DEEPSEEK_API_KEY or "
-            "GEMINI_API_KEY in your .env file."
-        )
-
-    structured_runnables = [
-        _structured_runnable(name, client, schema, max_tokens).with_config(
-            callbacks=[_ProviderLogHandler(name)]
-        )
-        for name, client in available
-    ]
-
-    primary = structured_runnables[0]
-    if len(structured_runnables) > 1:
-        return primary.with_fallbacks(structured_runnables[1:])
-    return primary
+    return _provider_runnables(
+        request_timeout,
+        thinking,
+        lambda name, client: _structured_runnable(name, client, schema, max_tokens),
+    )

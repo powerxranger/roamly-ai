@@ -15,6 +15,15 @@ from src.utils.currency import SYMBOL_FOR_CODE
 
 _NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
+# Hotels run in parallel with flights and weather, so lodging is checked against
+# a deterministic share of the party budget rather than an arbitrary full-cap
+# comparison. The itinerary agent still reconciles the exact final total.
+STAY_BUDGET_SHARE = 0.35
+
+# Categories that may be trimmed deterministically when a cap retry still
+# overshoots. Stays, transport, and food are negotiated by the itinerary model.
+_SOFT_BUDGET_CATEGORIES = ("buffer", "activities", "other")
+
 
 def _midpoint_rate(price_range: Any) -> float | None:
     numbers = [
@@ -26,6 +35,71 @@ def _midpoint_rate(price_range: Any) -> float | None:
     if len(numbers) >= 2:
         return (numbers[0] + numbers[1]) / 2
     return numbers[0]
+
+
+def nightly_rate_midpoint(price_range: Any) -> float | None:
+    """Midpoint of a hotel nightly price range, or None when unparseable."""
+    return _midpoint_rate(price_range)
+
+
+def stay_budget_nightly_cap(
+    budget_amount: float | None,
+    budget_scope: str | None,
+    traveler_count: int | None,
+    total_nights: int | None,
+) -> float | None:
+    """Affordable nightly stay rate from a trip budget cap, or None if unknown."""
+    try:
+        amount = float(budget_amount or 0)
+    except (TypeError, ValueError):
+        return None
+    if amount <= 0 or not total_nights or total_nights <= 0:
+        return None
+    scope = str(budget_scope or "unspecified").strip().lower()
+    count = traveler_count if isinstance(traveler_count, int) and traveler_count > 0 else None
+    party_budget = amount * count if scope == "per_person" and count else amount
+    return round(party_budget * STAY_BUDGET_SHARE / total_nights, 2)
+
+
+def clamp_budget_items_to_cap(
+    items: list[dict[str, Any]] | None,
+    *,
+    cap: float | None,
+    hotel_data: list[dict[str, Any]] | None = None,
+    total_nights: int | None = None,
+    selected_stay: str | None = None,
+) -> tuple[list[dict[str, Any]], bool]:
+    """Trim soft budget categories toward a hard cap.
+
+    Returns the reconciled (possibly trimmed) items and whether anything changed.
+    Core categories (stays, transport, food, local transport) are never trimmed;
+    the caller decides how to handle any remaining overshoot.
+    """
+    normalized = _reconciled_items(items, hotel_data, total_nights, selected_stay) or []
+    if not normalized or cap is None:
+        return normalized, False
+    total = round(sum(item["amount"] for item in normalized), 2)
+    if total <= cap + 0.01:
+        return normalized, False
+
+    remaining = round(total - cap, 2)
+    trimmed = False
+    for category in _SOFT_BUDGET_CATEGORIES:
+        for item in normalized:
+            if remaining <= 0.01:
+                break
+            if item["category"] == category and item["amount"] > 0:
+                cut = min(item["amount"], remaining)
+                item["amount"] = round(item["amount"] - cut, 2)
+                remaining = round(remaining - cut, 2)
+                trimmed = True
+    if trimmed:
+        normalized = [
+            item
+            for item in normalized
+            if item["amount"] > 0.01 or item["category"] == "stays"
+        ]
+    return normalized, trimmed
 
 
 def _format_amount(value: float, *, indian: bool = False) -> str:

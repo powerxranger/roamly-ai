@@ -14,6 +14,7 @@ from src.models.trip import Itinerary, ItineraryDay
 from src.utils.budget import (
     budget_marker,
     budget_total,
+    clamp_budget_items_to_cap,
     format_budget,
     reconcile_budget_items,
 )
@@ -26,6 +27,21 @@ from src.utils.llm_calls import count_llm_calls
 from src.utils.logistics import route_constraint
 from src.utils.place import is_place_like, normalize_place
 from src.utils.plan_builder import build_trip_plan
+
+
+def _cap_for_budget_scope(
+    scope: str | None,
+    budget_cap_party: float | None,
+    traveler_count: int | None,
+) -> float | None:
+    """Budget cap on the plan's own basis (party total vs per traveler)."""
+    if budget_cap_party is None:
+        return None
+    if scope == "total":
+        return budget_cap_party
+    if scope == "per_person" and traveler_count:
+        return budget_cap_party / traveler_count
+    return None
 
 
 def _overnight_bases_text(hotel_data) -> str:
@@ -276,15 +292,12 @@ async def plan_itinerary(state: TripState):
                     selected_stay=result.stay_choice,
                 )
                 if reconciled_total is not None:
-                    plan_scope = result.budget_scope
-                    cap_for_items: float | None = None
-                    if plan_scope == "total":
-                        cap_for_items = budget_cap_party
-                    elif traveler_count:
-                        cap_for_items = budget_cap_party / traveler_count
+                    cap_for_items = _cap_for_budget_scope(
+                        result.budget_scope, budget_cap_party, traveler_count
+                    )
                     if (
                         cap_for_items is not None
-                        and reconciled_total > cap_for_items + 1
+                        and reconciled_total > cap_for_items + 0.01
                     ):
                         marker = budget_marker(currency)
                         correction = (
@@ -309,11 +322,24 @@ async def plan_itinerary(state: TripState):
                                 total_nights=max(len(retry_days) - 1, 0),
                                 selected_stay=retry_result.stay_choice,
                             )
-                            if retry_total is None or retry_total <= max(
-                                reconciled_total, cap_for_items + 1
+                            retry_cap = _cap_for_budget_scope(
+                                retry_result.budget_scope,
+                                budget_cap_party,
+                                traveler_count,
+                            )
+                            # Accept the retry only when it actually meets the cap.
+                            if (
+                                retry_total is not None
+                                and retry_cap is not None
+                                and retry_total <= retry_cap + 0.01
                             ):
                                 result = retry_result
                                 llm_increment = 2
+                            else:
+                                print(
+                                    "[Itinerary] Budget-cap retry still exceeded the cap; "
+                                    "keeping the better draft and trimming soft items."
+                                )
                         except Exception as retry_err:
                             print(
                                 f"[Itinerary] Budget-cap retry failed ({retry_err}); keeping first draft."
@@ -330,6 +356,33 @@ async def plan_itinerary(state: TripState):
                 total_nights=budget_nights,
                 selected_stay=result.stay_choice,
             )
+            if budget_amount is not None and budget_cap_party is not None:
+                cap_final = _cap_for_budget_scope(
+                    result.budget_scope, budget_cap_party, traveler_count
+                )
+                if cap_final is not None:
+                    bounded_items, trimmed = clamp_budget_items_to_cap(
+                        reconciled_items,
+                        cap=cap_final,
+                        hotel_data=hotel_data,
+                        total_nights=budget_nights,
+                        selected_stay=result.stay_choice,
+                    )
+                    if trimmed:
+                        reconciled_items = bounded_items
+                        budget_item_dicts = bounded_items
+                        final_total = round(
+                            sum(item["amount"] for item in reconciled_items), 2
+                        )
+                        if final_total > cap_final + 0.01:
+                            print(
+                                f"[Itinerary] Budget cap still exceeded after trimming soft "
+                                f"items ({final_total:,.2f} > {cap_final:,.2f})."
+                            )
+                        else:
+                            print(
+                                "[Itinerary] Trimmed optional budget items to fit the cap."
+                            )
             structured_budget = format_budget(
                 budget_item_dicts,
                 basis=result.budget_basis,

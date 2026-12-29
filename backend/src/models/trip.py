@@ -278,6 +278,10 @@ class TransitInfo(BaseModel):
     )
     season_tips: Optional[str] = Field(default=None, description="Booking tips and seasonal advice")
     summary: str = Field(default="", description="Executive route and transit summary")
+    source: Optional[str] = Field(
+        default=None,
+        description="Data provenance: 'live_search' when grounded in live web results, or 'model_knowledge' when using general model knowledge after a search fallback.",
+    )
 
     @field_validator("airlines", "airports", mode="before")
     @classmethod
@@ -308,6 +312,10 @@ class Hotel(BaseModel):
     location: Optional[str] = Field(default=None, description="Neighborhood or area")
     amenities: Optional[list[str]] = Field(default_factory=list, description="Key amenities")
     description: str = Field(default="", description="Hotel summary")
+    source: Optional[str] = Field(
+        default=None,
+        description="Data provenance: 'live_search' when grounded in live web results, or 'model_knowledge' when using general model knowledge after a search fallback.",
+    )
 
     @field_validator("tier", mode="before")
     @classmethod

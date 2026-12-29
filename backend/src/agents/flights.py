@@ -10,6 +10,7 @@ from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import TransitInfo
 from src.utils.currency import currency_rule, resolve_currency
 from src.utils.llm_calls import count_llm_calls
+from src.utils.provenance import LIVE_SEARCH, MODEL_KNOWLEDGE, source_label
 
 
 async def find_flights(state: TripState):
@@ -51,12 +52,26 @@ async def find_flights(state: TripState):
         else:
             search_query = f"{destination} transit options flights train road"
 
+    flight_source = MODEL_KNOWLEDGE
     try:
         flight_search_results = await tavily_mcp_search(search_query)
-        search_context = str(flight_search_results) if flight_search_results else ""
+        if flight_search_results:
+            search_context = str(flight_search_results)
+            flight_source = LIVE_SEARCH
+        else:
+            print("[Flights] Live web search returned no results. Falling back to model transit knowledge...")
+            search_context = (
+                f"No live web search results were available for travel from {origin or 'the origin'} "
+                f"to {destination}. Use general model knowledge for transit options and typical fares, "
+                "and do not claim live verification or current availability."
+            )
     except Exception as search_err:
         print(f"[Flights] Live web search unavailable ({search_err}). Falling back to model transit intelligence...")
-        search_context = f"Transit and local navigation options for {destination}."
+        search_context = (
+            f"No live web search results were available for travel from {origin or 'the origin'} "
+            f"to {destination}. Use general model knowledge for transit options and typical fares, "
+            "and do not claim live verification or current availability."
+        )
 
     try:
         structured_llm = get_structured_llm(
@@ -79,6 +94,7 @@ async def find_flights(state: TripState):
             flight_info.origin = origin
         if destination and not flight_info.destination:
             flight_info.destination = destination
+        flight_info.source = flight_source
 
         # Sanitize: if departure and arrival airports are identical, flying is impossible
         if flight_info.departure_airport and flight_info.arrival_airport:
@@ -110,6 +126,8 @@ async def find_flights(state: TripState):
 
     model_dict = flight_info.model_dump()
     flight_lines = []
+    if flight_info.source:
+        flight_lines.append(f"Data Source: {source_label(flight_info.source)}")
     if flight_info.origin:
         flight_lines.append(f"Departure Origin: {flight_info.origin}")
     if flight_info.destination:
