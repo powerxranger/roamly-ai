@@ -6,6 +6,7 @@ import {
   Briefcase
 } from 'lucide-react';
 import { ParsedWeatherInfo } from '../types';
+import { sourceLabel } from '../utils/provenance';
 import { InlineMarkdown } from './MarkdownRenderer';
 
 interface WeatherWidgetProps {
@@ -14,18 +15,7 @@ interface WeatherWidgetProps {
   printMode?: boolean;
 }
 
-const weatherSourceLabel = (source?: string): string => {
-  switch (source) {
-    case 'openweather':
-      return 'Live forecast';
-    case 'live_search':
-      return 'Seasonal climate guidance';
-    case 'general_guidance':
-      return 'General seasonal guidance';
-    default:
-      return '';
-  }
-};
+const weatherSourceLabel = (source?: string): string => sourceLabel(source);
 
 export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destination, printMode = false }) => {
   const [checkedItems, setCheckedItems] = useState<Record<number, boolean>>({});

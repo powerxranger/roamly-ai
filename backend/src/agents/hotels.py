@@ -8,6 +8,7 @@ from src.config.settings import LLM_MAX_TOKENS_RESEARCH
 from src.graph.state import TripState
 from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import HotelList, Hotel
+from src.utils.agent_messages import HOTELS_STATUS_MESSAGE
 from src.utils.budget import (
     budget_marker,
     nightly_rate_midpoint,
@@ -285,7 +286,7 @@ async def find_hotels(state: TripState):
         "hotel_data": model_dicts,
         "hotels": formatted_text,
         "messages": [
-            AIMessage(content="Hotel recommendations generated.")
+            AIMessage(content=HOTELS_STATUS_MESSAGE)
         ],
         "llm_calls": count_llm_calls(),
     }

@@ -10,22 +10,33 @@ export interface BudgetSummary {
   items?: BudgetLineItem[];
 }
 
-const CURRENCY_SYMBOLS: Record<string, string> = {
-  USD: '$',
-  GBP: '£',
-  EUR: '€',
-  JPY: '¥',
-  INR: '₹',
-};
-
 export function formatBudgetAmount(amount: number, currencyCode?: string): string {
   const code = (currencyCode || 'USD').trim().toUpperCase() || 'USD';
   const locale = code === 'INR' ? 'en-IN' : 'en-US';
-  const formatted = new Intl.NumberFormat(locale, {
-    maximumFractionDigits: 2,
-  }).format(amount);
-  const symbol = CURRENCY_SYMBOLS[code];
-  return symbol ? `${symbol}${formatted}` : `${code} ${formatted}`;
+  const normalizeSpaces = (value: string): string => value.replace(/\u00a0/g, ' ');
+  const format = (currencyDisplay: 'narrowSymbol' | 'code'): string =>
+    normalizeSpaces(
+      new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency: code,
+        currencyDisplay,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      }).format(amount),
+    );
+
+  try {
+    const narrow = format('narrowSymbol');
+    // Shared dollar symbols are ambiguous: show the ISO code for non-USD dollar currencies.
+    if (code !== 'USD' && narrow.includes('$')) return format('code');
+    return narrow;
+  } catch {
+    const numeric = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    }).format(amount);
+    return `${code} ${numeric}`;
+  }
 }
 
 /**

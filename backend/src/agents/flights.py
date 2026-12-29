@@ -8,6 +8,7 @@ from src.config.settings import LLM_MAX_TOKENS_RESEARCH
 from src.graph.state import TripState
 from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import TransitInfo
+from src.utils.agent_messages import FLIGHTS_STATUS_MESSAGE
 from src.utils.currency import currency_rule, resolve_currency
 from src.utils.llm_calls import count_llm_calls
 from src.utils.provenance import LIVE_SEARCH, MODEL_KNOWLEDGE, source_label
@@ -170,7 +171,7 @@ async def find_flights(state: TripState):
         "flight_data": model_dict,
         "flights": formatted_text,
         "messages": [
-            AIMessage(content="Flight recommendations generated")
+            AIMessage(content=FLIGHTS_STATUS_MESSAGE)
         ],
         "llm_calls": count_llm_calls(),
     }

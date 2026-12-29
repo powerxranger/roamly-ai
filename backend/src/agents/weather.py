@@ -13,6 +13,7 @@ from src.graph.state import TripState
 from src.mcp_servers.weather_tools import forecast_mcp_search
 from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import Weather
+from src.utils.agent_messages import WEATHER_PRESERVED_MESSAGE, WEATHER_STATUS_PREFIX
 from src.utils.llm_calls import count_llm_calls
 from src.utils.provenance import (
     GENERAL_GUIDANCE,
@@ -246,7 +247,7 @@ async def check_weather(state: TripState):
                 return {
                     "weather_data": model_dict,
                     "weather": state.get("weather", ""),
-                    "messages": [AIMessage(content="Preserved existing weather data.")],
+                    "messages": [AIMessage(content=WEATHER_PRESERVED_MESSAGE)],
                     "llm_calls": count_llm_calls(0),
                 }
             # Live climate research is unavailable (for example the search plan
@@ -335,7 +336,7 @@ async def check_weather(state: TripState):
         "weather_data": model_dict,
         "weather": formatted_text,
         "messages": [
-            AIMessage(content=f"Weather intelligence fetched via {label}")
+            AIMessage(content=f"{WEATHER_STATUS_PREFIX} via {label}")
         ],
         "llm_calls": count_llm_calls(),
     }
