@@ -70,6 +70,24 @@ describe('hotelStays', () => {
     expect(groups[0].nights).toBe(4);
   });
 
+  it('keeps a repeated hub as separate stays in visiting order', () => {
+    const hotels = [
+      hotel({ name: 'Leh first stay', city: 'Leh', nights: 3 }),
+      hotel({ name: 'Nubra camp', city: 'Nubra Valley', nights: 2 }),
+      hotel({ name: 'Pangong camp', city: 'Pangong Lake', nights: 1 }),
+      hotel({ name: 'Leh final stay', city: 'Leh', nights: 1 }),
+    ];
+
+    const groups = groupHotelsByCity(hotels);
+
+    expect(groups.map((item) => [item.city, item.nights, item.hotels.length])).toEqual([
+      ['Leh', 3, 1],
+      ['Nubra Valley', 2, 1],
+      ['Pangong Lake', 1, 1],
+      ['Leh', 1, 1],
+    ]);
+  });
+
   it('keeps city-less hotels in an Other stays group for multi-city plans', () => {
     const hotels = [
       hotel({ name: 'City stay', city: 'Boston', nights: 4 }),

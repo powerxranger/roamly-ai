@@ -127,7 +127,7 @@ function planningTasks(event: StreamEvent): PlannerTask[] {
 function route(event: StreamEvent): PlanningProgress {
   const intentType = event.intent_type;
 
-  if (intentType === 'off_topic' || intentType === 'needs_details') {
+  if (intentType === 'off_topic' || intentType === 'needs_details' || intentType === 'infeasible') {
     return { phase: 'quick_reply', tasks: [] };
   }
   if (intentType === 'question') {

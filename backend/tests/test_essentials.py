@@ -344,7 +344,6 @@ class TestEssentialsAssembly(unittest.TestCase):
             finalize_plan(
                 {
                     "plan": plan,
-                    "essentials": existing,
                     "essentials": None,
                     "intent": {"intent_type": "change_hotels"},
                 }
@@ -392,6 +391,9 @@ class TestItineraryUsesEssentials(unittest.TestCase):
             "ICOCA",
         )
         self.assertEqual(result["plan"]["essentials"]["safety"], ["Carry cash."])
+        # finalize_plan attaches the single essentials channel; the parallel
+        # trip branch must not write it concurrently.
+        self.assertNotIn("essentials", result)
 
     def test_component_update_preserves_essentials(self):
         state = {
