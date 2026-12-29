@@ -246,8 +246,7 @@ roamly-ai/
 
 - The free Neon Postgres plan includes 1 GB storage and 100 compute-hours per project per month, with scale-to-zero after 5 minutes idle. That is sufficient for a demo; upgrade for sustained traffic.
 - Guest profiles are device-scoped by design. Real accounts are not implemented yet, but finished plans can be shared through unguessable read-only links.
-- The four sample postcards use CC-licensed Wikimedia photos, resized and bundled locally. See [`frontend/public/postcards/CREDITS.md`](frontend/public/postcards/CREDITS.md). A production build would use a licensed image provider.
-- The sample set is intentionally small: Paris, Thailand, Japan, and Rajasthan.
+- The landing-page sample prompts are generic product examples and are kept independent of any evaluation suite.
 
 ---
 
