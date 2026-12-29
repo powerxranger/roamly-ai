@@ -124,7 +124,7 @@ class TestResearchEssentials(unittest.TestCase):
         self.assertIn("phrases", query)
         self.assertIn("emergency", query)
         self.assertEqual(options.get("search_depth"), "fast")
-        data = result["essentials_data"]
+        data = result["essentials"]
         self.assertEqual(data["connectivity"]["transit_card"], "ICOCA card.")
         self.assertEqual([contact["number"] for contact in data["emergency"]], ["110"])
         self.assertEqual(
@@ -172,7 +172,7 @@ class TestResearchEssentials(unittest.TestCase):
         self.assertIn("Emergency contact search:", prompt_text)
         self.assertIn("Official Japan police: 110", prompt_text)
         self.assertEqual(
-            [contact["number"] for contact in result["essentials_data"]["emergency"]],
+            [contact["number"] for contact in result["essentials"]["emergency"]],
             ["110"],
         )
 
@@ -206,10 +206,10 @@ class TestResearchEssentials(unittest.TestCase):
              patch("src.agents.essentials.get_structured_llm", return_value=llm):
             result = asyncio.run(research_essentials(state))
 
-        self.assertEqual(result["essentials_data"]["emergency"], [])
+        self.assertEqual(result["essentials"]["emergency"], [])
         self.assertIn(
             "could not be verified",
-            result["essentials_data"]["emergency_note"],
+            result["essentials"]["emergency_note"],
         )
 
     def test_edit_itinerary_reuses_existing_essentials(self):
@@ -228,7 +228,7 @@ class TestResearchEssentials(unittest.TestCase):
              patch("src.agents.essentials.get_structured_llm") as llm:
             result = asyncio.run(research_essentials(state))
 
-        self.assertEqual(result, {"essentials_data": existing})
+        self.assertEqual(result, {"essentials": existing})
         search.assert_not_awaited()
         llm.assert_not_called()
 
@@ -248,7 +248,7 @@ class TestResearchEssentials(unittest.TestCase):
              patch("src.agents.essentials.get_structured_llm", return_value=llm):
             result = asyncio.run(research_essentials(state))
 
-        self.assertIn("essentials_data", result)
+        self.assertIn("essentials", result)
         self.assertEqual(result["llm_calls"], 1)
 
     def test_returns_empty_when_llm_fails_without_existing(self):
@@ -264,7 +264,7 @@ class TestResearchEssentials(unittest.TestCase):
              patch("src.agents.essentials.get_structured_llm", return_value=llm):
             result = asyncio.run(research_essentials(state))
 
-        self.assertEqual(result, {"essentials_data": None})
+        self.assertEqual(result, {"essentials": None})
 
     def test_new_trip_failure_does_not_reuse_old_essentials(self):
         old = {"phrases": [{"local": "Bonjour", "english": "Hello"}]}
@@ -273,14 +273,14 @@ class TestResearchEssentials(unittest.TestCase):
         state = {
             "destination": "Kyoto",
             "intent": {"intent_type": "new_trip", "needs_itinerary": True},
-            "essentials_data": old,
+            "essentials": old,
         }
 
         with patch("src.agents.essentials.tavily_mcp_search", new=AsyncMock(return_value="")), \
              patch("src.agents.essentials.get_structured_llm", return_value=llm):
             result = asyncio.run(research_essentials(state))
 
-        self.assertIsNone(result["essentials_data"])
+        self.assertIsNone(result["essentials"])
 
 
 class TestEssentialsAssembly(unittest.TestCase):
@@ -327,7 +327,7 @@ class TestEssentialsAssembly(unittest.TestCase):
             finalize_plan(
                 {
                     "plan": plan,
-                    "essentials_data": essentials,
+                    "essentials": essentials,
                     "intent": {"intent_type": "new_trip"},
                 }
             )
@@ -345,7 +345,7 @@ class TestEssentialsAssembly(unittest.TestCase):
                 {
                     "plan": plan,
                     "essentials": existing,
-                    "essentials_data": None,
+                    "essentials": None,
                     "intent": {"intent_type": "change_hotels"},
                 }
             )
@@ -355,7 +355,7 @@ class TestEssentialsAssembly(unittest.TestCase):
         self.assertEqual(result["essentials"], existing)
 
     def test_finalize_without_plan_is_a_noop(self):
-        result = asyncio.run(finalize_plan({"essentials_data": {"phrases": []}}))
+        result = asyncio.run(finalize_plan({"essentials": {"phrases": []}}))
 
         self.assertEqual(result, {})
 
@@ -379,7 +379,7 @@ class TestItineraryUsesEssentials(unittest.TestCase):
         state = {
             "destination": "Kyoto",
             "intent": {"needs_itinerary": True, "duration_days": 2},
-            "essentials_data": essentials,
+            "essentials": essentials,
             "llm_calls": 0,
         }
 
