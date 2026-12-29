@@ -225,6 +225,8 @@ __marimo__/
 # Node / Frontend
 node_modules/
 dist/
+frontend/test-results/
+frontend/playwright-report/
 .env.local
 .env.*.local
 npm-debug.log*
