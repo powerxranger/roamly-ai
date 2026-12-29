@@ -1,4 +1,5 @@
 import asyncio
+import hmac
 import json
 import re
 import traceback
@@ -38,6 +39,7 @@ from src.config.settings import (
     CORS_ORIGINS,
     DEEPSEEK_API_KEY,
     DEEPSEEK_MODEL,
+    EVAL_API_KEY,
     GEMINI_API_KEY,
     GEMINI_MODEL,
     HOST,
@@ -56,6 +58,7 @@ from src.config.settings import (
     RELOAD,
     has_llm_key,
 )
+from src.eval_api import EvalRequest, extract_messages, run_eval, stream_eval_events
 from src.graph.runner import run_travel_agent, stream_travel_agent
 from src.utils.rate_limit import (
     RateLimit,
@@ -223,6 +226,19 @@ def _travel_error_details(exc: BaseException) -> tuple[int, dict]:
             "raw_error": err_msg,
         }
     return 500, {"error": err_msg, "raw_error": err_msg}
+
+
+async def require_eval_key(
+    x_eval_key: str | None = Header(default=None, alias="X-Eval-Key"),
+) -> None:
+    """Require the static key configured for Verdict eval requests."""
+    if not EVAL_API_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="Eval endpoint is not configured. Set EVAL_API_KEY on the backend.",
+        )
+    if not x_eval_key or not hmac.compare_digest(x_eval_key, EVAL_API_KEY):
+        raise HTTPException(status_code=401, detail="Invalid or missing X-Eval-Key.")
 
 
 async def require_user(authorization: str | None = Header(default=None)) -> dict:
@@ -518,6 +534,85 @@ async def travel_planner(
             content={"success": False, **details},
             headers=headers,
         )
+
+
+# =========================
+# Verdict evaluation protocol
+# =========================
+
+@app.post("/api/eval", dependencies=[Depends(require_eval_key)])
+async def eval_agent(payload: EvalRequest, request: Request):
+    """Evaluate one generic Verdict task through the existing planning pipeline.
+
+    Returns one JSON payload by default, or SSE events when the client sends
+    ``Accept: text/event-stream``. The SSE event names (``node_start``,
+    ``node_complete``, ``complete``) match Verdict's generic streaming agent.
+    """
+    try:
+        extract_messages(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    wants_stream = "text/event-stream" in request.headers.get("accept", "").lower()
+
+    if wants_stream:
+        async def event_generator():
+            try:
+                guest = await create_guest_user()
+            except RuntimeError as exc:
+                error_event = {
+                    "event": "error",
+                    "status_code": 503,
+                    "error": str(exc),
+                }
+                yield f"data: {json.dumps(error_event)}\n\n"
+                return
+            try:
+                async for event in stream_eval_events(
+                    payload,
+                    user_id=str(guest["id"]),
+                    stream_fn=stream_travel_agent,
+                ):
+                    yield f"data: {json.dumps(event)}\n\n"
+            except Exception as exc:
+                status_code, details = _travel_error_details(exc)
+                error_event = {
+                    "event": "error",
+                    "status_code": status_code,
+                    **details,
+                }
+                yield f"data: {json.dumps(error_event)}\n\n"
+
+        return StreamingResponse(
+            event_generator(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
+
+    try:
+        guest = await create_guest_user()
+    except RuntimeError as exc:
+        return JSONResponse(
+            status_code=503,
+            content={"success": False, "error": str(exc)},
+        )
+    try:
+        result = await run_eval(
+            payload,
+            user_id=str(guest["id"]),
+            stream_fn=stream_travel_agent,
+        )
+    except Exception as exc:
+        status_code, details = _travel_error_details(exc)
+        return JSONResponse(
+            status_code=status_code,
+            content={"success": False, **details},
+        )
+    return result
 
 
 # =========================
