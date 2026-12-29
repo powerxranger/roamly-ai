@@ -22,23 +22,9 @@ const flight = {
   airlines: ['Air India', 'ANA'],
 };
 
-describe('parseTravelDates', () => {
+describe('parseTravelDates legacy fallback', () => {
   it('parses ISO date ranges', () => {
     expect(parseTravelDates('2026-12-20 to 2026-12-25')).toEqual({
-      checkIn: '2026-12-20',
-      checkOut: '2026-12-25',
-    });
-  });
-
-  it('parses month-name ranges with an explicit year', () => {
-    expect(parseTravelDates('Dec 20 to Dec 25, 2026')).toEqual({
-      checkIn: '2026-12-20',
-      checkOut: '2026-12-25',
-    });
-  });
-
-  it('parses ranges where each date carries its own year and comma', () => {
-    expect(parseTravelDates('Dec 20, 2026 to Dec 25, 2026')).toEqual({
       checkIn: '2026-12-20',
       checkOut: '2026-12-25',
     });
@@ -51,28 +37,8 @@ describe('parseTravelDates', () => {
     });
   });
 
-  it('parses repeated month names', () => {
-    expect(parseTravelDates('20 December 2026 to 25 December 2026')).toEqual({
-      checkIn: '2026-12-20',
-      checkOut: '2026-12-25',
-    });
-  });
-
-  it('parses a range that only repeats the day', () => {
-    expect(parseTravelDates('Nov 12 to 15, 2027')).toEqual({
-      checkIn: '2027-11-12',
-      checkOut: '2027-11-15',
-    });
-  });
-
-  it('parses day-first ranges', () => {
-    expect(parseTravelDates('20-25 December 2026')).toEqual({
-      checkIn: '2026-12-20',
-      checkOut: '2026-12-25',
-    });
-  });
-
-  it('returns nothing for vague seasons', () => {
+  it('does not regex-guess month names or vague seasons', () => {
+    expect(parseTravelDates('Dec 20 to Dec 25, 2026')).toEqual({});
     expect(parseTravelDates('next weekend')).toEqual({});
     expect(parseTravelDates('summer')).toEqual({});
   });
@@ -92,8 +58,13 @@ describe('toIataCode', () => {
 });
 
 describe('buildFlightBookingLinks', () => {
-  it('builds Google, Skyscanner and Kayak links when IATA codes exist', () => {
-    const links = buildFlightBookingLinks({ ...flight, travelDates: '2026-12-20 to 2026-12-25' });
+  it('uses structured ISO dates for dated flight links', () => {
+    const links = buildFlightBookingLinks({
+      ...flight,
+      travelDates: 'Dec 20 to 25, 2026',
+      travelStartDate: '2026-12-20',
+      travelEndDate: '2026-12-25',
+    });
     const byId = Object.fromEntries(links.map((link) => [link.id, link.url]));
 
     expect(links.map((link) => link.provider)).toEqual(['Google Flights', 'Skyscanner', 'Kayak']);
@@ -104,6 +75,25 @@ describe('buildFlightBookingLinks', () => {
     expect(byId['kayak']).toBe(
       'https://www.kayak.com/flights/DEL-HND/2026-12-20/2026-12-25?sort=bestflight_a'
     );
+  });
+
+  it('falls back to legacy ISO text when structured dates are missing', () => {
+    const links = buildFlightBookingLinks({
+      ...flight,
+      travelDates: '2026-12-20 to 2026-12-25',
+    });
+    const kayak = links.find((link) => link.id === 'kayak');
+    expect(kayak?.url).toContain('/2026-12-20/2026-12-25');
+  });
+
+  it('ignores invalid structured dates', () => {
+    const links = buildFlightBookingLinks({
+      ...flight,
+      travelStartDate: 'not-a-date',
+      travelEndDate: '2026-02-30',
+    });
+    const skyscanner = links.find((link) => link.id === 'skyscanner');
+    expect(skyscanner?.url).not.toContain('?adultsv2');
   });
 
   it('skips flight links for a ground-only trip', () => {
@@ -133,10 +123,12 @@ describe('buildFlightBookingLinks', () => {
 });
 
 describe('buildHotelBookingLinks', () => {
-  it('builds destination-level stay links with dates', () => {
+  it('builds destination-level stay links with structured dates', () => {
     const links = buildHotelBookingLinks({
       destination: 'Tokyo',
-      travelDates: '2026-12-20 to 2026-12-25',
+      travelDates: 'Dec 20 to 25, 2026',
+      travelStartDate: '2026-12-20',
+      travelEndDate: '2026-12-25',
     });
 
     expect(links.map((link) => link.provider)).toEqual(['Booking.com', 'Airbnb', 'Kayak']);
@@ -158,7 +150,7 @@ describe('buildHotelBookingLinks', () => {
   it('derives a checkout date from the trip length', () => {
     const links = buildHotelBookingLinks({
       destination: 'Tokyo',
-      travelDates: '2026-12-20',
+      travelStartDate: '2026-12-20',
       nights: 6,
     });
 
@@ -172,7 +164,9 @@ describe('buildPlanBookingLinks', () => {
     destinationTitle: 'Tokyo, Japan',
     budgetItems: [],
     origin: 'Delhi',
-    travelDates: '2026-12-20 to 2026-12-25',
+    travelDates: 'Dec 20 to 25, 2026',
+    travelStartDate: '2026-12-20',
+    travelEndDate: '2026-12-25',
     durationLabel: '6 Days',
     overviewSummary: '',
     flights: {
@@ -203,6 +197,9 @@ describe('buildPlanBookingLinks', () => {
     expect(links.flights.length).toBeGreaterThan(0);
     expect(links.stays.length).toBeGreaterThan(0);
     expect(nightsFromPlan(plan)).toBe(5);
+    const booking = links.stays.find((link) => link.id === 'booking');
+    expect(booking?.url).toContain('checkin=2026-12-20');
+    expect(booking?.url).toContain('checkout=2026-12-25');
   });
 
   it('uses the transit destination instead of a multi-city title for flights', () => {

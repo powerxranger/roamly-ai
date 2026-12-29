@@ -39,6 +39,36 @@ export function isAbortError(err: unknown): boolean {
   );
 }
 
+async function readJson(response: Response): Promise<{ data: any; parsed: boolean }> {
+  try {
+    return { data: await response.json(), parsed: true };
+  } catch {
+    return { data: undefined, parsed: false };
+  }
+}
+
+function apiErrorFrom(data: any, fallback: string, status: number): ApiError {
+  return new ApiError(data?.error || fallback, status, data?.raw_error, data?.missing);
+}
+
+async function assertSuccessResponse(
+  response: Response,
+  fallback: string,
+  predicate: (data: any) => boolean = (data) => Boolean(data?.success)
+): Promise<any> {
+  const { data, parsed } = await readJson(response);
+  if (!response.ok || !parsed || data == null || !predicate(data)) {
+    throw apiErrorFrom(data, fallback, response.status);
+  }
+  return data;
+}
+
+async function assertOkResponse(response: Response, fallback: string): Promise<void> {
+  if (response.ok) return;
+  const { data } = await readJson(response);
+  throw apiErrorFrom(data, fallback, response.status);
+}
+
 // Browser-scoped guest profile. The token is a bearer secret: clearing site
 // data or switching browsers/devices starts a fresh profile.
 const GUEST_TOKEN_KEY = 'roamly_guest_token';
@@ -69,19 +99,11 @@ async function requestGuestToken(): Promise<string> {
     throw new ApiError('Could not start a guest profile. Please try again.', 0);
   }
 
-  let data: any;
-  try {
-    data = await response.json();
-  } catch {
-    // fall through to the status error below
-  }
-
-  if (!response.ok || !data?.success || !data?.token) {
-    throw new ApiError(
-      data?.error || 'Could not start a guest profile. Please try again.',
-      response.status
-    );
-  }
+  const data = await assertSuccessResponse(
+    response,
+    'Could not start a guest profile. Please try again.',
+    (payload) => Boolean(payload?.success && payload?.token)
+  );
 
   try {
     localStorage.setItem(GUEST_TOKEN_KEY, data.token);
@@ -143,7 +165,11 @@ export async function checkHealth(timeoutMs = 10000): Promise<HealthResponse> {
     if (!response.ok) {
       throw new ApiError(`Health check failed with HTTP ${response.status}`, response.status);
     }
-    return await response.json();
+    const { data, parsed } = await readJson(response);
+    if (!parsed) {
+      throw new ApiError('Health check failed with an invalid response.', response.status);
+    }
+    return data as HealthResponse;
   } finally {
     clearTimeout(timer);
   }
@@ -166,14 +192,8 @@ export async function getDestinationImage(name: string): Promise<DestinationImag
     return null;
   }
 
-  let data: any;
-  try {
-    data = await response.json();
-  } catch {
-    return null;
-  }
-
-  if (!response.ok || !data?.success || typeof data.image !== 'string' || !data.image) {
+  const { data, parsed } = await readJson(response);
+  if (!response.ok || !parsed || !data?.success || typeof data.image !== 'string' || !data.image) {
     return null;
   }
 
@@ -190,18 +210,10 @@ export async function getDestinationImage(name: string): Promise<DestinationImag
 
 export async function listTrips(): Promise<TripSummary[]> {
   const response = await authFetch(`${BASE_URL}/api/trips`);
-
-  let data: any;
-  try {
-    data = await response.json();
-  } catch {
-    throw new ApiError('Could not load saved trips. Please try again.', response.status);
-  }
-
-  if (!response.ok || !data?.success) {
-    throw new ApiError(data?.error || 'Could not load saved trips.', response.status);
-  }
-
+  const data = await assertSuccessResponse(
+    response,
+    'Could not load saved trips. Please try again.'
+  );
   return (data.trips || []) as TripSummary[];
 }
 
@@ -209,18 +221,11 @@ export async function getTrip(threadId: string): Promise<TripRecord> {
   const response = await authFetch(
     `${BASE_URL}/api/trips/${encodeURIComponent(threadId)}`
   );
-
-  let data: any;
-  try {
-    data = await response.json();
-  } catch {
-    throw new ApiError('Could not load trip. Please try again.', response.status);
-  }
-
-  if (!response.ok || !data?.success || !data?.trip) {
-    throw new ApiError(data?.error || 'Trip not found.', response.status);
-  }
-
+  const data = await assertSuccessResponse(
+    response,
+    'Could not load trip. Please try again.',
+    (payload) => Boolean(payload?.success && payload?.trip)
+  );
   return data.trip as TripRecord;
 }
 
@@ -229,16 +234,7 @@ export async function deleteTrip(threadId: string): Promise<void> {
     `${BASE_URL}/api/trips/${encodeURIComponent(threadId)}`,
     { method: 'DELETE' }
   );
-
-  if (!response.ok) {
-    let data: any;
-    try {
-      data = await response.json();
-    } catch {
-      // ignore
-    }
-    throw new ApiError(data?.error || 'Could not delete trip.', response.status);
-  }
+  await assertOkResponse(response, 'Could not delete trip.');
 }
 
 export async function createShareLink(
@@ -255,18 +251,11 @@ export async function createShareLink(
         }
       : { method: 'POST' }
   );
-
-  let data: any;
-  try {
-    data = await response.json();
-  } catch {
-    throw new ApiError('Could not share trip. Please try again.', response.status);
-  }
-
-  if (!response.ok || !data?.success || !data?.share_token) {
-    throw new ApiError(data?.error || 'Could not share this trip.', response.status);
-  }
-
+  const data = await assertSuccessResponse(
+    response,
+    'Could not share trip. Please try again.',
+    (payload) => Boolean(payload?.success && payload?.share_token)
+  );
   return data.share_token as string;
 }
 
@@ -274,18 +263,10 @@ export async function listShareLinks(threadId: string): Promise<SharedLinkSummar
   const response = await authFetch(
     `${BASE_URL}/api/trips/${encodeURIComponent(threadId)}/share`
   );
-
-  let data: any;
-  try {
-    data = await response.json();
-  } catch {
-    throw new ApiError('Could not load shared links. Please try again.', response.status);
-  }
-
-  if (!response.ok || !data?.success) {
-    throw new ApiError(data?.error || 'Could not load shared links.', response.status);
-  }
-
+  const data = await assertSuccessResponse(
+    response,
+    'Could not load shared links. Please try again.'
+  );
   return (data.links || []) as SharedLinkSummary[];
 }
 
@@ -294,16 +275,7 @@ export async function revokeShareLink(threadId: string, token: string): Promise<
     `${BASE_URL}/api/trips/${encodeURIComponent(threadId)}/share/${encodeURIComponent(token)}`,
     { method: 'DELETE' }
   );
-
-  if (!response.ok) {
-    let data: any;
-    try {
-      data = await response.json();
-    } catch {
-      // ignore
-    }
-    throw new ApiError(data?.error || 'Could not revoke this link.', response.status);
-  }
+  await assertOkResponse(response, 'Could not revoke this link.');
 }
 
 export async function revokeAllShareLinks(threadId: string): Promise<void> {
@@ -311,16 +283,7 @@ export async function revokeAllShareLinks(threadId: string): Promise<void> {
     `${BASE_URL}/api/trips/${encodeURIComponent(threadId)}/share`,
     { method: 'DELETE' }
   );
-
-  if (!response.ok) {
-    let data: any;
-    try {
-      data = await response.json();
-    } catch {
-      // ignore
-    }
-    throw new ApiError(data?.error || 'Could not stop sharing.', response.status);
-  }
+  await assertOkResponse(response, 'Could not stop sharing.');
 }
 
 export async function getSharedTrip(token: string): Promise<SharedTrip | null> {
@@ -332,23 +295,11 @@ export async function getSharedTrip(token: string): Promise<SharedTrip | null> {
     return null;
   }
 
-  let data: any;
-  try {
-    data = await response.json();
-  } catch {
-    throw new ApiError(
-      'Could not load shared itinerary. Please try again.',
-      response.status
-    );
-  }
-
-  if (!response.ok || !data?.success || !data?.trip) {
-    throw new ApiError(
-      data?.error || 'Could not load this shared itinerary.',
-      response.status
-    );
-  }
-
+  const data = await assertSuccessResponse(
+    response,
+    'Could not load shared itinerary. Please try again.',
+    (payload) => Boolean(payload?.success && payload?.trip)
+  );
   return data.trip as SharedTrip;
 }
 
@@ -384,14 +335,12 @@ export async function planTravelStream(
   }
 
   if (!response.ok) {
-    let errData: any;
-    try {
-      errData = await response.json();
-    } catch {
-      // not json
-    }
-    const errorMessage = errData?.error || 'Something went wrong. Please try again.';
-    throw new ApiError(errorMessage, response.status, errData?.raw_error, errData?.missing);
+    const { data } = await readJson(response);
+    throw apiErrorFrom(
+      data,
+      'Something went wrong. Please try again.',
+      response.status
+    );
   }
 
   if (!response.body) {

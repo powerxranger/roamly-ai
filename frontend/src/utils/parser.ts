@@ -19,6 +19,8 @@ export function parseTripResponse(
       destinationTitle: data.plan.destination_title,
       origin: data.plan.origin || data.plan.flights.origin,
       travelDates: data.plan.travel_dates,
+      travelStartDate: data.plan.travel_start_date || undefined,
+      travelEndDate: data.plan.travel_end_date || undefined,
       durationDays: data.plan.duration_days,
       durationLabel: data.plan.duration_label,
       currencyCode: data.plan.currency_code,
@@ -65,6 +67,7 @@ export function parseTripResponse(
           details: data.plan.flights.road_option.details,
         } : undefined,
         seasonTips: data.plan.flights.season_tips,
+        source: data.plan.flights.source || undefined,
         rawText: data.flight_results || '',
       },
       hotels: (data.plan.hotels || []).map(h => ({
@@ -76,6 +79,7 @@ export function parseTripResponse(
         location: h.location,
         amenities: h.amenities,
         description: h.description,
+        source: h.source || undefined,
       })),
       itineraryDays: (data.plan.itinerary_days || []).map(d => ({
         dayNumber: d.day_number,

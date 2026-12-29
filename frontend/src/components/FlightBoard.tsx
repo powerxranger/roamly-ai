@@ -21,6 +21,8 @@ interface FlightBoardProps {
   flights: ParsedFlightInfo;
   destination: string;
   travelDates?: string;
+  travelStartDate?: string;
+  travelEndDate?: string;
   printMode?: boolean;
 }
 
@@ -28,6 +30,8 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
   flights,
   destination,
   travelDates,
+  travelStartDate,
+  travelEndDate,
   printMode = false,
 }) => {
   const [showRaw, setShowRaw] = useState(false);
@@ -38,8 +42,10 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
         origin: flights.origin,
         destinationTitle: destination,
         travelDates,
+        travelStartDate,
+        travelEndDate,
       }),
-    [flights, destination, travelDates]
+    [flights, destination, travelDates, travelStartDate, travelEndDate]
   );
 
   // Ground-only route (road/drive or train without flight duration)

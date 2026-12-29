@@ -103,6 +103,8 @@ def _build_input(
             "destination": existing_state.get("destination", ""),
             "origin": existing_state.get("origin", ""),
             "travel_dates": existing_state.get("travel_dates"),
+            "travel_start_date": existing_state.get("travel_start_date"),
+            "travel_end_date": existing_state.get("travel_end_date"),
             "flights": existing_state.get("flights", ""),
             "hotels": existing_state.get("hotels", ""),
             "weather": existing_state.get("weather", ""),

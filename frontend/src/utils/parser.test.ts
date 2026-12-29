@@ -121,6 +121,36 @@ describe('parseTripResponse transit and weather metadata', () => {
     expect(parsed.weather.packingList).toEqual(['Light jacket']);
   });
 
+  it('maps structured travel dates and research provenance', () => {
+    const data = responseWithPlan({
+      ...basePlan,
+      travel_dates: 'Dec 20 to 25, 2026',
+      travel_start_date: '2026-12-20',
+      travel_end_date: '2026-12-25',
+      flights: { source: 'live_search' },
+      hotels: [
+        {
+          name: 'Example Hotel',
+          tier: 'Boutique',
+          description: 'A stay.',
+          source: 'model_knowledge',
+        },
+      ],
+    });
+    const parsed = parseTripResponse('Tokyo', data);
+    expect(parsed.travelDates).toBe('Dec 20 to 25, 2026');
+    expect(parsed.travelStartDate).toBe('2026-12-20');
+    expect(parsed.travelEndDate).toBe('2026-12-25');
+    expect(parsed.flights.source).toBe('live_search');
+    expect(parsed.hotels[0].source).toBe('model_knowledge');
+  });
+
+  it('omits structured dates for legacy plans', () => {
+    const parsed = parseTripResponse('Tokyo', responseWithPlan(basePlan));
+    expect(parsed.travelStartDate).toBeUndefined();
+    expect(parsed.travelEndDate).toBeUndefined();
+  });
+
   it('maps structured budget fields and stay choice', () => {
     const data = responseWithPlan({
       ...basePlan,

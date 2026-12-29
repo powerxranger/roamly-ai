@@ -20,6 +20,8 @@ class TripState(TypedDict, total=False):
     destination: str
     origin: str
     travel_dates: Optional[str]
+    travel_start_date: Optional[str]
+    travel_end_date: Optional[str]
     intent: Optional[dict[str, Any]]
     flight_data: Optional[dict[str, Any]]
     hotel_data: Optional[list[dict[str, Any]]]
@@ -53,6 +55,8 @@ class PlanBranchState(TypedDict, total=False):
     destination: str
     origin: str
     travel_dates: Optional[str]
+    travel_start_date: Optional[str]
+    travel_end_date: Optional[str]
     intent: Optional[dict[str, Any]]
     flights: str
     hotels: str
@@ -87,6 +91,8 @@ class PlanBranchInput(TypedDict, total=False):
     destination: str
     origin: str
     travel_dates: Optional[str]
+    travel_start_date: Optional[str]
+    travel_end_date: Optional[str]
     intent: Optional[dict[str, Any]]
     flights: str
     hotels: str
@@ -121,6 +127,8 @@ def initial_state(query: str, user_id: str = "") -> TripState:
         "destination": "",
         "origin": "",
         "travel_dates": None,
+        "travel_start_date": None,
+        "travel_end_date": None,
         "intent": None,
         "flight_data": None,
         "hotel_data": None,

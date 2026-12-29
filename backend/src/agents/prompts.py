@@ -15,6 +15,8 @@ Existing Trip State:
 Recent Conversation (oldest first):
 {conversation_context}
 
+Current Date: {today}
+
 Query:
 {query}
 
@@ -74,6 +76,10 @@ Instructions:
    - 'month' for a named month or part of a month (e.g. 'in April', 'late March', 'July 2027').
    - 'season' for a season or multi-month span (e.g. 'late spring', 'winter', 'monsoon season').
    - 'unspecified' when no timing is given, or the wording is only a trip length or vague filler (e.g. '3-day weekend', 'a week', 'soon'). Words like 'weekend' inside '3-day weekend' are durations, not dates.
+7c. Set travel_start_date and travel_end_date as ISO dates (YYYY-MM-DD) only when concrete calendar dates can be determined:
+   - For an explicit date range or a near-term relative date (e.g. 'Dec 20 to 25', '2027-05-10 to 2027-05-15', 'this weekend', 'next Friday'), resolve the year against the Current Date above (if the date has already passed this year, use next year) and set both endpoints. A single concrete start date plus a known duration sets travel_end_date to the last day of the trip (inclusive).
+   - For a vague month, season, or unspecified timing (e.g. 'in April', 'late spring', 'summer'), leave both dates null.
+   - When an established trip has concrete dates and the user does not change timing, preserve both dates.
 
 8. Provide a clear refinement_summary capturing traveler preferences, trip style, companions, budget tier, transport mode requirements, or adjustments (e.g. 'Family with young kids, moderate budget', 'Solo backpacking, budget hostels', 'Romantic honeymoon', 'Car only, no flights', 'Train travel preferred'). Treat phrases like 'by car', 'from car', 'drive', 'road only', 'no flights', and 'only train' as transport-mode requirements — even when they appear in earlier turns of the recent conversation.
 8a. Set stay_style to the accommodation tier the traveler wants: 'budget' for hostels, backpacking, or strict low-budget stays; 'mid_range' for comfortable, boutique, or balanced mid-range stays; 'luxury' for luxury, honeymoon, five-star, resort, or upscale stays; or 'unspecified' when no tier or budget style is given. Preserve the established stay style on follow-ups such as hotel changes unless the traveler explicitly changes it.

@@ -1,5 +1,7 @@
 """Semantic Router Agent: classifies travel queries and routes execution without keyword matching."""
 
+from datetime import date
+
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from src.agents.prompts import ROUTER_PROMPT
@@ -85,6 +87,8 @@ async def classify_intent(state: TripState) -> dict:
     existing_intent = state.get("intent") or {}
     existing_arrival = str(existing_intent.get("arrival_city") or "").strip()
     existing_return = str(existing_intent.get("return_city") or "").strip()
+    existing_start = state.get("travel_start_date") or existing_intent.get("travel_start_date")
+    existing_end = state.get("travel_end_date") or existing_intent.get("travel_end_date")
     has_flights = bool(state.get("flights"))
     has_hotels = bool(state.get("hotels"))
     has_itinerary = bool(state.get("itinerary_text"))
@@ -102,6 +106,7 @@ async def classify_intent(state: TripState) -> dict:
         has_hotels="Yes" if has_hotels else "No",
         has_itinerary="Yes" if has_itinerary else "No",
         conversation_context=conversation,
+        today=date.today().isoformat(),
         query=query,
     )
 
@@ -136,6 +141,16 @@ async def classify_intent(state: TripState) -> dict:
         intent_dict["needs_itinerary"] = True
     existing_dates = state.get("travel_dates")
     final_travel_dates = intent.travel_dates or existing_dates
+    if intent.travel_start_date or intent.travel_end_date:
+        final_start_date = intent.travel_start_date
+        final_end_date = intent.travel_end_date
+    elif final_travel_dates == existing_dates:
+        final_start_date = existing_start
+        final_end_date = existing_end
+    else:
+        # Timing changed to a vague month/season: do not keep stale ISO dates.
+        final_start_date = None
+        final_end_date = None
     final_destination, final_origin = _resolve_route_fields(
         intent.intent_type,
         intent.destination,
@@ -194,5 +209,7 @@ async def classify_intent(state: TripState) -> dict:
         "destination": final_destination,
         "origin": final_origin,
         "travel_dates": final_travel_dates,
+        "travel_start_date": final_start_date,
+        "travel_end_date": final_end_date,
         "llm_calls": count_llm_calls(),
     }

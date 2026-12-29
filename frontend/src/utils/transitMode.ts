@@ -16,31 +16,12 @@ type TransitModeInput = Pick<
   | 'trainOption'
 >;
 
-const TRAIN_WORDS = /\b(train|rail|railway|metro|shinkansen|subway)\b/i;
-const ROAD_WORDS = /\b(cab|taxi|bus|drive|driving|car|road|jeep|shuttle|van|coach)\b/i;
-
-const inferGroundTransfer = (flights: TransitModeInput): string => {
-  const transferText = [
-    flights.airportToDestinationTransit,
-    flights.originToAirportTransit,
-  ]
-    .filter(Boolean)
-    .join(' ');
-
-  const hasTrain = TRAIN_WORDS.test(transferText);
-  const hasRoad = ROAD_WORDS.test(transferText);
-
-  if (hasTrain && hasRoad) return 'ground transfer';
-  if (hasRoad) return 'road transfer';
-  if (hasTrain) return 'train';
-  if (transferText.trim()) return 'ground transfer';
-  return '';
-};
-
 /**
  * Turn raw internal transit modes into labels a traveler can scan.
- * Legacy multi-modal plans become concrete combinations such as
- * "Flight + road transfer" instead of exposing the "Multi-modal" jargon.
+ *
+ * New plans always provide a plain-language modeSummary from the backend.
+ * Legacy multi-modal plans (saved before modeSummary existed) are mapped to
+ * concrete wording using only structured option fields, never free-text regex.
  */
 export function formatTransitMode(flights: TransitModeInput): string {
   const summary = (flights.modeSummary || '').trim();
@@ -53,11 +34,11 @@ export function formatTransitMode(flights: TransitModeInput): string {
   const route = (flights.routeType || '').toLowerCase();
   const combined = `${lower} ${route}`;
 
-  const isMultiModal =
+  const isLegacyMultiModal =
     /multi[\s-]*modal|mixed/.test(combined) ||
     (!raw && /\b(flight|air)\b/.test(route) && Boolean(flights.airportToDestinationTransit));
 
-  if (isMultiModal) {
+  if (isLegacyMultiModal) {
     const hasFlight = Boolean(
       flights.departureAirport ||
         flights.arrivalAirport ||
@@ -65,28 +46,16 @@ export function formatTransitMode(flights: TransitModeInput): string {
         (flights.airlines && flights.airlines.length > 0) ||
         /\b(flight|flying|air)\b/.test(combined)
     );
-    const ground = inferGroundTransfer(flights);
 
     if (hasFlight) {
-      if (ground && ground !== 'ground transfer') {
-        return `Flight + ${ground}`;
-      }
-      if (ground === 'ground transfer') {
-        return 'Flight + ground transfer';
-      }
-      if (/\broad\b/.test(route)) {
-        return 'Flight + road transfer';
-      }
-      if (/\b(train|rail|railway)\b/.test(route)) {
-        return 'Flight + train';
-      }
+      if (flights.trainOption && !flights.roadOption) return 'Flight + train';
+      if (flights.roadOption && !flights.trainOption) return 'Flight + road transfer';
+      if (flights.trainOption || flights.roadOption) return 'Flight + ground transfer';
       return 'Flight + transfer';
     }
 
     if (flights.trainOption) {
-      if (ground && ground !== 'train' && ground !== 'ground transfer') {
-        return `Train + ${ground}`;
-      }
+      if (flights.roadOption) return 'Train + road transfer';
       return 'Train';
     }
   }
