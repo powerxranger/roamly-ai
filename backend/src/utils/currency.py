@@ -163,4 +163,28 @@ def normalize_budget_currency(
         # Upgrade ambiguous bare '$' (and A$/AU$/US$ forms) to the explicit code.
         new_total = _PREFIX_DOLLAR_RE.sub(f"{target} ", total)
         new_total = re.sub(r"(?<![A-Za-z])\$\s*(?=\d)", f"{target} ", new_total)
+    total_has_marker = bool(
+        _CURRENCY_TOKEN_RE.search(new_total)
+        or _SYMBOL_AMOUNT_RE.search(new_total)
+        or _PREFIX_DOLLAR_RE.search(new_total)
+    )
+    if not total_has_marker:
+        matches = list(re.finditer(r"\d[\d,]*(?:\.\d+)?", new_total))
+        if matches:
+            last = matches[-1]
+            new_total = (
+                new_total[: last.start()]
+                + replacement
+                + last.group(0)
+                + new_total[last.end() :]
+            )
+    breakdown_has_marker = bool(
+        _CURRENCY_TOKEN_RE.search(breakdown) or _SYMBOL_AMOUNT_RE.search(breakdown)
+    )
+    if not breakdown_has_marker:
+        new_breakdown = re.sub(
+            r"\d[\d,]*(?:\.\d+)?",
+            lambda match: f"{replacement}{match.group(0)}",
+            breakdown,
+        )
     return f"{new_total}={new_breakdown}"

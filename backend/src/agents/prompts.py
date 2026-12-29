@@ -8,6 +8,13 @@ Existing Trip State:
 - Established Origin: {existing_origin}
 - Established Arrival City: {existing_arrival}
 - Established Return City: {existing_return}
+- Established Duration (days): {existing_duration}
+- Established Travel Dates: {existing_dates}
+- Established Timing Precision: {existing_timing_precision}
+- Established Budget: {existing_budget}
+- Established Stay Style: {existing_style}
+- Established Travelers: {existing_travelers}
+- Established Currency: {existing_currency}
 - Existing Flights Planned: {has_flights}
 - Existing Hotels Planned: {has_hotels}
 - Existing Itinerary Planned: {has_itinerary}
@@ -60,12 +67,12 @@ Instructions:
    - return_city: the last city of the trip, where the traveler flies home from. It must be a city with a practical commercial airport: for round trips and single-city trips it matches arrival_city; for multi-city routes use the final city with an airport or its nearest gateway — never a city without an airport when a gateway is nearby.
    - Use a city name for both fields, never a country or region (for example a city name, not its country name).
    - Keep the established arrival_city and return_city on follow-ups and edits unless the user changes the main destination or route.
-   - Leave both null when no planning is involved (off_topic or question), unless the destination city is clear.
+   - Leave both null when no planning is involved (off_topic or question), unless the question itself names a city; never overwrite the established trip's route cities with a side question about another place.
 
 5. Extract primary_city as the single main municipality for weather lookups (the first major city if destination is a multi-city route).
 
 6. Extract duration_days as an integer ONLY when stated, implied, or computable:
-   - Explicit or implied: '5 days' -> 5, 'a week' -> 7, 'two weeks' -> 14, 'weekend' -> 3, 'long weekend' -> 4, '10-night trip' -> 10.
+   - Explicit or implied: '5 days' -> 5, 'a week' -> 7, 'two weeks' -> 14, 'weekend' -> 3, 'long weekend' -> 4, '10-night trip' -> 11 days (an N-night trip spans N+1 days when dates are not otherwise given).
    - Concrete date range: compute inclusive calendar days (e.g. 'April 10 to April 16' -> 7, 'Dec 20-25' -> 6). Use the year implied by the query.
    - A vague time such as 'in April', 'next spring', 'next month', or 'soon' is NOT a duration; leave duration_days null.
    - NEVER guess a default such as 5 or 7 days. If no duration can be determined, leave duration_days null so the user is asked for it.
@@ -89,6 +96,8 @@ Instructions:
    - If no currency or amount is named, use the origin country's usual currency when the origin is known, otherwise the destination country's currency when clear.
 8c. Set traveler_count when the number of travelers is explicitly stated or clearly implied (e.g. 'solo' -> 1, 'couple' -> 2, 'two friends' -> 2, 'family of four' -> 4); leave null when unknown. Preserve it on follow-ups unless the traveler changes the group.
 8d. Set budget_amount and budget_scope only when the traveler states a concrete trip budget cap (for example 'about $2,800 total for two' -> budget_amount 2800 and budget_scope 'total'; '₹1,20,000 total' -> 120000, 'total'; 'under $150/night' is a nightly rate, not a trip cap, so leave budget_amount null). Use budget_scope 'per_person' when the cap is explicitly per traveler, 'total' when it covers the whole party, and 'unspecified' when an amount is given without a clear scope. Preserve the established budget cap and scope on follow-ups unless the traveler changes them.
+   - Apply relative edits using the Established Trip State above: 'add a day' adds 1 to Established Duration; 'double my budget' multiplies Established Budget by 2; 'same week next year' shifts Established Travel Dates by one year. Do not return null for a field being changed relatively.
+   - On a brand-new trip to a different destination, do NOT preserve the previous trip's budget, stay style, traveler count, currency, route cities, dates, or duration unless the traveler explicitly repeats or refers to them.
 
 9. When needs_flights is true, generate flight_search_query as a targeted 3 to 8 word search query:
    - For intercity routes: door-to-door transit, flights, trains, and road routes based on origin and destination.
@@ -133,7 +142,7 @@ Travel Evaluation Instructions:
        - Detail the 3-leg journey: ground transfer to departure airport, flight leg between the two distinct airports, and ground transfer to destination.
        - Set primary_mode to 'Flight' (the dominant mode) and route_type to 'Flight + Ground Transfer'. Describe the combined journey in plain language in mode_summary.
    - Multi-Medium Comparison:
-     * For all domestic, land-connected routes, always extract concrete train and road options alongside flights so travelers can compare durations, fares, and convenience.
+     * For domestic, land-connected routes where rail or road travel is realistic, extract concrete train and road options alongside flights so travelers can compare durations, fares, and convenience. Leave an option null when it is not viable.
    - International Routes:
      * For trans-oceanic routes, set train_option and road_option to null, and focus on flights.
 
@@ -146,7 +155,7 @@ Provide:
 2b. mode_summary: Very short plain-language door-to-door summary (max ~8 words, no slash notation, never say 'multi-modal'), e.g. 'Flight + 4-5 hr drive', 'Flight + taxi to the gateway', or 'Direct train'. For simple trips return the mode itself (e.g. 'Flight').
 3. mode_recommendation: 2 to 3 practical sentences explaining which mode is best and why, comparing total travel time (including airport buffer), convenience, and cost.
 4. duration: Typical flight duration if flying is viable (e.g. '2h 45m direct'), or null if flying is not recommended or impractical for this distance.
-5. fare_range: Estimated roundtrip economy airfare quoted according to the Currency Rule above (e.g. 'AUD 550 - 1,200', '$450 - $700', or '₹12,000 - ₹18,000'), or null if flying is not viable.
+5. fare_range: Estimated economy airfare for the recommended flight itinerary (round trip when return travel is included; one-way or open-jaw when the request specifies that) quoted according to the Currency Rule above (e.g. 'AUD 550 - 1,200', '$450 - $700', or '₹12,000 - ₹18,000'), or null if flying is not viable.
 6. airlines: Up to 4 major carriers verified in the Search Context as operating this route. Never guess carriers or pad the list with generic airlines; leave empty list [] or null if no carrier is verified or flying is not viable.
 7. airports: Departure and arrival airport codes/names (e.g. ['LHR', 'CDG']). Include the return airport too when the traveler returns from a different city (open-jaw). If not applicable, provide empty list [] or null.
 8. departure_airport: Serving departure airport ONLY if flying is part of the journey. Leave null if the journey is purely by road or train, or if flying is impractical.
@@ -226,10 +235,10 @@ Instructions:
 4. Budget: fill the structured budget fields and the compact estimated_budget line from this plan's own ingredients and the traveler's stated budget:
    - budget_basis: short basis label (e.g. 'Total for 2 travelers' or 'Per person'). When the traveler gives a total for the group, use the party total and mention the per-person share; otherwise quote per person.
    - budget_items: one entry per component with category ('transport', 'stays', 'food', 'local_transport', 'activities', 'buffer', or 'other'), a short label, and a numeric amount in the trip currency. The items must sum exactly to the total, with no hidden extras unless shown as their own item.
-   - Stays: include exactly one item with category 'stays', labeled 'stays', equal to nights × the chosen stay's midpoint of its listed price_range from the Accommodation Context. An N-day arrival-to-departure trip has N-1 nights (a 6-day trip has 5 nights). For multiple stays, the stays amount equals the sum over every listed stay of (nights × the midpoint of that stay's price_range), using one room rate unless the plan explicitly books two rooms. For a single-city plan with several hotel options, choose the option that best matches the traveler's stated style and budget (the first option when tied), set stay_choice to that option's exact name, and price that option's midpoint nightly rate; never average across alternatives. Leave stay_choice null for multi-city plans.
-   - budget_scope: 'total' when budget_items are whole-party totals or 'per_person' when they are per traveler. Set estimated_budget to a compact one-line total consistent with the structured items and basis (the system formats it from budget_items), with the itemized breakdown in the form 'Total for 2: $2,600 = flights $1,150 + stays $900 + food $350 + local transport $120 + buffer $80'. Keep this field to one compact line: the total first, then '=' and the itemized breakdown, with no extra prose.
+   - Stays: include exactly one item with category 'stays', labeled 'stays', equal to nights × the chosen stay's midpoint of its listed price_range from the Accommodation Context. An N-day arrival-to-departure trip has N-1 nights (a 6-day trip has 5 nights). For multiple stays, the stays amount equals the sum over every listed stay of (nights × the midpoint of that stay's price_range), using one room rate unless the plan explicitly books two rooms. When budget_scope is 'per_person', every item including stays must be on a per-traveler basis: divide the room cost across room-sharing travelers (or use one room per traveler when separate rooms are planned). For a single-city plan with several hotel options, choose the option that best matches the traveler's stated style and budget (the first option when tied), set stay_choice to that option's exact name, and price that option's midpoint nightly rate; never average across alternatives. Leave stay_choice null for multi-city plans.
+   - budget_scope: 'total' when budget_items are whole-party totals or 'per_person' when they are per traveler. The system deterministically formats estimated_budget from budget_items; provide the same compact one-line fallback consistent with the structured items and basis, with the itemized breakdown in the form 'Total for 2: $2,600 = flights $1,150 + stays $900 + food $350 + local transport $120 + buffer $80' or 'Per person: $1,300 = ...'. Keep this field to one compact line: the total first, then '=' and the itemized breakdown, with no extra prose.
    - Currency: Use ONE currency for the total and every component — the trip currency from the Currency Rule above. Label every component with the same symbol or code as the total, never mix '$' with 'AUD' or '£' with '€', and never put hotel prices in another currency. If a listed price (such as a hotel rate or airfare) is in another currency, convert it to the chosen currency and show the converted rate. With an AUD, CAD, NZD, or SGD total, write the code next to every component (e.g. 'AUD 700', never a bare '$700').
-   - Budget cap: when the traveler gives a total or per-person budget (including any Traveler budget cap in the Traveler Style & Refinement Context), every stay, transit option, and paid activity you recommend must fit inside it, and the reconciled total must stay at or below that cap. Choose affordable stays and transit that fit, never quote a total the listed hotels and transit make impossible, and mention any optional splurge only as a clearly labelled extra outside the total.
+   - Budget cap: when the traveler gives a total or per-person budget (including any Traveler budget cap in the Traveler Style & Refinement Context), every stay, transit option, and paid activity you recommend must fit inside it, and the reconciled total must stay at or below that cap. Choose affordable stays and transit that fit, never quote a total the listed hotels and transit make impossible, and mention any optional splurge only as a clearly labelled extra outside the total. If the cap is genuinely impossible for the required trip length, say so plainly in the summary/recommendations instead of hiding the overage.
 5. Provide recommendations: 3 to 4 practical travel tips for transport, reservations, and seasonal preparation. Each tip must be one short plain sentence (max ~18 words) with no markdown formatting. Keep every tip consistent with the current itinerary: never mention a sight, ticket, or reservation that is not in the day plan (especially after an edit). For international trips where origin and destination are in different countries, include one short recommendation telling the traveler to check visa eligibility, entry restrictions for their passport, and government travel advisories before booking.
 6. Provide followup_suggestions: Exactly 3 concrete, destination-specific follow-up prompts written strictly in the traveler's voice (first-person commands or questions ready for the user to send directly to the assistant):
    - NEVER write questions addressed to the user (e.g. do NOT write 'Would you like to extend your trip?' or 'Do you prefer luxury hotels?').

@@ -2,7 +2,7 @@
 Eliminates regex and string scraping across the entire agentic pipeline.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal, Optional, get_args
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -163,6 +163,62 @@ class Intent(BaseModel):
         except ValueError:
             return None
 
+    @field_validator("timeline_precision", mode="before")
+    @classmethod
+    def coerce_timeline_precision(cls, v):
+        text = str(v or "").strip().lower().replace("-", "_").replace(" ", "_")
+        aliases = {
+            "exact_date": "exact",
+            "dates": "exact",
+            "date": "exact",
+            "exact_dates": "exact",
+            "month_only": "month",
+            "monthly": "month",
+            "seasonal": "season",
+        }
+        text = aliases.get(text, text)
+        return text if text in {"exact", "month", "season", "unspecified"} else "unspecified"
+
+    @field_validator(
+        "needs_flights",
+        "needs_hotels",
+        "needs_weather",
+        "needs_itinerary",
+        mode="before",
+    )
+    @classmethod
+    def coerce_intent_flags(cls, v):
+        if v is None or v == "":
+            return False
+        if isinstance(v, str):
+            return v.strip().lower() in {"1", "true", "yes", "on"}
+        return bool(v)
+
+    @field_validator("duration_days", mode="before")
+    @classmethod
+    def coerce_duration_days(cls, v):
+        if v is None or v == "":
+            return None
+        try:
+            days = int(float(v))
+        except (TypeError, ValueError):
+            return None
+        return days if 1 <= days <= 365 else None
+
+    @model_validator(mode="after")
+    def align_intent_dates_and_duration(self):
+        start = date.fromisoformat(self.travel_start_date) if self.travel_start_date else None
+        end = date.fromisoformat(self.travel_end_date) if self.travel_end_date else None
+        if start and end and start > end:
+            start, end = end, start
+        if start and not end and self.duration_days:
+            end = start + timedelta(days=self.duration_days - 1)
+        if start and end and self.duration_days is None:
+            self.duration_days = (end - start).days + 1
+        self.travel_start_date = start.isoformat() if start else None
+        self.travel_end_date = end.isoformat() if end else None
+        return self
+
     @field_validator("stay_style", mode="before")
     @classmethod
     def coerce_stay_style(cls, v):
@@ -241,7 +297,11 @@ class TransitOption(BaseModel):
     @field_validator("operators", "terminals", mode="before")
     @classmethod
     def coerce_transit_lists(cls, v):
-        return [] if v is None else v
+        if v is None:
+            return []
+        if isinstance(v, str):
+            return [v.strip()] if v.strip() else []
+        return v
 
 
 class TransitInfo(BaseModel):
@@ -307,7 +367,11 @@ class TransitInfo(BaseModel):
     @field_validator("airlines", "airports", mode="before")
     @classmethod
     def coerce_flight_lists(cls, v):
-        return [] if v is None else v
+        if v is None:
+            return []
+        if isinstance(v, str):
+            return [v.strip()] if v.strip() else []
+        return v
 
 
 HotelTier = Literal["Luxury", "Boutique", "Value", "Recommended", "General"]
@@ -369,7 +433,11 @@ class Hotel(BaseModel):
     @field_validator("amenities", mode="before")
     @classmethod
     def coerce_amenities(cls, v):
-        return [] if v is None else v
+        if v is None:
+            return []
+        if isinstance(v, str):
+            return [v.strip()] if v.strip() else []
+        return v
 
 
 class HotelList(BaseModel):
@@ -450,14 +518,16 @@ class Essentials(BaseModel):
     cash: CashGuidance = Field(default_factory=CashGuidance, description="Cash and payment guidance")
     connectivity: ConnectivityGuidance = Field(default_factory=ConnectivityGuidance, description="SIM, plugs, transit cards, and useful apps")
     safety: Optional[list[str]] = Field(default_factory=list, description="4 practical safety and scam-awareness notes")
-    emergency: Optional[list[EmergencyContact]] = Field(default_factory=list, description="2 or 4 emergency contacts grounded in live search results")
+    emergency: Optional[list[EmergencyContact]] = Field(default_factory=list, description="2 to 4 emergency contacts grounded in live search results")
     emergency_note: str = Field(default="", description="One-line note telling the traveler to verify the numbers locally")
     researched_on: str = Field(default="", description="ISO date the live research was refreshed")
+    source: Optional[str] = Field(default=None, description="Data provenance: 'live_search' or 'model_knowledge'")
 
     @field_validator("country_code", mode="before")
     @classmethod
     def coerce_country_code(cls, v):
-        return "" if v is None else str(v).strip().upper()
+        code = "" if v is None else str(v).strip().upper()
+        return code if len(code) == 2 and code.isalpha() else ""
 
     @field_validator("cash", "connectivity", mode="before")
     @classmethod
@@ -541,6 +611,25 @@ class BudgetItem(BaseModel):
     label: str = Field(description="Short human label, e.g. 'flights', 'stays', 'food', 'buffer'.")
     amount: float = Field(ge=0, description="Component amount in the trip currency on the budget basis.")
 
+    @field_validator("category", mode="before")
+    @classmethod
+    def coerce_category(cls, v):
+        text = str(v or "").strip().lower().replace("&", "and").replace("-", " ").replace("_", " ")
+        text = " ".join(text.split())
+        if text in {"stays", "stay", "lodging", "hotel", "hotels", "accommodation", "accommodations", "room", "rooms"}:
+            return "stays"
+        if text in {"transport", "transportation", "flights", "flight", "airfare", "train", "intercity transport"}:
+            return "transport"
+        if text in {"food", "meals", "dining", "food and drink"}:
+            return "food"
+        if text in {"local transport", "local transit", "transit", "local transport / transit"}:
+            return "local_transport"
+        if text in {"activities", "activity", "attractions", "entrance fees", "tours"}:
+            return "activities"
+        if text in {"buffer", "contingency", "emergency fund", "miscellaneous buffer"}:
+            return "buffer"
+        return "other"
+
     @field_validator("label", mode="before")
     @classmethod
     def coerce_label(cls, v):
@@ -568,7 +657,7 @@ class Itinerary(ImageIntent):
     duration_days: Optional[int] = Field(default=None, description="Total days in the itinerary")
     duration_rationale: Optional[str] = Field(default=None, description="Reasoning for recommended trip duration")
     summary: Optional[str] = Field(default="", description="2 clear paragraphs covering transit, daily highlights, and key activities")
-    estimated_budget: Optional[str] = Field(default=None, description="Total estimated budget range per traveler in relevant currency")
+    estimated_budget: Optional[str] = Field(default=None, description="Compact one-line total and itemized budget consistent with budget_scope and budget_items")
     budget_basis: Optional[str] = Field(
         default=None,
         description="Short basis label for the budget, e.g. 'Total for 2 travelers' or 'Per person'.",
@@ -690,6 +779,14 @@ class TripPlan(BaseModel):
         default=None,
         description="Human basis label for the budget, e.g. 'Total for 2 travelers' or 'Per person'.",
     )
+    budget_warning: Optional[str] = Field(
+        default=None,
+        description="Human warning when core costs still exceed the stated budget cap after trimming.",
+    )
+    traveler_count: Optional[int] = Field(
+        default=None,
+        description="Number of travelers for this trip when known; used for booking links and budget basis.",
+    )
     stay_choice: Optional[str] = Field(
         default=None,
         description="Name of the single-city hotel option priced in budget_items; None for multi-city plans.",
@@ -724,6 +821,14 @@ class Advice(ImageIntent):
         default_factory=list,
         description="2 to 3 concise, proactive follow-up prompts written strictly in the traveler's voice as first-person requests (e.g. a specific local food question or a schedule adjustment)",
     )
+
+    @field_validator("answer", mode="before")
+    @classmethod
+    def require_answer(cls, v):
+        text = "" if v is None else str(v).strip()
+        if not text:
+            raise ValueError("Advice answer cannot be empty")
+        return text
 
     @field_validator("followup_suggestions", mode="before")
     @classmethod

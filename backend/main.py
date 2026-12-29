@@ -42,6 +42,10 @@ from src.config.settings import (
     DEEPSEEK_API_KEY,
     DEEPSEEK_MODEL,
     EVAL_API_KEY,
+    EVAL_MAX_MESSAGE_CHARS,
+    EVAL_MAX_TURNS,
+    EVAL_RATE_LIMIT_REQUESTS,
+    EVAL_RATE_LIMIT_WINDOW,
     GEMINI_API_KEY,
     GEMINI_MODEL,
     HOST,
@@ -143,6 +147,7 @@ app.add_middleware(
 # Shared in-process counters for the public demo. Restarts reset the budget,
 # which is acceptable for a single-instance portfolio deployment.
 message_limiter = SlidingWindowLimiter()
+eval_limiter = SlidingWindowLimiter()
 
 
 @app.exception_handler(RateLimitExceeded)
@@ -590,18 +595,16 @@ async def travel_planner(
 EVAL_USER_ID = "eval_agent"
 
 
-async def _stream_eval_agent(
-    user_input: str,
-    thread_id: str | None = None,
-    user_id: str | None = None,
-):
-    """Run an eval turn without public quota, guest rows, or saved trips.
+def _make_eval_stream(tracker: dict[str, str]):
+    """Build the per-request stream function and remember its thread id."""
 
-    Checkpoints are deleted best-effort when the eval request finishes so eval
-    runs do not accumulate unreachable users/trips/threads in production.
-    """
-    active_thread = thread_id
-    try:
+    async def _stream_eval_agent(
+        user_input: str,
+        thread_id: str | None = None,
+        user_id: str | None = None,
+    ):
+        if thread_id:
+            tracker["thread_id"] = str(thread_id)
         async for event in stream_travel_agent(
             user_input=user_input,
             thread_id=thread_id,
@@ -610,21 +613,27 @@ async def _stream_eval_agent(
             enforce_quota=False,
         ):
             if event.get("thread_id"):
-                active_thread = str(event["thread_id"])
+                tracker["thread_id"] = str(event["thread_id"])
             if event.get("event") == "complete":
                 result = event.get("result") or {}
                 if result.get("thread_id"):
-                    active_thread = str(result["thread_id"])
+                    tracker["thread_id"] = str(result["thread_id"])
             yield event
-    finally:
-        if active_thread:
-            try:
-                saver = get_checkpointer()
-                delete_thread = getattr(saver, "adelete_thread", None)
-                if delete_thread is not None:
-                    await delete_thread(active_thread)
-            except Exception:
-                pass
+
+    return _stream_eval_agent
+
+
+async def _cleanup_eval_thread(thread_id: str | None) -> None:
+    """Delete an eval thread once, after the whole eval request finishes."""
+    if not thread_id:
+        return
+    try:
+        saver = get_checkpointer()
+        delete_thread = getattr(saver, "adelete_thread", None)
+        if delete_thread is not None:
+            await delete_thread(thread_id)
+    except Exception:
+        pass
 
 
 @app.post("/api/eval", dependencies=[Depends(require_eval_key)])
@@ -635,11 +644,36 @@ async def eval_agent(payload: EvalRequest, request: Request):
     ``Accept: text/event-stream``. The SSE event names (``node_start``,
     ``node_complete``, ``complete``) match Verdict's generic streaming agent.
     """
+    if RATE_LIMIT_ENABLED and EVAL_RATE_LIMIT_REQUESTS > 0:
+        allowed, retry_after, _remaining = await eval_limiter.hit(
+            f"eval:{client_ip(request)}",
+            RateLimit(EVAL_RATE_LIMIT_REQUESTS, EVAL_RATE_LIMIT_WINDOW),
+        )
+        if not allowed:
+            raise RateLimitExceeded(
+                limit_message(retry_after, "message"), retry_after
+            )
+
     try:
-        extract_messages(payload)
+        messages = extract_messages(payload)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if len(messages) > EVAL_MAX_TURNS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Eval request supports at most {EVAL_MAX_TURNS} turns.",
+        )
+    if any(len(message) > EVAL_MAX_MESSAGE_CHARS for message in messages):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Eval message exceeds the maximum length of "
+                f"{EVAL_MAX_MESSAGE_CHARS} characters."
+            ),
+        )
 
+    tracker: dict[str, str] = {}
+    stream_fn = _make_eval_stream(tracker)
     wants_stream = "text/event-stream" in request.headers.get("accept", "").lower()
 
     if wants_stream:
@@ -647,7 +681,7 @@ async def eval_agent(payload: EvalRequest, request: Request):
             async for event in stream_eval_events(
                 payload,
                 user_id=EVAL_USER_ID,
-                stream_fn=_stream_eval_agent,
+                stream_fn=stream_fn,
             ):
                 yield event
 
@@ -663,6 +697,8 @@ async def eval_agent(payload: EvalRequest, request: Request):
                     **details,
                 }
                 yield f"data: {json.dumps(error_event)}\n\n"
+            finally:
+                await _cleanup_eval_thread(tracker.get("thread_id"))
 
         return StreamingResponse(
             event_generator(),
@@ -674,17 +710,23 @@ async def eval_agent(payload: EvalRequest, request: Request):
             },
         )
 
+    result = None
     try:
         result = await run_eval(
             payload,
             user_id=EVAL_USER_ID,
-            stream_fn=_stream_eval_agent,
+            stream_fn=stream_fn,
         )
     except Exception as exc:
         status_code, details = _travel_error_details(exc)
         return JSONResponse(
             status_code=status_code,
             content={"success": False, **details},
+        )
+    finally:
+        await _cleanup_eval_thread(
+            tracker.get("thread_id")
+            or str((result or {}).get("metadata", {}).get("thread_id") or "")
         )
     return result
 

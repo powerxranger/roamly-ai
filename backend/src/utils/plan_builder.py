@@ -30,8 +30,10 @@ def build_trip_plan(
     currency_code: str | None = None,
     budget_scope: str | None = None,
     budget_basis: str | None = None,
+    budget_warning: str | None = None,
     budget_items: list[dict[str, Any]] | None = None,
     stay_choice: str | None = None,
+    traveler_count: int | None = None,
 ) -> dict[str, Any]:
     """Assemble a typed TripPlan directly from structured agent outputs (No regex)."""
 
@@ -58,6 +60,8 @@ def build_trip_plan(
         estimated_budget=estimated_budget,
         budget_scope=budget_scope,
         budget_basis=budget_basis,
+        budget_warning=budget_warning,
+        traveler_count=traveler_count,
         stay_choice=stay_choice,
         budget_items=budget_items or [],
         overview_summary=overview_summary or (f"Travel plan for {destination}." if destination else ""),

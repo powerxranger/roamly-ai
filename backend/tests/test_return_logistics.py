@@ -225,7 +225,7 @@ class HotelAlignmentTests(unittest.TestCase):
         flights = {"return_city": "Phuket"}
         self.assertTrue(return_logistics_ok(flights, good))
         self.assertFalse(return_logistics_ok(flights, bad))
-        self.assertTrue(
+        self.assertFalse(
             return_logistics_ok(
                 flights,
                 [_stay("Phuket", "Phuket", 1), _stay("Koh Lanta", "Koh Lanta", 1)],

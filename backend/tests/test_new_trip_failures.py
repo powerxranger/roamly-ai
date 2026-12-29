@@ -33,7 +33,7 @@ class NewTripFailureReuseTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 asyncio.run(find_flights(state))
 
-    def test_flights_preserves_prior_data_on_transit_change_failure(self):
+    def test_flights_raises_on_transit_change_failure_instead_of_stale_data(self):
         existing = {"origin": "Rome", "destination": "Milan"}
         state = {
             "destination": "Lisbon",
@@ -47,8 +47,8 @@ class NewTripFailureReuseTests(unittest.TestCase):
         ), patch(
             "src.agents.flights.get_structured_llm", return_value=_failing_llm()
         ):
-            result = asyncio.run(find_flights(state))
-        self.assertEqual(result["flight_data"]["origin"], "Rome")
+            with self.assertRaises(RuntimeError):
+                asyncio.run(find_flights(state))
 
     def test_hotels_does_not_reuse_prior_data_on_new_trip_failure(self):
         state = {
@@ -67,7 +67,7 @@ class NewTripFailureReuseTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 asyncio.run(find_hotels(state))
 
-    def test_hotels_preserves_prior_data_on_hotel_change_failure(self):
+    def test_hotels_raises_on_hotel_change_failure_instead_of_stale_data(self):
         state = {
             "destination": "Lisbon",
             "query": "Switch to boutique stays",
@@ -81,8 +81,8 @@ class NewTripFailureReuseTests(unittest.TestCase):
         ), patch(
             "src.agents.hotels.get_structured_llm", return_value=_failing_llm()
         ):
-            result = asyncio.run(find_hotels(state))
-        self.assertEqual(result["hotel_data"][0]["name"], "Old Hotel")
+            with self.assertRaises(RuntimeError):
+                asyncio.run(find_hotels(state))
 
     def test_weather_does_not_reuse_prior_data_on_new_trip_llm_failure(self):
         state = {
@@ -141,8 +141,8 @@ class NewTripFailureReuseTests(unittest.TestCase):
         ), patch(
             "src.agents.weather.get_structured_llm", return_value=_failing_llm()
         ):
-            result = asyncio.run(check_weather(state))
-        self.assertEqual(result["weather_data"]["temperature"], "10°C")
+            with self.assertRaises(RuntimeError):
+                asyncio.run(check_weather(state))
 
     def test_weather_does_not_reuse_prior_data_when_all_sources_fail_on_new_trip(self):
         state = {
@@ -202,8 +202,8 @@ class NewTripFailureReuseTests(unittest.TestCase):
         with patch(
             "src.agents.itinerary.get_structured_llm", return_value=_failing_llm()
         ):
-            result = asyncio.run(plan_itinerary(state))
-        self.assertEqual(result["plan"]["itinerary_days"][0]["title"], "Old Rome day")
+            with self.assertRaises(RuntimeError):
+                asyncio.run(plan_itinerary(state))
 
 
 if __name__ == "__main__":

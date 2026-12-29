@@ -150,19 +150,42 @@ async def check_weather(state: TripState):
     daily_items = forecast_dict.get("daily_forecast") or forecast_dict.get("forecast") or []
     if not isinstance(daily_items, list):
         daily_items = []
-    forecast_dates = [
+    all_forecast_dates = [
         str(item.get("date"))
         for item in daily_items
         if isinstance(item, dict) and item.get("date")
     ]
 
-    if daily_items and _forecast_covers_window(window_start, window_end, forecast_dates):
+    if daily_items and _forecast_covers_window(window_start, window_end, all_forecast_dates):
+        trip_start = _iso_date(window_start)
+        trip_end = _iso_date(window_end) or trip_start
+        in_window = [
+            item
+            for item in daily_items
+            if isinstance(item, dict)
+            and (
+                not (trip_start or trip_end)
+                or (
+                    _iso_date(item.get("date"))
+                    and (not trip_start or _iso_date(item.get("date")) >= trip_start)
+                    and (not trip_end or _iso_date(item.get("date")) <= trip_end)
+                )
+            )
+        ]
+        daily_items = in_window or daily_items
+        forecast_dates = [
+            str(item.get("date"))
+            for item in daily_items
+            if isinstance(item, dict) and item.get("date")
+        ]
         day_lines = []
         for d in daily_items:
             if isinstance(d, dict):
                 day_label = f"{d.get('date', '')} ({d.get('day', '')})".strip()
-                temp_high = d.get("temp_max") or d.get("temperature", "")
-                temp_low = d.get("temp_min", "")
+                high_value = d.get("temp_max")
+                temp_high = high_value if high_value is not None else d.get("temperature", "")
+                low_value = d.get("temp_min")
+                temp_low = low_value if low_value is not None else ""
                 cond = d.get("weather") or d.get("condition", "Clear")
                 hum = d.get("humidity", "")
                 rain_p = d.get("rain_probability", "")
@@ -317,8 +340,15 @@ async def check_weather(state: TripState):
         weather_plan.source = weather_source
 
     except Exception as e:
-        if existing_model and intent_type != "new_trip":
+        if existing_model and intent_type not in {
+            "new_trip",
+            "edit_itinerary",
+            "change_hotels",
+            "change_transit",
+        }:
             weather_plan = Weather(**existing_model)
+            weather_source = weather_plan.source or weather_source
+            timeline = weather_plan.timeline or timeline
         else:
             raise RuntimeError(f"Weather failed to structure weather plan for '{city}': {e}") from e
 

@@ -62,7 +62,7 @@ class HotelChangeReanchorsItineraryTests(unittest.TestCase):
         self.assertFalse(intent["needs_flights"])
         self.assertFalse(intent["needs_weather"])
 
-    def test_change_hotels_does_not_force_itinerary_without_existing_plan(self):
+    def test_change_hotels_forces_itinerary_even_without_existing_plan(self):
         state = {
             "query": "Switch to a boutique hotel in Trastevere",
             "destination": "Rome",
@@ -70,7 +70,7 @@ class HotelChangeReanchorsItineraryTests(unittest.TestCase):
             "messages": [],
         }
         result = self._run(state)
-        self.assertFalse(result["intent"]["needs_itinerary"])
+        self.assertTrue(result["intent"]["needs_itinerary"])
 
 
 class StayStyleClassificationTests(unittest.TestCase):
@@ -189,6 +189,7 @@ class HotelQualityGuardTests(unittest.TestCase):
         hotels = [
             Hotel(name="Flagship Resort", tier="Luxury"),
             Hotel(name="Midrange Inn", tier="Recommended"),
+            Hotel(name="Budget Base", tier="Value"),
         ]
         issues = _hotel_quality_issues(
             hotels, stay_style="mid_range", total_nights=None
@@ -208,6 +209,7 @@ class HotelQualityGuardTests(unittest.TestCase):
         hotels = [
             Hotel(name="Grand Palace", tier="Luxury"),
             Hotel(name="Budget Bed", tier="Value"),
+            Hotel(name="Royal Suites", tier="Luxury"),
         ]
         issues = _hotel_quality_issues(
             hotels, stay_style="luxury", total_nights=None
@@ -225,7 +227,7 @@ class HotelQualityGuardTests(unittest.TestCase):
             hotels, stay_style="mid_range", total_nights=5
         )
         self.assertEqual(len(issues), 2)
-        self.assertTrue(any("needs a nights count" in issue for issue in issues))
+        self.assertTrue(any("needs a city and nights count" in issue for issue in issues))
         self.assertTrue(any("sum to 2, but the trip has 5 nights" in issue for issue in issues))
 
     def test_hotels_prompt_includes_structured_budget_cap(self):

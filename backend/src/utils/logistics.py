@@ -20,6 +20,10 @@ def _fold(text: Any) -> str:
     return " ".join(re.sub(r"[^a-z0-9]+", " ", ascii_text.lower()).split())
 
 
+# Public alias for consistent canonical place comparisons across agents.
+fold_place = _fold
+
+
 def first_destination_city(destination: str | None) -> str:
     """Leading city of a destination string (e.g. the first city in 'City A & City B')."""
     raw = str(destination or "").strip()
@@ -72,16 +76,30 @@ def route_constraint(
     )
 
 
+def _place_segment_matches(segment: str, target: str) -> bool:
+    folded = _fold(segment)
+    if not folded:
+        return False
+    # Exact segment match, or a qualified name such as "New York City" for
+    # target "New York". Never match "York" inside "New York".
+    return folded == target or folded.startswith(f"{target} ")
+
+
 def hotel_matches_city(hotel: dict[str, Any], city: str | None) -> bool:
     """True when a stay's city or location names the given city."""
     target = _fold(city)
     if not target:
         return False
-    for value in (hotel.get("city"), hotel.get("location")):
-        folded = _fold(value)
-        if folded and (target in folded or folded in target):
-            return True
-    return False
+    explicit_city = str(hotel.get("city") or "").strip()
+    if explicit_city:
+        return _place_segment_matches(explicit_city, target)
+    location = str(hotel.get("location") or "").strip()
+    if not location:
+        return False
+    return any(
+        _place_segment_matches(segment, target)
+        for segment in re.split(r"[,/|]", location)
+    )
 
 
 def final_overnight_city(hotel_data: list[dict[str, Any]] | None) -> str | None:
@@ -157,6 +175,7 @@ def return_logistics_ok(
         return True
     if hotel_matches_city(stays[-1], return_city):
         return True
-    if hotel_matches_city(stays[0], return_city):
-        return True
-    return not any(hotel_matches_city(hotel, return_city) for hotel in stays)
+    # If the return city is one of the bases, it must be the final base.
+    if any(hotel_matches_city(hotel, return_city) for hotel in stays):
+        return False
+    return True

@@ -16,7 +16,12 @@ from src.utils.budget import (
 )
 from src.utils.currency import currency_rule, resolve_currency
 from src.utils.llm_calls import count_llm_calls
-from src.utils.logistics import align_hotels_to_route, route_constraint
+from src.utils.logistics import (
+    align_hotels_to_route,
+    fold_place,
+    hotel_matches_city,
+    route_constraint,
+)
 from src.utils.provenance import LIVE_SEARCH, MODEL_KNOWLEDGE, source_label
 
 def _hotel_quality_issues(
@@ -25,12 +30,56 @@ def _hotel_quality_issues(
     stay_style: str,
     total_nights: int | None,
     nightly_cap: float | None = None,
+    multi_city: bool = False,
+    arrival_city: str | None = None,
+    return_city: str | None = None,
 ) -> list[str]:
     """Return policy violations to fix in one retry (empty when acceptable)."""
     issues: list[str] = []
     style = str(stay_style or "unspecified").strip().lower()
     if style not in {"budget", "mid_range", "luxury"}:
         style = "unspecified"
+
+    if not hotels:
+        return [
+            "The hotel list is empty. Return concrete accommodation options for the trip."
+        ]
+
+    multi_base = multi_city or any(
+        str(getattr(h, "city", None) or "").strip() for h in hotels
+    ) or len([h for h in hotels if h.nights]) > 1
+    if multi_base:
+        missing_base = [
+            hotel.name
+            for hotel in hotels
+            if not str(hotel.city or "").strip() or not hotel.nights
+        ]
+        if missing_base:
+            issues.append(
+                "Every stay on this multi-base trip needs a city and nights count: "
+                + ", ".join(missing_base)
+            )
+        if total_nights and len(hotels) > 1:
+            nights_sum = sum(int(hotel.nights or 0) for hotel in hotels)
+            if nights_sum != total_nights:
+                issues.append(
+                    f"Stay nights sum to {nights_sum}, but the trip has "
+                    f"{total_nights} nights. Adjust the nights so they sum to {total_nights}."
+                )
+        if arrival_city and not hotel_matches_city(hotels[0].model_dump(), arrival_city):
+            issues.append(
+                f"The first stay must be in the arrival city {arrival_city}; "
+                f"got {hotels[0].city or hotels[0].location or hotels[0].name}."
+            )
+        if return_city and not hotel_matches_city(hotels[-1].model_dump(), return_city):
+            issues.append(
+                f"The final stay must be in the return city {return_city}; "
+                f"got {hotels[-1].city or hotels[-1].location or hotels[-1].name}."
+            )
+    elif len(hotels) < 3:
+        issues.append(
+            f"A single-city trip needs 3 hotel options; got {len(hotels)}."
+        )
 
     if style != "luxury":
         luxury = [
@@ -60,22 +109,6 @@ def _hotel_quality_issues(
                 + ", ".join(value)
                 + ". Replace them with upscale options."
             )
-
-    if total_nights and len(hotels) > 1:
-        with_nights = [hotel for hotel in hotels if hotel.nights]
-        if with_nights:
-            missing = [hotel.name for hotel in hotels if not hotel.nights]
-            if missing:
-                issues.append(
-                    "Every stay on this multi-base trip needs a nights count: "
-                    + ", ".join(missing)
-                )
-            nights_sum = sum(int(hotel.nights or 0) for hotel in hotels)
-            if nights_sum != total_nights:
-                issues.append(
-                    f"Stay nights sum to {nights_sum}, but the trip has "
-                    f"{total_nights} nights. Adjust the nights so they sum to {total_nights}."
-                )
 
     if nightly_cap is not None and nightly_cap > 0:
         over_cap = []
@@ -122,6 +155,11 @@ async def find_hotels(state: TripState):
         destination,
         arrival_city=arrival_city or None,
         return_city=return_city or None,
+    )
+    multi_city_expected = bool(
+        arrival_city
+        and return_city
+        and fold_place(arrival_city) != fold_place(return_city)
     )
 
     duration_days = intent.get("duration_days")
@@ -212,6 +250,9 @@ async def find_hotels(state: TripState):
             stay_style=stay_style,
             total_nights=total_nights,
             nightly_cap=nightly_cap,
+            multi_city=multi_city_expected,
+            arrival_city=arrival_city or None,
+            return_city=return_city or None,
         )
         if issues:
             previous = "; ".join(
@@ -237,12 +278,17 @@ async def find_hotels(state: TripState):
                     stay_style=stay_style,
                     total_nights=total_nights,
                     nightly_cap=nightly_cap,
+                    multi_city=multi_city_expected,
+                    arrival_city=arrival_city or None,
+                    return_city=return_city or None,
                 )
                 if len(retry_issues) < len(issues):
                     result = retry_result
             except Exception as retry_err:
                 print(f"[Hotels] Stay-selection retry failed ({retry_err}); keeping first list.")
 
+        if not result.hotels:
+            raise RuntimeError("Hotel model returned no usable stays.")
         hotel_dicts, reordered = align_hotels_to_route(
             [h.model_dump() for h in result.hotels],
             arrival_city=arrival_city or None,
@@ -258,7 +304,11 @@ async def find_hotels(state: TripState):
             hotel.source = hotel_source
 
     except Exception as e:
-        if existing_model and intent_type != "new_trip":
+        if existing_model and intent_type not in {
+            "new_trip",
+            "change_hotels",
+            "edit_itinerary",
+        }:
             hotels = [Hotel(**h) for h in existing_model]
         else:
             raise RuntimeError(f"Hotels failed to research accommodations for '{destination}': {e}") from e
