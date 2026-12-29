@@ -42,16 +42,16 @@ export function groupHotelsByCity(hotels: ParsedHotelItem[]): HotelStayGroup[] {
   }
 
   const groups: HotelStayGroup[] = [];
-  const byCity = new Map<string, HotelStayGroup>();
+  let lastKey: string | null = null;
+  let group: HotelStayGroup | null = null;
 
   for (const hotel of hotels) {
     const rawCity = hotelCity(hotel) || 'Other stays';
     const key = rawCity.toLowerCase();
-    let group = byCity.get(key);
-    if (!group) {
+    if (!group || key !== lastKey) {
       group = { city: rawCity, hotels: [] };
-      byCity.set(key, group);
       groups.push(group);
+      lastKey = key;
     }
     group.hotels.push(hotel);
     if (group.nights === undefined) {

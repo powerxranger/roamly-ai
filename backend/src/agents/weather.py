@@ -207,14 +207,15 @@ async def check_weather(state: TripState):
     weather_source = ""
     data_note = ""
 
-    # Step 1: fetch the live short-range forecast, but only use it when the trip
-    # dates actually fall inside its window.
+    # Step 1: fetch the live short-range forecast, but only when the trip has a
+    # concrete timeline and those dates actually fall inside its window.
     forecast_dict: dict = {}
-    try:
-        raw_forecast = await forecast_mcp_search(city)
-        forecast_dict = _parse_weather_data(raw_forecast)
-    except Exception as e:
-        print(f"[Weather] OpenWeather MCP forecast error for '{city}': {e}.")
+    if timeline:
+        try:
+            raw_forecast = await forecast_mcp_search(city)
+            forecast_dict = _parse_weather_data(raw_forecast)
+        except Exception as e:
+            print(f"[Weather] OpenWeather MCP forecast error for '{city}': {e}.")
 
     daily_items = forecast_dict.get("daily_forecast") or forecast_dict.get("forecast") or []
     if not isinstance(daily_items, list):

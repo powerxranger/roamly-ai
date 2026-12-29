@@ -60,7 +60,7 @@ describe('neutral state', () => {
 });
 
 describe('quick replies', () => {
-  it.each(['off_topic', 'needs_details'])(
+  it.each(['off_topic', 'needs_details', 'infeasible'])(
     'never renders the research pipeline for %s',
     (intentType) => {
       const progress = run(
