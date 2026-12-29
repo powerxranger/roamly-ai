@@ -30,6 +30,7 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
 }) => {
   const [trips, setTrips] = useState<TripSummary[]>([]);
   const [loading, setLoading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
 
@@ -42,6 +43,7 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
       setError(err instanceof ApiError ? err.message : 'Could not load saved trips.');
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   }, []);
 
@@ -140,7 +142,7 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
             </div>
           )}
 
-          {loading && trips.length === 0 && (
+          {(!hasLoaded || loading) && trips.length === 0 && (
             <div
               role="status"
               aria-live="polite"
@@ -154,7 +156,7 @@ export const TripsDrawer: React.FC<TripsDrawerProps> = ({
             </div>
           )}
 
-          {!loading && trips.length === 0 && (
+          {hasLoaded && !loading && !error && trips.length === 0 && (
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <div className="mb-3 rounded-full border border-line bg-cream p-3">
                 <History aria-hidden="true" className="h-6 w-6 text-muted" />
