@@ -146,8 +146,6 @@ def _build_response(thread_id: str, result: dict, run_llm_calls: int | None = No
         "plan": result.get("plan"),
         "destination": result.get("destination", ""),
         "flight_results": result.get("flights", ""),
-        "hotel_results": result.get("hotels", ""),
-        "weather_results": result.get("weather", ""),
         "itinerary": result.get("itinerary_text", ""),
         "followup_suggestions": suggestions,
         "image_query": result.get("image_query"),

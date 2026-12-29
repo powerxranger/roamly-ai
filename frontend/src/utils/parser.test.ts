@@ -9,8 +9,6 @@ function responseWithPlan(plan: TravelSuccessResponse['plan']): TravelSuccessRes
     answer: '',
     plan,
     flight_results: '',
-    hotel_results: '',
-    weather_results: '',
     itinerary: '',
     llm_calls: 1,
   };
@@ -20,10 +18,10 @@ const basePlan = {
   destination_title: 'Tokyo, Japan',
   duration_label: '3 Days',
   overview_summary: '',
-  flights: { raw_text: '' },
+  flights: {},
   hotels: [],
   itinerary_days: [],
-  weather: { packing_list: [], raw_text: '' },
+  weather: { packing_list: [] },
   recommendations: [],
 } satisfies NonNullable<TravelSuccessResponse['plan']>;
 
@@ -101,5 +99,25 @@ describe('parseTripResponse essentials', () => {
     expect(parsed.essentials.connectivity.usefulApps).toEqual([]);
     expect(parsed.essentials.safety).toEqual([]);
     expect(parsed.essentials.emergency).toEqual([]);
+  });
+});
+
+describe('parseTripResponse transit and weather metadata', () => {
+  it('maps return city and weather provenance', () => {
+    const data = responseWithPlan({
+      ...basePlan,
+      flights: { return_city: 'Osaka' },
+      weather: {
+        packing_list: ['Light jacket'],
+        source: 'openweather',
+        timeline: 'Nov 12 to 15',
+        temperature: '12C - 18C',
+      },
+    });
+    const parsed = parseTripResponse('Tokyo', data);
+    expect(parsed.flights.returnCity).toBe('Osaka');
+    expect(parsed.weather.source).toBe('openweather');
+    expect(parsed.weather.timeline).toBe('Nov 12 to 15');
+    expect(parsed.weather.packingList).toEqual(['Light jacket']);
   });
 });

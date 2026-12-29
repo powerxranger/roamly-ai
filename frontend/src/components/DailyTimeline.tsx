@@ -167,11 +167,8 @@ export const DailyTimeline: React.FC<DailyTimelineProps> = ({ days, rawText }) =
             </div>
           )}
 
-          {(!activeDayData.morning && !activeDayData.afternoon && !activeDayData.evening) && (
-            <div className="mt-6 rounded-xl border border-line bg-paper p-4">
-              <MarkdownRenderer content={activeDayData.rawText} compact />
-            </div>
-          )}
+{/* Day slots cover the structured plan; raw markdown remains available
+              through the full-schedule toggle below. */}
         </div>
       )}
 

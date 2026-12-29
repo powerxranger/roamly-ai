@@ -89,6 +89,8 @@ class TripsRepositoryTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(trip["plan"]["estimated_budget"], "$1,500")
                 self.assertEqual(trip["query"], "Make it two days longer")
                 self.assertEqual(trip["llm_calls"], 7)
+                for internal in ("user_id", "share_token", "shared_at"):
+                    self.assertNotIn(internal, trip)
 
                 messages = trip["messages"]
                 self.assertEqual(len(messages), 4)

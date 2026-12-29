@@ -14,10 +14,9 @@ function makePlan(overrides: Partial<ParsedTripPlan> = {}): ParsedTripPlan {
         dayNumber: 1,
         title: 'Arrival',
         morning: 'Beach',
-        rawText: '',
       },
     ],
-    weather: { packingList: [], rawText: '' },
+    weather: { packingList: [] },
     recommendations: [],
     essentials: {
       phrases: [],
@@ -65,7 +64,6 @@ describe('plan section availability', () => {
         weather: {
           temperature: '24°C - 27°C',
           packingList: ['Sunscreen'],
-          rawText: '',
         },
         essentials: {
           phrases: [
@@ -105,10 +103,10 @@ describe('plan section availability', () => {
     ).toBe(true);
   });
 
-  it('treats a packing list or raw weather text as weather content', () => {
-    expect(hasWeatherContent({ packingList: [], rawText: '' })).toBe(false);
-    expect(hasWeatherContent({ packingList: ['Hat'], rawText: '' })).toBe(true);
-    expect(hasWeatherContent({ packingList: [], rawText: 'Sunny.' })).toBe(true);
+  it('treats structured weather fields or a packing list as weather content', () => {
+    expect(hasWeatherContent({ packingList: [] })).toBe(false);
+    expect(hasWeatherContent({ packingList: ['Hat'] })).toBe(true);
+    expect(hasWeatherContent({ packingList: [], temperature: '24°C - 27°C' })).toBe(true);
   });
 
   it('uses raw itinerary text when days are unavailable', () => {

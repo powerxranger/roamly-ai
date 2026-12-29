@@ -436,8 +436,25 @@ async def get_trip(
 
     trip["plan"] = plan
     trip["messages"] = messages
-
-    return trip
+    # Owner-facing detail payload: keep internal ownership and legacy single-link
+    # columns out of the API contract.
+    public_fields = (
+        "thread_id",
+        "query",
+        "title",
+        "destination",
+        "origin",
+        "duration_label",
+        "estimated_budget",
+        "answer",
+        "llm_calls",
+        "status",
+        "created_at",
+        "updated_at",
+        "plan",
+        "messages",
+    )
+    return {key: trip.get(key) for key in public_fields if key in trip}
 
 
 def _json_fingerprint(value: Any) -> str:

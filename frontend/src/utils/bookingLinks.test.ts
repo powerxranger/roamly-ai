@@ -182,9 +182,8 @@ describe('buildPlanBookingLinks', () => {
     itineraryDays: Array.from({ length: 6 }, (_, index) => ({
       dayNumber: index + 1,
       title: '',
-      rawText: '',
     })),
-    weather: { packingList: [], rawText: '' },
+    weather: { packingList: [] },
     recommendations: [],
     essentials: {
       phrases: [],

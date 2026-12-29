@@ -285,13 +285,16 @@ class TransitInfo(BaseModel):
         return [] if v is None else v
 
 
+HotelTier = Literal["Luxury", "Boutique", "Value", "Recommended", "General"]
+
+
 class Hotel(BaseModel):
     """Structured accommodation recommendation emitted by Hotel Agent."""
 
     name: str = Field(..., description="Hotel name")
-    tier: str = Field(
+    tier: HotelTier = Field(
         default="General",
-        description="Accommodation tier: 'Luxury', 'Boutique', 'Value', 'Recommended', or style",
+        description="Accommodation tier: 'Luxury', 'Boutique', 'Value', 'Recommended', or 'General' fallback",
     )
     city: Optional[str] = Field(
         default=None,
@@ -311,7 +314,9 @@ class Hotel(BaseModel):
     def coerce_tier(cls, v):
         if not v:
             return "General"
-        return str(v).strip().title()
+        text = str(v).strip().title()
+        allowed = {"Luxury", "Boutique", "Value", "Recommended", "General"}
+        return text if text in allowed else "Recommended"
 
     @field_validator("city", mode="before")
     @classmethod
@@ -506,10 +511,6 @@ class BudgetItem(BaseModel):
     ] = Field(description="Budget component type; lodging must use 'stays'.")
     label: str = Field(description="Short human label, e.g. 'flights', 'stays', 'food', 'buffer'.")
     amount: float = Field(ge=0, description="Component amount in the trip currency on the budget basis.")
-    currency: Optional[str] = Field(
-        default=None,
-        description="Optional ISO currency code for this item; the system enforces the trip currency.",
-    )
 
     @field_validator("label", mode="before")
     @classmethod

@@ -115,8 +115,6 @@ export const SharedTripPage: React.FC<SharedTripPageProps> = ({ token }) => {
     plan: trip.plan,
     destination: trip.destination,
     flight_results: '',
-    hotel_results: '',
-    weather_results: '',
     itinerary: '',
     followup_suggestions: [],
     llm_calls: trip.llm_calls || 0,

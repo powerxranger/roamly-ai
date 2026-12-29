@@ -76,6 +76,7 @@ export interface TravelPlanPayload {
     mode_recommendation?: string;
     departure_airport?: string;
     arrival_airport?: string;
+    return_city?: string;
     origin_to_airport_transit?: string;
     airport_to_destination_transit?: string;
     duration?: string;
@@ -85,7 +86,6 @@ export interface TravelPlanPayload {
     train_option?: TransitOptionPayload;
     road_option?: TransitOptionPayload;
     season_tips?: string;
-    raw_text: string;
   };
   hotels: {
     name: string;
@@ -104,7 +104,6 @@ export interface TravelPlanPayload {
     afternoon?: string;
     evening?: string;
     highlights?: string[];
-    raw_text: string;
   }[];
   weather: {
     current_conditions?: string;
@@ -112,7 +111,7 @@ export interface TravelPlanPayload {
     forecast_summary?: string;
     packing_list: string[];
     source?: string;
-    raw_text: string;
+    timeline?: string;
   };
   recommendations: string[];
   followup_suggestions?: string[];
@@ -150,12 +149,11 @@ export interface TravelSuccessResponse {
   success: true;
   thread_id: string;
   response_type?: 'plan' | 'conversation';
+  query?: string;
   answer: string;
   plan?: TravelPlanPayload;
   destination?: string;
   flight_results: string;
-  hotel_results: string;
-  weather_results: string;
   itinerary: string;
   followup_suggestions?: string[];
   image_query?: string | null;
@@ -255,6 +253,7 @@ export interface ParsedFlightInfo {
   modeRecommendation?: string;
   departureAirport?: string;
   arrivalAirport?: string;
+  returnCity?: string;
   originToAirportTransit?: string;
   airportToDestinationTransit?: string;
   airports?: string[];
@@ -285,7 +284,6 @@ export interface ParsedItineraryDay {
   afternoon?: string;
   evening?: string;
   highlights?: string[];
-  rawText: string;
 }
 
 export interface ParsedWeatherInfo {
@@ -293,7 +291,8 @@ export interface ParsedWeatherInfo {
   temperature?: string;
   forecastSummary?: string;
   packingList: string[];
-  rawText: string;
+  source?: string;
+  timeline?: string;
 }
 
 export interface ParsedTourPhrase {

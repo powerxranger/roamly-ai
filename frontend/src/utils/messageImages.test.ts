@@ -19,8 +19,6 @@ const assistant = (
     thread_id: 'thread-1',
     answer: '',
     flight_results: '',
-    hotel_results: '',
-    weather_results: '',
     itinerary: '',
     llm_calls: 0,
     ...data,
