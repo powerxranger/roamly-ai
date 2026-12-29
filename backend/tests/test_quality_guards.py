@@ -12,77 +12,52 @@ from src.agents.prompts import (
     WEATHER_PROMPT,
 )
 from src.agents.weather import (
-    _forecast_covers_timeline,
-    _has_concrete_timeline,
-    _timeline_is_concrete,
+    _forecast_covers_window,
+    _weather_timeline,
     check_weather,
 )
 from src.models.trip import Hotel, HotelList, Intent, Weather
 
 
 class ForecastWindowTests(unittest.TestCase):
-    def test_matching_month_and_days_use_forecast(self):
-        self.assertTrue(
-            _forecast_covers_timeline("Nov 12 to 15", ["2026-11-12", "2026-11-13"])
-        )
-        self.assertTrue(
-            _forecast_covers_timeline("November 13", ["2026-11-12", "2026-11-13"])
-        )
-        self.assertTrue(
-            _forecast_covers_timeline("2026-11-13", ["2026-11-12", "2026-11-13"])
-        )
-        self.assertTrue(_forecast_covers_timeline("tomorrow", ["2026-11-12"]))
-        self.assertTrue(_forecast_covers_timeline("this weekend", ["2026-11-12"]))
+    def test_window_overlap_uses_structured_dates(self):
+        forecast = ["2026-11-12", "2026-11-13"]
+        self.assertTrue(_forecast_covers_window("2026-11-12", "2026-11-15", forecast))
+        self.assertTrue(_forecast_covers_window("2026-11-10", "2026-11-12", forecast))
+        self.assertTrue(_forecast_covers_window(None, "2026-11-13", forecast))
+        self.assertFalse(_forecast_covers_window("2026-11-20", "2026-11-22", forecast))
+        self.assertFalse(_forecast_covers_window(None, None, forecast))
+        self.assertFalse(_forecast_covers_window("2026-11-12", "2026-11-13", []))
 
-    def test_future_or_past_months_do_not_use_forecast(self):
-        self.assertFalse(_forecast_covers_timeline("July 2027", ["2026-11-12"]))
-        self.assertFalse(
-            _forecast_covers_timeline("in September", ["2026-12-26", "2026-12-27"])
+    def test_timeline_precision_is_structured_only(self):
+        timeline, start, end = _weather_timeline(
+            {"travel_dates": "late spring", "timeline_precision": "season"}, {}
         )
-        self.assertFalse(_forecast_covers_timeline("late spring", ["2026-12-26"]))
-        self.assertFalse(
-            _forecast_covers_timeline("May 10 to May 15", ["2026-12-26"])
+        self.assertEqual(timeline, "late spring")
+        self.assertIsNone(start)
+        self.assertIsNone(end)
+
+        # Vague duration text stays undated when the router says unspecified.
+        timeline, _start, _end = _weather_timeline(
+            {"travel_dates": "3-day weekend", "timeline_precision": "unspecified"}, {}
         )
-        self.assertFalse(
-            _forecast_covers_timeline("Nov 20", ["2026-11-12", "2026-11-13"])
+        self.assertEqual(timeline, "")
+
+        # Missing/legacy precision is treated as unspecified, not guessed.
+        timeline, _start, _end = _weather_timeline({"travel_dates": "April"}, {})
+        self.assertEqual(timeline, "")
+
+        # A concrete structured window supplies the timeline when text is absent.
+        timeline, start, end = _weather_timeline(
+            {
+                "travel_start_date": "2026-05-10",
+                "travel_end_date": "2026-05-15",
+            },
+            {},
         )
-
-    def test_missing_dates_do_not_use_forecast(self):
-        self.assertFalse(_forecast_covers_timeline("", ["2026-11-12"]))
-        self.assertFalse(_forecast_covers_timeline("Not specified", ["2026-11-12"]))
-
-    def test_vague_duration_words_are_not_concrete_timelines(self):
-        self.assertFalse(_has_concrete_timeline("weekend"))
-        self.assertFalse(_has_concrete_timeline("long weekend"))
-        self.assertFalse(_has_concrete_timeline(""))
-        self.assertTrue(_has_concrete_timeline("late spring"))
-        self.assertTrue(_has_concrete_timeline("April"))
-        self.assertTrue(_has_concrete_timeline("July 2027"))
-        self.assertTrue(_has_concrete_timeline("May 10 to May 15"))
-        self.assertTrue(_has_concrete_timeline("this weekend"))
-        self.assertTrue(_has_concrete_timeline("next weekend"))
-
-    def test_short_season_words_need_word_boundaries(self):
-        # Substring matching used to treat "waterfall" / "rainfall" as "fall".
-        self.assertFalse(_has_concrete_timeline("waterfall tour"))
-        self.assertFalse(_has_concrete_timeline("rainfall data"))
-        self.assertFalse(_has_concrete_timeline("Springfield"))
-        self.assertTrue(_has_concrete_timeline("fall"))
-        self.assertTrue(_has_concrete_timeline("spring break"))
-        self.assertTrue(_has_concrete_timeline("winter"))
-
-
-class TimelinePrecisionTests(unittest.TestCase):
-    def test_precision_overrides_heuristic(self):
-        self.assertTrue(_timeline_is_concrete("late spring", "season"))
-        self.assertTrue(_timeline_is_concrete("May 10 to May 15", "exact"))
-        self.assertTrue(_timeline_is_concrete("in April", "month"))
-        # Router says the wording is not a date, even if a wordlist would match.
-        self.assertFalse(_timeline_is_concrete("April", "unspecified"))
-        self.assertFalse(_timeline_is_concrete("", "season"))
-        # Missing/unknown precision (older state) falls back to the heuristic.
-        self.assertFalse(_timeline_is_concrete("weekend", None))
-        self.assertTrue(_timeline_is_concrete("April", None))
+        self.assertEqual(timeline, "2026-05-10 to 2026-05-15")
+        self.assertEqual(start, "2026-05-10")
+        self.assertEqual(end, "2026-05-15")
 
 
 class RouterTimelinePrecisionTests(unittest.TestCase):
@@ -153,6 +128,7 @@ class WeatherSeasonalRoutingTests(unittest.TestCase):
                 "primary_city": "Reykjavik",
                 "needs_weather": True,
                 "travel_dates": "July",
+                "timeline_precision": "month",
             },
             "llm_calls": 0,
         }
@@ -440,10 +416,15 @@ class WeatherSeasonalRoutingTests(unittest.TestCase):
         state = {
             "destination": "Tokyo",
             "travel_dates": "Nov 12 to 13",
+            "travel_start_date": "2026-11-12",
+            "travel_end_date": "2026-11-13",
             "intent": {
                 "primary_city": "Tokyo",
                 "needs_weather": True,
                 "travel_dates": "Nov 12 to 13",
+                "timeline_precision": "exact",
+                "travel_start_date": "2026-11-12",
+                "travel_end_date": "2026-11-13",
             },
             "llm_calls": 0,
         }

@@ -708,7 +708,16 @@ class TestPydanticArchitecture(unittest.TestCase):
         state = {
             "destination": "Tokyo",
             "travel_dates": "Nov 12 to 15",
-            "intent": {"primary_city": "Tokyo", "needs_weather": True, "travel_dates": "Nov 12 to 15"},
+            "travel_start_date": "2026-11-12",
+            "travel_end_date": "2026-11-15",
+            "intent": {
+                "primary_city": "Tokyo",
+                "needs_weather": True,
+                "travel_dates": "Nov 12 to 15",
+                "timeline_precision": "exact",
+                "travel_start_date": "2026-11-12",
+                "travel_end_date": "2026-11-15",
+            },
             "llm_calls": 0,
         }
 
@@ -887,7 +896,12 @@ class TestPydanticArchitecture(unittest.TestCase):
         state = {
             "destination": "Paris",
             "travel_dates": "July 2027",
-            "intent": {"primary_city": "Paris", "needs_weather": True, "travel_dates": "July 2027"},
+            "intent": {
+                "primary_city": "Paris",
+                "needs_weather": True,
+                "travel_dates": "July 2027",
+                "timeline_precision": "month",
+            },
             "llm_calls": 0,
         }
 

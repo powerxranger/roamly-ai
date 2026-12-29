@@ -16,16 +16,26 @@ type TransitModeInput = Pick<
   | 'trainOption'
 >;
 
+const isLegacyMultiModalLabel = (value: string): boolean => {
+  const text = value.toLowerCase();
+  return (
+    text.includes('multi-modal') ||
+    text.includes('multi modal') ||
+    text.includes('multimodal') ||
+    text.includes('mixed')
+  );
+};
+
 /**
  * Turn raw internal transit modes into labels a traveler can scan.
  *
  * New plans always provide a plain-language modeSummary from the backend.
  * Legacy multi-modal plans (saved before modeSummary existed) are mapped to
- * concrete wording using only structured option fields, never free-text regex.
+ * concrete wording using only structured option fields and simple enum checks.
  */
 export function formatTransitMode(flights: TransitModeInput): string {
   const summary = (flights.modeSummary || '').trim();
-  if (summary && !/multi[\s-]*modal/i.test(summary)) {
+  if (summary && !isLegacyMultiModalLabel(summary)) {
     return summary;
   }
 
@@ -35,8 +45,8 @@ export function formatTransitMode(flights: TransitModeInput): string {
   const combined = `${lower} ${route}`;
 
   const isLegacyMultiModal =
-    /multi[\s-]*modal|mixed/.test(combined) ||
-    (!raw && /\b(flight|air)\b/.test(route) && Boolean(flights.airportToDestinationTransit));
+    isLegacyMultiModalLabel(combined) ||
+    (!raw && route.includes('flight') && Boolean(flights.airportToDestinationTransit));
 
   if (isLegacyMultiModal) {
     const hasFlight = Boolean(
@@ -44,7 +54,9 @@ export function formatTransitMode(flights: TransitModeInput): string {
         flights.arrivalAirport ||
         flights.duration ||
         (flights.airlines && flights.airlines.length > 0) ||
-        /\b(flight|flying|air)\b/.test(combined)
+        lower === 'flight' ||
+        lower === 'plane' ||
+        route.includes('flight')
     );
 
     if (hasFlight) {
