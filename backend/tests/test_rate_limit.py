@@ -93,12 +93,25 @@ class SlidingWindowLimiterTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ClientIpTests(unittest.TestCase):
-    def test_prefers_the_first_forwarded_address(self):
-        request = make_request({"x-forwarded-for": "203.0.113.9, 10.0.0.1"})
+    def test_ignores_forwarded_headers_from_untrusted_peer(self):
+        request = make_request(
+            {"x-forwarded-for": "203.0.113.9, 10.0.0.1"},
+            client=("198.51.100.20", 1234),
+        )
+        self.assertEqual(client_ip(request), "198.51.100.20")
+
+    def test_reads_rightmost_untrusted_from_trusted_proxy_chain(self):
+        # Leftmost value is client-supplied; the trusted proxy appends 203.0.113.9.
+        request = make_request(
+            {"x-forwarded-for": "1.1.1.1, 203.0.113.9, 10.0.0.1"},
+            client=("10.0.0.1", 1234),
+        )
         self.assertEqual(client_ip(request), "203.0.113.9")
 
-    def test_uses_x_real_ip_without_forwarded_header(self):
-        request = make_request({"x-real-ip": "198.51.100.7"})
+    def test_uses_x_real_ip_from_trusted_proxy(self):
+        request = make_request(
+            {"x-real-ip": "198.51.100.7"}, client=("127.0.0.1", 1234)
+        )
         self.assertEqual(client_ip(request), "198.51.100.7")
 
     def test_falls_back_to_the_socket_peer(self):

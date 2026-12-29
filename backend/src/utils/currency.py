@@ -92,7 +92,7 @@ def currency_rule(code: str | None) -> str:
     if not code:
         return (
             "Use ONE clear currency for every price — the traveler's stated currency "
-            "when they named one, otherwise the local currency — and label it with the "
+            "when they named one, otherwise USD ($) — and label it with the "
             "same symbol or code each time. Never mix currencies within the plan."
         )
     normalized = str(code).strip().upper()

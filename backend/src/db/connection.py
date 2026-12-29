@@ -103,6 +103,9 @@ class StoreConnection:
         try:
             cursor = await self._connection.execute("SELECT 1")
             await cursor.close()
+            # The probe runs with autocommit disabled; end its transaction so
+            # the shared connection never sits idle in transaction.
+            await self._connection.rollback()
         except Exception:
             await self._reconnect()
         self._last_used = time.monotonic()

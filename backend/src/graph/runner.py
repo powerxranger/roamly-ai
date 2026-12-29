@@ -82,13 +82,16 @@ def _build_input(
     user_input: str,
     existing_state: dict | None,
     user_id: str,
+    *,
+    enforce_quota: bool = True,
 ) -> dict:
     """Construct the graph input dictionary, preserving existing trip state on follow-ups."""
     if existing_state:
         existing_user = existing_state.get("user_id")
 
-        # A thread id is not a secret. Refuse to load another profile's state.
-        if existing_user and existing_user != user_id:
+        # A thread id is not a secret. Refuse to load another profile's state,
+        # including legacy checkpoints that never recorded an owner.
+        if not existing_user or existing_user != user_id:
             raise PermissionError(
                 "This conversation belongs to a different profile."
             )
@@ -126,9 +129,12 @@ def _build_input(
             "llm_calls": 0,
             "response_type": "plan",
             "answer_source": None,
+            "skip_quota": not enforce_quota,
         }
 
-    return initial_state(user_input, user_id)
+    state = initial_state(user_input, user_id)
+    state["skip_quota"] = not enforce_quota
+    return state
 
 
 def _build_response(thread_id: str, result: dict, run_llm_calls: int | None = None) -> dict:
@@ -159,10 +165,27 @@ def _build_response(thread_id: str, result: dict, run_llm_calls: int | None = No
     }
 
 
+_STREAM_NODES = frozenset(
+    {
+        "router",
+        "flights",
+        "hotels",
+        "weather",
+        "essentials",
+        "itinerary",
+        "quick_reply",
+        "advice",
+    }
+)
+
+
 async def run_travel_agent(
     user_input: str,
     thread_id: str | None = None,
     user_id: str | None = None,
+    *,
+    persist: bool = True,
+    enforce_quota: bool = True,
 ) -> dict:
     """Async entry point running graph nodes in parallel."""
     _require_api_key()
@@ -184,7 +207,9 @@ async def run_travel_agent(
     existing_state = await _load_existing_state(graph, config)
     initial_llm_calls = existing_state.get("llm_calls", 0) if existing_state else 0
 
-    input_data = _build_input(user_input, existing_state, user_id)
+    input_data = _build_input(
+        user_input, existing_state, user_id, enforce_quota=enforce_quota
+    )
     usage_tracker = UsageTracker()
 
     result = await graph.ainvoke(
@@ -195,7 +220,8 @@ async def run_travel_agent(
     run_llm_calls = max(result.get("llm_calls", 0) - initial_llm_calls, 0)
     formatted = _build_response(thread_id, result, run_llm_calls=run_llm_calls)
     usage_tracker.attach(formatted)
-    await save_trip_from_result(formatted, user_id)
+    if persist:
+        await save_trip_from_result(formatted, user_id)
     return formatted
 
 
@@ -203,6 +229,9 @@ async def stream_travel_agent(
     user_input: str,
     thread_id: str | None = None,
     user_id: str | None = None,
+    *,
+    persist: bool = True,
+    enforce_quota: bool = True,
 ) -> AsyncGenerator[dict, None]:
     """Async generator yielding real-time execution events as nodes complete in LangGraph."""
     _require_api_key()
@@ -228,7 +257,9 @@ async def stream_travel_agent(
         or (existing_state.get("plan") or {}).get("essentials")
     )
 
-    input_data = _build_input(user_input, existing_state, user_id)
+    input_data = _build_input(
+        user_input, existing_state, user_id, enforce_quota=enforce_quota
+    )
 
     yield {
         "event": "start",
@@ -252,7 +283,7 @@ async def stream_travel_agent(
             if mode == "debug":
                 if isinstance(payload, dict) and payload.get("type") == "task":
                     node_name = (payload.get("payload") or {}).get("name")
-                    if node_name:
+                    if node_name in _STREAM_NODES:
                         yield {"event": "node_start", "node": node_name}
                 continue
             if mode != "updates":
@@ -306,7 +337,8 @@ async def stream_travel_agent(
     run_llm_calls = max(final_values.get("llm_calls", 0) - initial_llm_calls, 0)
     formatted_result = _build_response(thread_id, final_values, run_llm_calls=run_llm_calls)
     usage_tracker.attach(formatted_result)
-    await save_trip_from_result(formatted_result, user_id)
+    if persist:
+        await save_trip_from_result(formatted_result, user_id)
 
     yield {
         "event": "complete",

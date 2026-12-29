@@ -38,6 +38,7 @@ class TripState(TypedDict, total=False):
     history: list[str]
     response_type: Optional[str]
     answer_source: Optional[str]
+    skip_quota: bool
 
 
 class PlanBranchState(TypedDict, total=False):
@@ -142,7 +143,8 @@ def initial_state(query: str, user_id: str = "") -> TripState:
         "image_kind": "none",
         "essentials": None,
         "plan": None,
-        "history": [],
+        "history": [query] if query else [],
         "response_type": "plan",
         "answer_source": None,
+        "skip_quota": False,
     }

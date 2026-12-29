@@ -44,6 +44,8 @@ def start_planning(state: TripState) -> dict:
 
 async def enforce_planning_quota(state: TripState) -> dict:
     """Charge the expensive planning path only, after the router classified intent."""
+    if state.get("skip_quota"):
+        return {}
     intent = state.get("intent") or {}
     if intent.get("intent_type") in PLANNING_INTENTS:
         await charge_plan_quota(state.get("user_id", ""))

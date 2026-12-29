@@ -87,7 +87,7 @@ async def tavily_mcp_search(query: str, **options):
     }
 
     if not skip_cache and ttl_hours > 0:
-        cached = await get_cached_search(query, payload)
+        cached = await get_cached_search(query, payload, ttl_hours=ttl_hours)
         if cached is not None:
             print(f"[SearchCache] hit: {query[:90]}")
             return cached

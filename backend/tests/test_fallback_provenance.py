@@ -260,8 +260,8 @@ class ProviderErrorMappingTests(unittest.TestCase):
 
         with patch("main.has_llm_key", return_value=True):
             status, details = main._travel_error_details(ValueError("bad request"))
-        self.assertEqual(status, 428)
-        self.assertEqual(details["missing"], [])
+        self.assertEqual(status, 500)
+        self.assertNotIn("missing", details)
 
     def test_stream_error_event_uses_shared_error_shape(self):
         async def failing_stream(**_kwargs):

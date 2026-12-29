@@ -1271,6 +1271,7 @@ class TestPydanticArchitecture(unittest.TestCase):
 
         mock_snapshot = MagicMock()
         mock_snapshot.values = {
+            "user_id": "test-user",
             "destination": "Kyoto",
             "origin": "Tokyo",
             "messages": [AIMessage(content="Kyoto plan updated.")],

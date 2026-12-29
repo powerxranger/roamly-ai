@@ -162,7 +162,9 @@ async def ping_checkpointer() -> bool:
             cursor = await _connection.execute("SELECT 1")
             await cursor.fetchone()
             await cursor.close()
-            await _connection.rollback()
+            # Do not roll back here: this connection is shared with
+            # AsyncSqliteSaver, and a rollback can discard an uncommitted
+            # checkpoint write racing with the health probe.
             return True
         except Exception as exc:
             print(f"[Checkpointer] Health ping failed: {exc}")
