@@ -137,6 +137,11 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
                     <InlineMarkdown content={flights.modeRecommendation} />
                   </p>
                 )}
+                {flights.returnCity && (
+                  <p className="text-xs text-muted">
+                    Return from <span className="font-semibold text-ink">{flights.returnCity}</span>
+                  </p>
+                )}
               </div>
             </div>
           </div>

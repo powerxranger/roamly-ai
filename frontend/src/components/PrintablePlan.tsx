@@ -97,7 +97,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
             </>,
             plan.durationLabel,
             firstDay?.title || 'Day-by-Day Itinerary',
-            firstDay?.morning || firstDay?.rawText.slice(0, 120),
+            firstDay?.morning || '',
             'Explore schedule'
           )}
           {sections.flights && quickCard(
@@ -248,11 +248,7 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
                 </div>
               )}
 
-              {!day.morning && !day.afternoon && !day.evening && day.rawText && (
-                <div className="mt-4 whitespace-pre-line break-anywhere rounded-xl border border-line bg-paper p-4 font-sans text-xs leading-relaxed text-ink/90">
-                  {day.rawText}
-                </div>
-              )}
+
             </div>
             );
           })}

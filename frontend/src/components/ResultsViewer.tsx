@@ -266,7 +266,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                     {parsedPlan.itineraryDays[0]?.title || 'Day-by-Day Itinerary'}
                   </h4>
                   <p className="mt-1 line-clamp-3 break-anywhere text-sm leading-relaxed text-muted">
-                    <InlineMarkdown content={parsedPlan.itineraryDays[0]?.morning || parsedPlan.itineraryDays[0]?.rawText.slice(0, 120) || ''} />
+                    <InlineMarkdown content={parsedPlan.itineraryDays[0]?.morning || ''} />
                   </p>
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs font-semibold text-terracotta transition-transform group-hover:translate-x-0.5">

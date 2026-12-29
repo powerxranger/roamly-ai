@@ -14,6 +14,19 @@ interface WeatherWidgetProps {
   printMode?: boolean;
 }
 
+const weatherSourceLabel = (source?: string): string => {
+  switch (source) {
+    case 'openweather':
+      return 'Live forecast';
+    case 'live_search':
+      return 'Seasonal climate guidance';
+    case 'general_guidance':
+      return 'General seasonal guidance';
+    default:
+      return '';
+  }
+};
+
 export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destination, printMode = false }) => {
   const [checkedItems, setCheckedItems] = useState<Record<number, boolean>>({});
 
@@ -57,6 +70,16 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ weather, destinati
                   <p className="break-words text-xs text-muted">
                     What to expect in {destination}
                   </p>
+                  {(weather.timeline || weatherSourceLabel(weather.source)) && (
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted">
+                      {weather.timeline && <span>Outlook: {weather.timeline}</span>}
+                      {weatherSourceLabel(weather.source) && (
+                        <span className="rounded-full border border-marigold/30 bg-marigold/10 px-2 py-0.5 font-semibold text-[#8A5A00]">
+                          {weatherSourceLabel(weather.source)}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 

@@ -69,8 +69,7 @@ export function hasWeatherContent(weather: ParsedWeatherInfo): boolean {
     weather.currentConditions ||
       weather.temperature ||
       weather.forecastSummary ||
-      weather.packingList.length > 0 ||
-      hasText(weather.rawText),
+      weather.packingList.length > 0,
   );
 }
 

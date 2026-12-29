@@ -495,26 +495,7 @@ async def travel_planner(
             thread_id=request_data.thread_id,
             user_id=user["id"],
         )
-
-        return JSONResponse(
-            content={
-                "success": True,
-                "thread_id": result["thread_id"],
-                "response_type": result.get("response_type", "plan"),
-                "answer": result["answer"],
-                "plan": result.get("plan"),
-                "destination": result.get("destination", ""),
-                "flight_results": result["flight_results"],
-                "hotel_results": result["hotel_results"],
-                "weather_results": result.get("weather_results", ""),
-                "itinerary": result["itinerary"],
-                "followup_suggestions": result.get("followup_suggestions", []),
-                "image_query": result.get("image_query"),
-                "image_kind": result.get("image_kind", "none"),
-                "llm_calls": result["llm_calls"],
-                "usage": result.get("usage"),
-            }
-        )
+        return JSONResponse(content=result)
 
     except PermissionError as e:
         return JSONResponse(
