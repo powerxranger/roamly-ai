@@ -71,5 +71,7 @@ Check types used by the suite:
 - `contains_all` ? all values appear in `$text` (accent/case-folded when `fold: true`)
 - `non_empty` ? all `paths` non-empty and at least one path in each `any_of` group non-empty
 
+The suite judge config includes a `when` gate so only plan responses are judged (`output.response_type == "plan"` and non-empty `output.plan`).
+
 The old `final_night_at_return_city` travel-specific check is intentionally not
 part of this generic declarative suite.
