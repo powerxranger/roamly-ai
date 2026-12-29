@@ -9,7 +9,7 @@ import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.clients.checkpointer import (
     close_checkpointer,
@@ -49,8 +49,11 @@ from src.config.settings import (
     GEMINI_API_KEY,
     GEMINI_MODEL,
     HOST,
+    MAX_TRAVEL_MESSAGE_CHARS,
     PORT,
     RATE_LIMIT_ENABLED,
+    RATE_LIMIT_IMAGE_REQUESTS,
+    RATE_LIMIT_IMAGE_WINDOW,
     RATE_LIMIT_GUEST_CREATE,
     RATE_LIMIT_GUEST_CREATE_WINDOW,
     RATE_LIMIT_MESSAGE_GUEST_BURST,
@@ -73,13 +76,14 @@ from src.utils.rate_limit import (
     client_ip,
     limit_message,
 )
+from src.utils.redaction import redact_secrets
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Open durable state on startup and close it cleanly on shutdown."""
     try:
-        await init_checkpointer()
+        await asyncio.wait_for(init_checkpointer(), timeout=20)
     except Exception as exc:  # a broken store must not stop the API booting
         print(
             f"[Checkpointer] Durable store unavailable ({exc}); "
@@ -87,7 +91,7 @@ async def lifespan(app: FastAPI):
         )
 
     try:
-        await init_trips_db()
+        await asyncio.wait_for(init_trips_db(), timeout=15)
     except Exception as exc:  # history is optional; planning must still work
         print(f"[Trips] History store unavailable ({exc}); saving is disabled.")
 
@@ -105,24 +109,33 @@ async def lifespan(app: FastAPI):
     except Exception as exc:
         print(f"[Warmup] Runtime warm-up skipped ({exc}).")
 
-    # Recover transcripts for trips saved before they were persisted.
+    # Recover transcripts for trips saved before they were persisted (bounded
+    # so a slow legacy store cannot delay startup).
     try:
         from src.db.backfill import backfill_trip_transcripts
 
-        await backfill_trip_transcripts()
+        await asyncio.wait_for(backfill_trip_transcripts(), timeout=10)
     except Exception as exc:
         print(f"[Trips] Transcript backfill skipped: {exc}")
 
     yield
 
-    await close_trips_db()
-    await close_checkpointer()
+    # Close child processes/MCP sessions and the cache first, then durable
+    # stores; every step is isolated so one failure cannot skip the rest.
     try:
         from src.warmup import close_runtime
 
         await close_runtime()
     except Exception as exc:
         print(f"[Warmup] Runtime shutdown skipped: {exc}")
+    try:
+        await close_checkpointer()
+    except Exception as exc:
+        print(f"[Checkpointer] Shutdown close failed: {exc}")
+    try:
+        await close_trips_db()
+    except Exception as exc:
+        print(f"[Trips] Shutdown close failed: {exc}")
 
 
 app = FastAPI(
@@ -132,7 +145,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-cors_origins = CORS_ORIGINS or ["*"]
+cors_origins = CORS_ORIGINS
 allow_wildcard = "*" in cors_origins
 
 app.add_middleware(
@@ -148,6 +161,7 @@ app.add_middleware(
 # which is acceptable for a single-instance portfolio deployment.
 message_limiter = SlidingWindowLimiter()
 eval_limiter = SlidingWindowLimiter()
+image_limiter = SlidingWindowLimiter()
 
 
 @app.exception_handler(RateLimitExceeded)
@@ -167,7 +181,7 @@ async def rate_limit_exception_handler(
 
 
 class TravelRequest(BaseModel):
-    message: str
+    message: str = Field(..., max_length=MAX_TRAVEL_MESSAGE_CHARS)
     thread_id: str | None = None
     stream: bool = False
 
@@ -221,9 +235,8 @@ def _travel_error_details(exc: BaseException) -> tuple[int, dict]:
     if isinstance(exc, ValueError) and not has_llm_key():
         return 428, {"error": str(exc), "missing": _missing_llm_keys()}
 
-    err_msg = str(exc)
-    print("ERROR:", exc)
-    traceback.print_exc()
+    err_msg = redact_secrets(str(exc))
+    print("ERROR:", err_msg)
     if _is_provider_rate_limit(exc):
         return 429, {
             "error": (
@@ -232,7 +245,11 @@ def _travel_error_details(exc: BaseException) -> tuple[int, dict]:
             ),
             "raw_error": err_msg,
         }
-    return 500, {"error": err_msg, "raw_error": err_msg}
+    traceback.print_exc()
+    # Never expose internal exception details or provider URLs to clients.
+    return 500, {
+        "error": "Something went wrong while preparing your plan. Please try again."
+    }
 
 
 async def require_eval_key(
@@ -275,6 +292,18 @@ async def message_guard(
     """
     if not RATE_LIMIT_ENABLED:
         return user
+
+    # Empty messages are rejected with 400 by the handler; they must not spend
+    # the caller's message quota.
+    if request.method == "POST" and request.url.path.startswith("/api/travel"):
+        try:
+            payload = await request.json()
+            if isinstance(payload, dict):
+                message = str(payload.get("message") or "")
+                if not message.strip() or len(message) > MAX_TRAVEL_MESSAGE_CHARS:
+                    return user
+        except Exception:
+            pass
 
     ip = client_ip(request)
     windows = (
@@ -736,8 +765,17 @@ async def eval_agent(payload: EvalRequest, request: Request):
 # =========================
 
 @app.get("/api/destination-image")
-async def destination_image(name: str):
+async def destination_image(name: str, request: Request):
     """Resolve a place or topic photo for postcards, plan heroes, and answers."""
+    if RATE_LIMIT_ENABLED and RATE_LIMIT_IMAGE_REQUESTS > 0:
+        allowed, retry_after, _remaining = await image_limiter.hit(
+            f"image:{client_ip(request)}",
+            RateLimit(RATE_LIMIT_IMAGE_REQUESTS, RATE_LIMIT_IMAGE_WINDOW),
+        )
+        if not allowed:
+            raise RateLimitExceeded(
+                limit_message(retry_after, "message"), retry_after
+            )
     image = await fetch_destination_image_details(name)
     return {
         "success": True,

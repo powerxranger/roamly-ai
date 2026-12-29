@@ -114,15 +114,18 @@ async def close_checkpointer() -> None:
     """Flush and close the durable store (called on application shutdown)."""
     global _durable_saver, _connection, _pg_pool
 
-    if _pg_pool is not None:
-        await _pg_pool.close()
-
-    if _connection is not None:
-        await _connection.close()
-
-    _pg_pool = None
-    _connection = None
+    pool, _pg_pool = _pg_pool, None
+    connection, _connection = _connection, None
     _durable_saver = None
+    try:
+        if pool is not None:
+            await pool.close()
+    finally:
+        try:
+            if connection is not None:
+                await connection.close()
+        except Exception:
+            pass
 
 
 def get_checkpointer() -> BaseCheckpointSaver:

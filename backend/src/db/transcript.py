@@ -23,9 +23,12 @@ def build_transcript(
     messages: list[Any],
     plan: dict[str, Any] | None,
     answer: str | None,
+    *,
+    timestamp: str | None = None,
+    llm_calls: int = 0,
 ) -> list[dict[str, Any]]:
     """Return role/content turns, filtering internal agent status messages."""
-    now = datetime.now(timezone.utc).isoformat()
+    now = timestamp or datetime.now(timezone.utc).isoformat()
     turns: list[dict[str, Any]] = []
 
     for message in messages:
@@ -71,6 +74,6 @@ def build_transcript(
         if target is not None:
             target["response_type"] = "plan"
             target["plan"] = plan
-            target["llm_calls"] = 0
+            target["llm_calls"] = int(llm_calls or 0)
 
     return turns

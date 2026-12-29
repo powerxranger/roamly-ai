@@ -55,6 +55,9 @@ WORKDIR /app
 
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
 
+# Default SQLite storage lives under /app/data; the runtime user must own it.
+RUN mkdir -p /app/data && chown -R app:app /app/data
+
 USER app
 
 COPY --chown=app:app main.py ./

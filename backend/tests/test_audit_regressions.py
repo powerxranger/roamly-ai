@@ -273,6 +273,7 @@ class PersistentMcpConcurrencyTests(unittest.IsolatedAsyncioTestCase):
 class DestinationImageRobustnessTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         destination_images._cache.clear()
+        destination_images._negative_cache.clear()
         destination_images._inflight.clear()
 
     async def asyncTearDown(self):
@@ -280,6 +281,7 @@ class DestinationImageRobustnessTests(unittest.IsolatedAsyncioTestCase):
             task.cancel()
         destination_images._inflight.clear()
         destination_images._cache.clear()
+        destination_images._negative_cache.clear()
 
     async def test_qualified_place_is_looked_up_with_qualifier(self):
         destination_images._cache.clear()

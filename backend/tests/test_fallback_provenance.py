@@ -235,7 +235,11 @@ class ProviderErrorMappingTests(unittest.TestCase):
 
         status, details = main._travel_error_details(RuntimeError("request took 1429 ms"))
         self.assertEqual(status, 500)
-        self.assertEqual(details["error"], "request took 1429 ms")
+        self.assertEqual(
+            details["error"],
+            "Something went wrong while preparing your plan. Please try again.",
+        )
+        self.assertNotIn("raw_error", details)
 
         class ServiceError(Exception):
             status_code = 413

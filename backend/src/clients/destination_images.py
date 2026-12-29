@@ -22,8 +22,10 @@ USER_AGENT = "RoamlyAI/1.0 (travel planner)"
 REQUEST_TIMEOUT = 5
 OVERALL_TIMEOUT = 12
 CACHE_TTL_SECONDS = 24 * 60 * 60
+NEGATIVE_CACHE_TTL_SECONDS = 1.0
 MAX_CACHE_ENTRIES = 512
 MAX_SUBJECT_LENGTH = 120
+MAX_CONCURRENT_LOOKUPS = 8
 THUMBNAIL_WIDTH = 800
 MIN_IMAGE_WIDTH = 320
 CREDIT = "Wikimedia Commons"
@@ -60,7 +62,9 @@ class DestinationImage(TypedDict):
 # Wikipedia. Empty/failed lookups are deliberately not cached: a transient
 # timeout must not leave a destination without its hero until the next restart.
 _cache: dict[str, tuple[float, DestinationImage]] = {}
+_negative_cache: dict[str, float] = {}
 _inflight: dict[str, asyncio.Task[DestinationImage | None]] = {}
+_lookup_semaphore = asyncio.Semaphore(MAX_CONCURRENT_LOOKUPS)
 
 
 def _primary_place(name: str) -> str:
@@ -396,15 +400,21 @@ async def fetch_destination_image_details(name: str) -> DestinationImage | None:
         if now - cached_at < CACHE_TTL_SECONDS:
             return image
         _cache.pop(key, None)
+    negative_until = _negative_cache.get(key)
+    if negative_until is not None:
+        if now < negative_until:
+            return None
+        _negative_cache.pop(key, None)
 
     task = _inflight.get(key)
     if task is None or task.done():
         async def lookup() -> DestinationImage | None:
             try:
-                return await asyncio.wait_for(
-                    asyncio.to_thread(_fetch_sync, subject),
-                    timeout=OVERALL_TIMEOUT,
-                )
+                async with _lookup_semaphore:
+                    return await asyncio.wait_for(
+                        asyncio.to_thread(_fetch_sync, subject),
+                        timeout=OVERALL_TIMEOUT,
+                    )
             except Exception as exc:  # imagery must never break a request
                 print(f"[Images] Lookup failed for '{subject}': {exc}")
                 return None
@@ -425,7 +435,14 @@ async def fetch_destination_image_details(name: str) -> DestinationImage | None:
         return None
 
     if image:
+        _negative_cache.pop(key, None)
         _cache[key] = (time.monotonic(), image)
         while len(_cache) > MAX_CACHE_ENTRIES:
             _cache.pop(next(iter(_cache)))
+    else:
+        # Very short negative cache: stops rapid repeated misses while still
+        # letting the UI's retry recover from a transient failure.
+        _negative_cache[key] = time.monotonic() + NEGATIVE_CACHE_TTL_SECONDS
+        while len(_negative_cache) > MAX_CACHE_ENTRIES:
+            _negative_cache.pop(next(iter(_negative_cache)))
     return image

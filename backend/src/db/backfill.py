@@ -33,6 +33,8 @@ async def backfill_trip_transcripts() -> None:
                 messages,
                 values.get("plan"),
                 row.get("answer"),
+                timestamp=row.get("updated_at") or row.get("created_at"),
+                llm_calls=row.get("llm_calls") or 0,
             )
 
             if turns:

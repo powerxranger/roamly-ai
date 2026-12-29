@@ -26,15 +26,45 @@ MCP_DIR = Path(__file__).resolve().parent
 WEATHER_SERVER_PATH = MCP_DIR / "weather_server.py"
 
 
+_CHILD_ENV_ALLOWLIST = {
+    "PATH",
+    "PATHEXT",
+    "SYSTEMROOT",
+    "WINDIR",
+    "COMSPEC",
+    "TEMP",
+    "TMP",
+    "TMPDIR",
+    "HOME",
+    "USERPROFILE",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "PROGRAMDATA",
+    "LANG",
+    "LC_ALL",
+    "PYTHONIOENCODING",
+    "PYTHONUTF8",
+    "PYTHONPATH",
+    "VIRTUAL_ENV",
+    "SSL_CERT_FILE",
+    "REQUESTS_CA_BUNDLE",
+}
+
+
 def _child_env(**overrides: str) -> dict:
-    """
-    Full copy of the current environment plus explicit overrides.
+    """Minimal, explicit environment plus overrides for stdio child servers.
 
-    stdio servers are launched as subprocesses, and on Windows they need
-    the complete parent environment (PATH, SystemRoot, ...) to start.
+    Child processes only receive the runtime/system variables they need for
+    their interpreter and TLS, never unrelated API keys or database URLs.
     """
 
-    env = os.environ.copy()
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key.upper() in _CHILD_ENV_ALLOWLIST
+    }
     env.update({key: value or "" for key, value in overrides.items()})
 
     return env

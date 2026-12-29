@@ -12,6 +12,7 @@ from src.utils.agent_messages import FLIGHTS_STATUS_MESSAGE
 from src.utils.currency import currency_rule, resolve_currency
 from src.utils.llm_calls import count_llm_calls
 from src.utils.provenance import LIVE_SEARCH, MODEL_KNOWLEDGE, source_label
+from src.utils.redaction import redact_secrets
 
 
 async def find_flights(state: TripState):
@@ -67,7 +68,7 @@ async def find_flights(state: TripState):
                 "and do not claim live verification or current availability."
             )
     except Exception as search_err:
-        print(f"[Flights] Live web search unavailable ({search_err}). Falling back to model transit intelligence...")
+        print(f"[Flights] Live web search unavailable ({redact_secrets(search_err)}). Falling back to model transit intelligence...")
         search_context = (
             f"No live web search results were available for travel from {origin or 'the origin'} "
             f"to {destination}. Use general model knowledge for transit options and typical fares, "

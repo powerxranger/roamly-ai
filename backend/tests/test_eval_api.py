@@ -237,4 +237,5 @@ def test_eval_endpoint_rejects_empty_message_and_maps_errors() -> None:
     error_event = json.loads(chunk.removeprefix("data: ").strip())
     assert error_event["event"] == "error"
     assert error_event["status_code"] == 500
-    assert "boom" in error_event["error"]
+    assert "boom" not in error_event["error"]
+    assert "Something went wrong" in error_event["error"]

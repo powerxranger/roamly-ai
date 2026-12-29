@@ -14,6 +14,7 @@ from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import Essentials
 from src.utils.llm_calls import count_llm_calls
 from src.utils.provenance import LIVE_SEARCH, MODEL_KNOWLEDGE
+from src.utils.redaction import redact_secrets
 
 
 def _ground_emergency_contacts(contacts, context: str) -> list:
@@ -52,7 +53,7 @@ async def _search(query: str, label: str, **options) -> str:
         results = await tavily_mcp_search(query, cache_ttl_hours=168, **options)
         return str(results) if results else ""
     except Exception as search_err:
-        print(f"[Essentials] {label} search unavailable ({search_err}).")
+        print(f"[Essentials] {label} search unavailable ({redact_secrets(search_err)}).")
         return ""
 
 
@@ -140,7 +141,7 @@ async def research_essentials(state: TripState) -> dict:
                     "llm_calls": count_llm_calls(llm_increment),
                 }
     except Exception as research_err:
-        print(f"[Essentials] Research failed ({research_err}). Preserving prior essentials if any.")
+        print(f"[Essentials] Research failed ({redact_secrets(research_err)}). Preserving prior essentials if any.")
         # A failed lookup for a brand-new destination must not leak the previous trip's block.
         if existing and intent_type != "new_trip":
             return {"essentials": existing}

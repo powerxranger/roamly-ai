@@ -71,6 +71,14 @@ class SlidingWindowLimiter:
         for key in stale:
             self._hits.pop(key, None)
             self._last_seen.pop(key, None)
+        max_keys = 4096
+        if len(self._hits) > max_keys:
+            ordered = sorted(
+                self._last_seen.items(), key=lambda item: item[1]
+            )
+            for key, _seen in ordered[: len(self._hits) - max_keys]:
+                self._hits.pop(key, None)
+                self._last_seen.pop(key, None)
 
     async def hit(
         self,
@@ -146,12 +154,19 @@ class SlidingWindowLimiter:
             self._last_seen.clear()
 
 
+def _valid_ip(host: str) -> str | None:
+    try:
+        return str(ipaddress.ip_address(str(host).split("%", 1)[0]))
+    except ValueError:
+        return None
+
+
 def _is_trusted_proxy(host: str) -> bool:
     """True when a socket peer belongs to a configured trusted proxy network."""
-    try:
-        address = ipaddress.ip_address(str(host).split("%", 1)[0])
-    except ValueError:
+    normalized = _valid_ip(host)
+    if normalized is None:
         return False
+    address = ipaddress.ip_address(normalized)
     for token in str(TRUSTED_PROXY_IPS or "").split(","):
         candidate = token.strip()
         if not candidate:
@@ -171,7 +186,7 @@ def client_ip(request: Request) -> str:
     Forwarded headers are client-controlled unless the immediate socket peer is
     a configured trusted proxy. Behind a trusted proxy chain, read from the
     right so a spoofed leftmost value cannot override the address appended by
-    the proxy.
+    the proxy. Values that are not valid IP addresses are ignored.
     """
     client = getattr(request, "client", None)
     peer = getattr(client, "host", None) or "unknown"
@@ -181,17 +196,22 @@ def client_ip(request: Request) -> str:
     headers = getattr(request, "headers", None)
     forwarded = headers.get("x-forwarded-for") if headers is not None else None
     if forwarded:
-        chain = [part.strip() for part in forwarded.split(",") if part.strip()]
+        chain = [
+            valid
+            for part in forwarded.split(",")
+            if (valid := _valid_ip(part.strip())) is not None
+        ]
         for candidate in reversed(chain):
-            host = candidate.split("%", 1)[0]
-            if not _is_trusted_proxy(host):
-                return host
+            if not _is_trusted_proxy(candidate):
+                return candidate
         if chain:
             return chain[0]
 
     real_ip = headers.get("x-real-ip") if headers is not None else None
     if real_ip:
-        return real_ip.strip()
+        valid = _valid_ip(real_ip.strip())
+        if valid:
+            return valid
 
     return peer
 

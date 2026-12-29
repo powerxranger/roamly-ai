@@ -6,6 +6,7 @@ from src.mcp_servers.config import (
     REMOTE_SERVERS,
     load_tools,
 )
+from src.utils.redaction import redact_secrets
 
 
 async def check_servers(server_names=None) -> dict:
@@ -37,7 +38,7 @@ async def check_servers(server_names=None) -> dict:
                 "kind": kind,
                 "ok": False,
                 "tools": [],
-                "error": str(error),
+                "error": redact_secrets(error),
             }
 
     return report

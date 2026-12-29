@@ -23,6 +23,7 @@ from src.utils.logistics import (
     route_constraint,
 )
 from src.utils.provenance import LIVE_SEARCH, MODEL_KNOWLEDGE, source_label
+from src.utils.redaction import redact_secrets
 
 def _hotel_quality_issues(
     hotels: list[Hotel],
@@ -214,7 +215,7 @@ async def find_hotels(state: TripState):
                 "do not invent live rates, and keep all currency and policy rules."
             )
     except Exception as search_err:
-        print(f"[Hotels] Live web search unavailable ({search_err}). Falling back to model accommodation knowledge...")
+        print(f"[Hotels] Live web search unavailable ({redact_secrets(search_err)}). Falling back to model accommodation knowledge...")
         search_context = (
             f"No live web search results were available for {destination}. "
             "Use general model knowledge for well-known accommodation options, "
