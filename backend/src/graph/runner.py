@@ -64,11 +64,16 @@ async def _read_raw_channels(graph, config: dict) -> dict:
 
 
 async def _load_existing_state(graph, config: dict) -> dict:
-    """Return the thread state, including keys written before the rename."""
+    """Return the thread state, including keys written before the rename.
+
+    Read failures propagate instead of looking like a fresh thread: treating a
+    transient failure as empty would bypass ownership checks and overwrite the
+    owner's checkpoint.
+    """
     try:
         snapshot = await graph.aget_state(config)
-    except Exception:
-        return {}
+    except Exception as exc:
+        raise RuntimeError("Could not load conversation state. Please try again.") from exc
 
     values = dict(snapshot.values) if snapshot and snapshot.values else {}
     if values.get("query"):

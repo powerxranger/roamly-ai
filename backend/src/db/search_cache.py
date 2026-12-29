@@ -37,6 +37,7 @@ CREATE INDEX IF NOT EXISTS idx_search_cache_expires_at ON search_cache (expires_
 
 _connection: StoreConnection | None = None
 _lock: asyncio.Lock | None = None
+_init_lock: asyncio.Lock | None = None
 _auto_attempted = False
 _retry_after = 0.0
 AUTO_RETRY_SECONDS = 30.0
@@ -47,6 +48,13 @@ def _get_lock() -> asyncio.Lock:
     if _lock is None:
         _lock = asyncio.Lock()
     return _lock
+
+
+def _get_init_lock() -> asyncio.Lock:
+    global _init_lock
+    if _init_lock is None:
+        _init_lock = asyncio.Lock()
+    return _init_lock
 
 
 async def init_search_cache(
@@ -67,12 +75,12 @@ async def init_search_cache(
     conn: StoreConnection | None = None
     try:
         if target:
-            conn = await connect_postgres(target)
+            conn = await asyncio.wait_for(connect_postgres(target), timeout=10)
         else:
             path = Path(db_path or SEARCH_CACHE_DB_PATH)
             path.parent.mkdir(parents=True, exist_ok=True)
-            conn = await connect_sqlite(str(path))
-        await conn.executescript(_SCHEMA)
+            conn = await asyncio.wait_for(connect_sqlite(str(path)), timeout=10)
+        await asyncio.wait_for(conn.executescript(_SCHEMA), timeout=10)
         await conn.commit()
     except BaseException as exc:
         print(f"[SearchCache] Disabled: {exc}")
@@ -92,8 +100,16 @@ async def init_search_cache(
     try:
         count = await _unexpired_count(conn)
         await conn.commit()
-    except Exception:
-        count = 0
+    except BaseException as exc:
+        try:
+            await conn.close()
+        except Exception:
+            pass
+        if isinstance(exc, asyncio.CancelledError):
+            _retry_after = 0.0
+            raise
+        _retry_after = time.monotonic() + AUTO_RETRY_SECONDS
+        return None
     _connection = conn
     _lock = asyncio.Lock()
     _auto_attempted = True
@@ -104,7 +120,7 @@ async def init_search_cache(
 
 async def close_search_cache() -> None:
     """Close the cache store and reset module state (used on shutdown/tests)."""
-    global _connection, _lock, _auto_attempted, _retry_after
+    global _connection, _lock, _init_lock, _auto_attempted, _retry_after
 
     if _connection is not None:
         try:
@@ -113,6 +129,7 @@ async def close_search_cache() -> None:
             pass
     _connection = None
     _lock = None
+    _init_lock = None
     _auto_attempted = False
     _retry_after = 0.0
 
@@ -122,7 +139,12 @@ async def _ensure_cache() -> StoreConnection | None:
         return _connection
     if _auto_attempted or time.monotonic() < _retry_after:
         return None
-    return await init_search_cache()
+    async with _get_init_lock():
+        if _connection is not None:
+            return _connection
+        if _auto_attempted or time.monotonic() < _retry_after:
+            return None
+        return await init_search_cache()
 
 
 def _cache_key(query: str, payload: dict[str, Any]) -> str:
@@ -171,8 +193,13 @@ async def search_cache_stats() -> dict[str, Any]:
         return {"backend": "disabled", "entries": 0}
     try:
         async with _get_lock():
-            count = await _unexpired_count(conn)
-            await conn.rollback()
+            try:
+                count = await _unexpired_count(conn)
+            finally:
+                try:
+                    await conn.rollback()
+                except Exception:
+                    pass
         return {"backend": conn.dialect, "entries": count}
     except Exception as exc:
         print(f"[SearchCache] Stats failed: {exc}")
@@ -195,14 +222,19 @@ async def get_cached_search(
 
     try:
         async with _get_lock():
-            cursor = await conn.execute(
-                "SELECT result_json, expires_at, created_at FROM search_cache "
-                "WHERE cache_key = ?",
-                (_cache_key(query, payload),),
-            )
-            row = await cursor.fetchone()
-            await cursor.close()
-            await conn.rollback()
+            try:
+                cursor = await conn.execute(
+                    "SELECT result_json, expires_at, created_at FROM search_cache "
+                    "WHERE cache_key = ?",
+                    (_cache_key(query, payload),),
+                )
+                row = await cursor.fetchone()
+                await cursor.close()
+            finally:
+                try:
+                    await conn.rollback()
+                except Exception:
+                    pass
         if row is None:
             return None
         result_json, expires_at, created_at = _row_values(row)
@@ -239,24 +271,26 @@ async def set_cached_search(
     try:
         result_json = json.dumps(result, ensure_ascii=False, default=str)
         async with _get_lock():
-            cursor = await conn.execute(
-                "INSERT INTO search_cache "
-                "(cache_key, query, result_json, created_at, expires_at) "
-                "VALUES (?, ?, ?, ?, ?) "
-                "ON CONFLICT (cache_key) DO UPDATE SET query = excluded.query, "
-                "result_json = excluded.result_json, created_at = excluded.created_at, "
-                "expires_at = excluded.expires_at",
-                (_cache_key(query, payload), query, result_json, now, expires_at),
-            )
-            await cursor.close()
-            cursor = await conn.execute(
-                "DELETE FROM search_cache WHERE expires_at < ?", (now,)
-            )
-            await cursor.close()
-            await conn.commit()
+            try:
+                cursor = await conn.execute(
+                    "INSERT INTO search_cache "
+                    "(cache_key, query, result_json, created_at, expires_at) "
+                    "VALUES (?, ?, ?, ?, ?) "
+                    "ON CONFLICT (cache_key) DO UPDATE SET query = excluded.query, "
+                    "result_json = excluded.result_json, created_at = excluded.created_at, "
+                    "expires_at = excluded.expires_at",
+                    (_cache_key(query, payload), query, result_json, now, expires_at),
+                )
+                await cursor.close()
+                cursor = await conn.execute(
+                    "DELETE FROM search_cache WHERE expires_at < ?", (now,)
+                )
+                await cursor.close()
+                await conn.commit()
+            finally:
+                try:
+                    await conn.rollback()
+                except Exception:
+                    pass
     except Exception as exc:
         print(f"[SearchCache] Write failed: {exc}")
-        try:
-            await conn.rollback()
-        except Exception:
-            pass

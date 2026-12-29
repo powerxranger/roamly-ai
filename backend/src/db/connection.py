@@ -80,6 +80,7 @@ class StoreConnection:
             row_factory=dict_row,
             autocommit=False,
             prepare_threshold=0,
+            connect_timeout=5,
         )
         self._last_used = time.monotonic()
 
@@ -171,5 +172,6 @@ async def connect_postgres(dsn: str | None = None) -> StoreConnection:
         # PgBouncer transaction pooling (Neon's pooled URL) cannot use server-
         # side prepared statements across transactions.
         prepare_threshold=0,
+        connect_timeout=5,
     )
     return StoreConnection(connection, "postgres", dsn=resolved)

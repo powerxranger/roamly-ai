@@ -26,6 +26,8 @@ services:
     volumes:
       # Download cache for uv packages.
       - uv-cache:/home/app/.cache/uv
+      # Persist SQLite trip/checkpoint/cache databases across recreations.
+      - roamly-data:/app/data
 
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8000/health"]
@@ -36,3 +38,4 @@ services:
 
 volumes:
   uv-cache:
+  roamly-data:

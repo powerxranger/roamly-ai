@@ -21,6 +21,7 @@ from src.utils.provenance import (
     OPENWEATHER,
     source_label,
 )
+from src.utils.redaction import redact_secrets
 
 def _iso_date(value: Any) -> str | None:
     """Return a normalized YYYY-MM-DD date string, or None when invalid/absent."""
@@ -145,7 +146,7 @@ async def check_weather(state: TripState):
             raw_forecast = await forecast_mcp_search(city)
             forecast_dict = _parse_weather_data(raw_forecast)
         except Exception as e:
-            print(f"[Weather] OpenWeather MCP forecast error for '{city}': {e}.")
+            print(f"[Weather] OpenWeather MCP forecast error for '{city}': {redact_secrets(e)}.")
 
     daily_items = forecast_dict.get("daily_forecast") or forecast_dict.get("forecast") or []
     if not isinstance(daily_items, list):

@@ -11,6 +11,7 @@ from src.models.trip import Advice
 from src.utils.llm_calls import count_llm_calls
 from src.utils.place import is_place_like, normalize_place
 from src.utils.provenance import LIVE_SEARCH, MODEL_KNOWLEDGE
+from src.utils.redaction import redact_secrets
 
 
 def _format_itinerary_summary(state: TripState) -> str:
@@ -98,7 +99,7 @@ async def answer_question(state: TripState) -> dict:
             print("[Advice] Live web search returned no results. Falling back to local knowledge...")
             search_context = fallback_note
     except Exception as search_err:
-        print(f"[Advice] Live web search unavailable ({search_err}). Falling back to local knowledge...")
+        print(f"[Advice] Live web search unavailable ({redact_secrets(search_err)}). Falling back to local knowledge...")
         search_context = fallback_note
 
     prompt = ADVICE_PROMPT.format(

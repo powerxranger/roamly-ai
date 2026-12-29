@@ -181,11 +181,12 @@ async def close_trips_db() -> None:
     """Close the trip history store (called on application shutdown)."""
     global _connection, _write_lock
 
-    if _connection is not None:
-        await _connection.close()
-
-    _connection = None
-    _write_lock = None
+    try:
+        if _connection is not None:
+            await _connection.close()
+    finally:
+        _connection = None
+        _write_lock = None
 
 
 def _get_connection() -> StoreConnection | None:
@@ -205,10 +206,20 @@ async def ping_trips_db() -> bool:
 
     try:
         async with _get_lock():
-            cursor = await conn.execute("SELECT 1")
-            await cursor.fetchone()
-            await cursor.close()
-            await conn.rollback()
+            cursor = None
+            try:
+                cursor = await conn.execute("SELECT 1")
+                await cursor.fetchone()
+            finally:
+                if cursor is not None:
+                    try:
+                        await cursor.close()
+                    except Exception:
+                        pass
+                try:
+                    await conn.rollback()
+                except Exception:
+                    pass
         return True
     except Exception as exc:
         print(f"[Trips] Health ping failed: {exc}")
@@ -769,7 +780,7 @@ async def revoke_share_link(thread_id: str, user_id: str) -> bool:
 
         cursor = await conn.execute(
             "UPDATE trips SET share_token = NULL, shared_at = NULL "
-            "WHERE thread_id = ? AND user_id = ?",
+            "WHERE thread_id = ? AND user_id = ? AND share_token IS NOT NULL",
             (thread_id, user_id),
         )
         removed_legacy = cursor.rowcount > 0
@@ -837,9 +848,10 @@ async def list_thread_ids_without_transcript() -> list[dict[str, Any]]:
     async with _read_scope(conn):
         cursor = await conn.execute(
             """
-            SELECT thread_id, answer
+            SELECT thread_id, answer, created_at, updated_at, llm_calls
             FROM trips
             WHERE messages_json IS NULL OR messages_json = '[]'
+            LIMIT 200
             """
         )
         rows = await cursor.fetchall()
@@ -985,11 +997,7 @@ async def save_trip_from_result(result: dict[str, Any], user_id: str) -> None:
             await cursor.close()
             existing = dict(row) if row else None
 
-            if (
-                existing
-                and existing.get("user_id")
-                and existing["user_id"] != user_id
-            ):
+            if existing and existing.get("user_id") != user_id:
                 print(
                     f"[Trips] Refusing to overwrite trip '{thread_id}' "
                     "owned by another profile"

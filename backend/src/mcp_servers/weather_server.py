@@ -34,12 +34,18 @@ def get_current_weather(city: str):
     if response.status_code != 200:
         return data
 
+    weather_items = data.get("weather") or []
+    condition = (
+        weather_items[0].get("description", "")
+        if weather_items and isinstance(weather_items[0], dict)
+        else ""
+    )
     return {
         "city": data.get("name", city),
         "temperature_c": data.get("main", {}).get("temp"),
         "feels_like_c": data.get("main", {}).get("feels_like"),
         "humidity": data.get("main", {}).get("humidity"),
-        "condition": data.get("weather", [{}])[0].get("description", ""),
+        "condition": condition,
         "wind_speed": data.get("wind", {}).get("speed"),
     }
 

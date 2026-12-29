@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from src.clients.destination_images import (
     _cache,
+    _negative_cache,
     _fetch_sync,
     _file_page_url,
     _is_low_quality,
@@ -379,11 +380,13 @@ class DestinationImageTests(unittest.TestCase):
 class DestinationImageCacheTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         _cache.clear()
+        _negative_cache.clear()
 
     async def asyncTearDown(self):
         _cache.clear()
+        _negative_cache.clear()
 
-    async def test_failed_lookup_is_not_cached(self):
+    async def test_failed_lookup_is_not_cached_after_short_negative_ttl(self):
         image = {
             "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Jaipur.jpg?width=800",
             "alt": "Jaipur",
@@ -391,6 +394,8 @@ class DestinationImageCacheTests(unittest.IsolatedAsyncioTestCase):
             "credit_url": "https://commons.wikimedia.org/wiki/File:Jaipur.jpg",
         }
         with patch(
+            "src.clients.destination_images.NEGATIVE_CACHE_TTL_SECONDS", 0.0
+        ), patch(
             "src.clients.destination_images._fetch_sync",
             side_effect=[None, image],
         ) as fetch:

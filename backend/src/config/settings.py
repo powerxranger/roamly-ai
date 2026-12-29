@@ -42,6 +42,10 @@ EVAL_MAX_TURNS = int(os.getenv("EVAL_MAX_TURNS", "20"))
 EVAL_MAX_MESSAGE_CHARS = int(os.getenv("EVAL_MAX_MESSAGE_CHARS", "4000"))
 EVAL_RATE_LIMIT_REQUESTS = int(os.getenv("EVAL_RATE_LIMIT_REQUESTS", "60"))
 EVAL_RATE_LIMIT_WINDOW = int(os.getenv("EVAL_RATE_LIMIT_WINDOW", "600"))
+# Destination-image endpoint throttle (unauthenticated best-effort lookup).
+RATE_LIMIT_IMAGE_REQUESTS = int(os.getenv("RATE_LIMIT_IMAGE_REQUESTS", "120"))
+RATE_LIMIT_IMAGE_WINDOW = int(os.getenv("RATE_LIMIT_IMAGE_WINDOW", "600"))
+MAX_TRAVEL_MESSAGE_CHARS = int(os.getenv("MAX_TRAVEL_MESSAGE_CHARS", "4000"))
 
 
 # =========================
@@ -74,6 +78,11 @@ LLM_THINKING_PLAN = os.getenv("LLM_THINKING_PLAN", "false").lower() in {
     "yes",
     "on",
 }
+
+# MCP session/tool deadlines so a stalled search or weather server cannot hang
+# a travel request indefinitely.
+MCP_INIT_TIMEOUT = float(os.getenv("MCP_INIT_TIMEOUT", "15"))
+MCP_TOOL_TIMEOUT = float(os.getenv("MCP_TOOL_TIMEOUT", "25"))
 
 # Per-agent output caps control cost and prevent small tasks from requesting
 # unnecessarily large completions. The LLM client maps these limits to each
@@ -134,16 +143,17 @@ BUDGET_SOFT_CATEGORIES = tuple(
 # Cross-origin (CORS)
 # =========================
 
+def parse_cors_origins(raw: str | None) -> list[str]:
+    """Unset defaults to '*'; explicitly empty stays an empty allowlist."""
+    if raw is None:
+        return ["*"]
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
+
 # Comma-separated origins allowed to call this API from a browser.
-# Defaults to "*" so production deployments (Vercel) and local dev work automatically.
-CORS_ORIGINS = [
-    origin.strip()
-    for origin in os.getenv(
-        "CORS_ORIGINS",
-        "*",
-    ).split(",")
-    if origin.strip()
-]
+# Unset defaults to "*" for demos; an explicitly empty value allows no
+# cross-origin browser callers (it no longer silently becomes a wildcard).
+CORS_ORIGINS = parse_cors_origins(os.getenv("CORS_ORIGINS"))
 
 
 # =========================

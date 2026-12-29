@@ -37,6 +37,7 @@ class ApiAcceptanceTests(unittest.IsolatedAsyncioTestCase):
         await trips_db.close_trips_db()
         await trips_db.init_trips_db(str(Path(self.tmp.name) / "trips.sqlite"))
         await main.message_limiter.reset()
+        await main.image_limiter.reset()
         await planning_limiter.reset()
         self.client = httpx.AsyncClient(
             transport=httpx.ASGITransport(app=main.app),
@@ -46,6 +47,8 @@ class ApiAcceptanceTests(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         await self.client.aclose()
         await trips_db.close_trips_db()
+        await main.message_limiter.reset()
+        await main.image_limiter.reset()
         await planning_limiter.reset()
         self.tmp.cleanup()
 
@@ -201,6 +204,41 @@ class ApiAcceptanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             (await self.client.get(f"/api/share/{token2}")).status_code, 404
         )
+
+    async def test_empty_message_and_length_validation_do_not_consume_quota(self):
+        headers = await self._guest()
+
+        empty = await self.client.post(
+            "/api/travel", headers=headers, json={"message": "   "}
+        )
+        self.assertEqual(empty.status_code, 400)
+        self.assertFalse(
+            any(str(key).startswith("message-") for key in main.message_limiter._hits)
+        )
+
+        too_long = await self.client.post(
+            "/api/travel",
+            headers=headers,
+            json={"message": "x" * (main.MAX_TRAVEL_MESSAGE_CHARS + 1)},
+        )
+        self.assertEqual(too_long.status_code, 422)
+        self.assertFalse(
+            any(str(key).startswith("message-") for key in main.message_limiter._hits)
+        )
+
+    async def test_destination_image_endpoint_is_throttled(self):
+        lookup = AsyncMock(return_value=None)
+        with patch.object(main, "RATE_LIMIT_ENABLED", True), patch.object(
+            main, "RATE_LIMIT_IMAGE_REQUESTS", 1
+        ), patch.object(main, "RATE_LIMIT_IMAGE_WINDOW", 60), patch(
+            "main.fetch_destination_image_details", new=lookup
+        ):
+            first = await self.client.get("/api/destination-image?name=Jaipur")
+            second = await self.client.get("/api/destination-image?name=Jaipur")
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 429)
+        self.assertEqual(lookup.await_count, 1)
 
     async def test_stream_error_event_shape(self):
         headers = await self._guest()
