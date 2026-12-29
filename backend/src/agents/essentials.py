@@ -1,5 +1,6 @@
 """Researches destination essentials in parallel with the other research steps."""
 
+import asyncio
 import re
 from datetime import datetime, timezone
 
@@ -12,20 +13,6 @@ from src.graph.state import TripState
 from src.mcp_servers.web_search import tavily_mcp_search
 from src.models.trip import Essentials
 from src.utils.llm_calls import count_llm_calls
-
-
-_EMERGENCY_KEYWORDS = ("police", "ambulance", "embassy", "emergency", "fire")
-_EMERGENCY_NUMBER_PATTERN = re.compile(r"\b(?:1\d{2,3}|911)\b")
-
-
-def _has_emergency_signal(text: str) -> bool:
-    """True when the combined research text looks like it covers emergency info."""
-    if not text:
-        return False
-    lowered = text.lower()
-    if any(word in lowered for word in _EMERGENCY_KEYWORDS):
-        return True
-    return bool(_EMERGENCY_NUMBER_PATTERN.search(text))
 
 
 def _ground_emergency_contacts(contacts, context: str) -> list:
@@ -77,21 +64,21 @@ async def research_essentials(state: TripState) -> dict:
         "transit card SIM safety scams local tips and official emergency phone "
         "numbers police ambulance fire embassy"
     )
-    research_context = await _search(combined_query, "Essentials", search_depth="fast")
-    if not _has_emergency_signal(research_context):
-        # Single-query dilution is rare but possible; only then pay for the
-        # dedicated emergency-number search and append it to the research text.
-        emergency_context = await _search(
-            f"official emergency phone numbers {destination} police ambulance fire embassy",
-            "Emergency",
-            search_depth="fast",
+    emergency_query = (
+        f"official emergency phone numbers {destination} police ambulance fire embassy"
+    )
+    # Run both searches unconditionally instead of guessing from keywords in
+    # the combined result. Contacts are still grounded against this context.
+    research_context, emergency_context = await asyncio.gather(
+        _search(combined_query, "Essentials", search_depth="fast"),
+        _search(emergency_query, "Emergency", search_depth="fast"),
+    )
+    if emergency_context:
+        research_context = (
+            f"{research_context}\n\nEmergency contact search:\n{emergency_context}"
+            if research_context
+            else emergency_context
         )
-        if emergency_context:
-            research_context = (
-                f"{research_context}\n\nEmergency contact search:\n{emergency_context}"
-                if research_context
-                else emergency_context
-            )
 
     try:
         structured_llm = get_structured_llm(

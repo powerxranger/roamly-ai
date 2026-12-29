@@ -5,7 +5,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from src.agents.essentials import _has_emergency_signal, research_essentials
+from src.agents.essentials import research_essentials
 from src.agents.itinerary import plan_itinerary
 from src.graph.workflow import finalize_plan
 from src.models.trip import (
@@ -93,17 +93,16 @@ class TestEssentialsModel(unittest.TestCase):
 
 
 class TestResearchEssentials(unittest.TestCase):
-    def test_single_combined_search_grounds_emergency_contacts(self):
+    def test_two_searches_ground_essentials_and_emergency_contacts(self):
         llm = MagicMock()
         llm.ainvoke = AsyncMock(return_value=_essentials_payload())
         search_calls: list[tuple[str, dict]] = []
 
         async def fake_search(query: str, **options) -> str:
             search_calls.append((query, options))
-            return (
-                "Phrases, etiquette, cash, SIM, transit card, safety tips. "
-                "Official Japan police: 110. Fire and ambulance: 119."
-            )
+            if query.startswith("official emergency phone numbers"):
+                return "Official Japan police: 110. Fire and ambulance: 119."
+            return "Phrases, etiquette, cash, SIM, transit card, safety tips."
 
         state = {
             "destination": "Kyoto",
@@ -118,12 +117,19 @@ class TestResearchEssentials(unittest.TestCase):
              patch("src.agents.essentials.get_structured_llm", return_value=llm):
             result = asyncio.run(research_essentials(state))
 
-        self.assertEqual(len(search_calls), 1)
-        query, options = search_calls[0]
-        self.assertIn("Kyoto", query)
-        self.assertIn("phrases", query)
-        self.assertIn("emergency", query)
-        self.assertEqual(options.get("search_depth"), "fast")
+        self.assertEqual(len(search_calls), 2)
+        queries = [query for query, _options in search_calls]
+        self.assertTrue(any(
+            query.startswith("Kyoto travel phrases") and "emergency" in query
+            for query in queries
+        ))
+        self.assertTrue(any(
+            query.startswith("official emergency phone numbers Kyoto")
+            for query in queries
+        ))
+        self.assertTrue(
+            all(options.get("search_depth") == "fast" for _, options in search_calls)
+        )
         data = result["essentials"]
         self.assertEqual(data["connectivity"]["transit_card"], "ICOCA card.")
         self.assertEqual([contact["number"] for contact in data["emergency"]], ["110"])
@@ -134,9 +140,10 @@ class TestResearchEssentials(unittest.TestCase):
         self.assertEqual(result["llm_calls"], 1)
         prompt_text = llm.ainvoke.await_args.args[0][1].content
         self.assertIn("Official Japan police: 110", prompt_text)
+        self.assertIn("Emergency contact search:", prompt_text)
         self.assertIn("Live Destination Research:", prompt_text)
 
-    def test_falls_back_to_emergency_search_without_signal(self):
+    def test_emergency_search_runs_even_when_combined_text_mentions_police(self):
         llm = MagicMock()
         llm.ainvoke = AsyncMock(return_value=_essentials_payload())
         search_calls: list[tuple[str, dict]] = []
@@ -157,30 +164,10 @@ class TestResearchEssentials(unittest.TestCase):
             result = asyncio.run(research_essentials(state))
 
         self.assertEqual(len(search_calls), 2)
-        self.assertTrue(
-            search_calls[0][0].startswith("Kyoto travel phrases")
-        )
-        self.assertTrue(
-            search_calls[1][0].startswith(
-                "official emergency phone numbers Kyoto"
-            )
-        )
-        self.assertTrue(
-            all(options.get("search_depth") == "fast" for _, options in search_calls)
-        )
-        prompt_text = llm.ainvoke.await_args.args[0][1].content
-        self.assertIn("Emergency contact search:", prompt_text)
-        self.assertIn("Official Japan police: 110", prompt_text)
         self.assertEqual(
             [contact["number"] for contact in result["essentials"]["emergency"]],
             ["110"],
         )
-
-    def test_emergency_signal_detection(self):
-        self.assertFalse(_has_emergency_signal(""))
-        self.assertFalse(_has_emergency_signal("Phrases, etiquette, cash and SIM tips."))
-        self.assertTrue(_has_emergency_signal("Contact the tourist police office."))
-        self.assertTrue(_has_emergency_signal("Dial 112 for urgent help."))
 
     def test_skips_component_only_edits(self):
         state = {"destination": "Kyoto", "intent": {"needs_itinerary": False}}

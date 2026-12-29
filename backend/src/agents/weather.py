@@ -1,8 +1,6 @@
 """Fetches weather and forecast for the destination and emits structured Weather."""
 
-import calendar
 import json
-import re
 from datetime import date
 from typing import Any
 
@@ -23,80 +21,6 @@ from src.utils.provenance import (
     source_label,
 )
 
-_MONTH_NAMES: dict[str, int] = {
-    name.lower(): index for index, name in enumerate(calendar.month_name) if name
-}
-_MONTH_NAMES.update(
-    {name.lower(): index for index, name in enumerate(calendar.month_abbr) if name}
-)
-_MONTH_NAMES["sept"] = 9
-_RELATIVE_WINDOW_TERMS = (
-    "today",
-    "tonight",
-    "tomorrow",
-    "this weekend",
-    "this week",
-    "next few days",
-)
-_SEASON_WORDS = (
-    "spring",
-    "summer",
-    "autumn",
-    "fall",
-    "winter",
-    "monsoon",
-    "rainy season",
-    "dry season",
-)
-_CONCRETE_RELATIVE_TERMS = _RELATIVE_WINDOW_TERMS + (
-    "next week",
-    "next weekend",
-    "next month",
-)
-
-
-def _contains_word(text: str, term: str) -> bool:
-    """Whole-word/phrase match so 'fall' does not match 'waterfall' or 'rainfall'."""
-    return re.search(rf"(?<![a-z]){re.escape(term)}(?![a-z])", text) is not None
-
-
-def _has_concrete_timeline(timeline: str) -> bool:
-    """True when the timeline names a date, month, season, or relative window.
-
-    Bare duration words such as "weekend" (from "3-day weekend") are not dates.
-    Treating them as dates makes live search return this week's forecast, so the
-    plan ends up describing a season the traveler never mentioned.
-
-    This is the fallback when the router did not supply timeline_precision;
-    prefer the structured field when it is available.
-    """
-    if not timeline:
-        return False
-    text = timeline.lower()
-    if re.search(r"\b(19|20)\d{2}\b", text):
-        return True
-    if re.search(r"\b\d{4}-\d{2}-\d{2}\b", text):
-        return True
-    if any(re.search(rf"\b{re.escape(name)}\b", text) for name in _MONTH_NAMES):
-        return True
-    if any(_contains_word(text, word) for word in _SEASON_WORDS):
-        return True
-    return any(_contains_word(text, term) for term in _CONCRETE_RELATIVE_TERMS)
-
-
-def _timeline_is_concrete(timeline: str, precision: str | None) -> bool:
-    """Prefer the router's structured timeline_precision; fall back to heuristics.
-
-    Older checkpointed state may not carry the field, so a missing or unknown
-    value falls back to the word-boundary timeline heuristic.
-    """
-    if precision in {"exact", "month", "season"}:
-        return bool(timeline.strip())
-    if precision == "unspecified":
-        return False
-    return _has_concrete_timeline(timeline)
-
-
 def _iso_date(value: Any) -> str | None:
     """Return a normalized YYYY-MM-DD date string, or None when invalid/absent."""
     if not value:
@@ -105,6 +29,29 @@ def _iso_date(value: Any) -> str | None:
         return date.fromisoformat(str(value).strip()).isoformat()
     except ValueError:
         return None
+
+
+def _weather_timeline(
+    intent: dict[str, Any], state: dict[str, Any]
+) -> tuple[str, str | None, str | None]:
+    """Resolve timeline text and ISO window from structured router fields only.
+
+    No word lists are consulted. A missing/legacy timeline_precision is treated
+    as unspecified so old checkpoints do not accidentally present generic
+    seasonal search as a dated forecast.
+    """
+    raw_timeline = str(intent.get("travel_dates") or state.get("travel_dates") or "").strip()
+    precision = intent.get("timeline_precision")
+    window_start = _iso_date(
+        intent.get("travel_start_date") or state.get("travel_start_date")
+    )
+    window_end = _iso_date(
+        intent.get("travel_end_date") or state.get("travel_end_date")
+    )
+    timeline = raw_timeline if precision in {"exact", "month", "season"} and raw_timeline else ""
+    if not timeline and (window_start or window_end):
+        timeline = " to ".join(day for day in (window_start, window_end) if day)
+    return timeline, window_start, window_end
 
 
 def _forecast_covers_window(
@@ -119,60 +66,6 @@ def _forecast_covers_window(
     if not forecast:
         return False
     return trip_start <= max(forecast) and trip_end >= min(forecast)
-
-
-def _forecast_covers_timeline(timeline: str, forecast_dates: list[str]) -> bool:
-    """Return True only when the trip timeline falls inside the live forecast window.
-
-    OpenWeather's free forecast covers roughly the next five days. Using it for
-    a trip months away would present today's weather as the trip forecast, so
-    any month, season, or date outside that window must use seasonal climate
-    research instead.
-    """
-    if not timeline or not forecast_dates:
-        return False
-
-    text = timeline.lower()
-    if any(_contains_word(text, term) for term in _RELATIVE_WINDOW_TERMS):
-        return True
-
-    iso_pattern = r"\b\d{4}-\d{2}-\d{2}\b"
-    if re.search(iso_pattern, text):
-        mentioned_iso = set(re.findall(iso_pattern, text))
-        return any(day in mentioned_iso for day in forecast_dates)
-
-    forecast_months: set[int] = set()
-    forecast_days: set[int] = set()
-    forecast_years: set[int] = set()
-    for day in forecast_dates:
-        try:
-            parsed = date.fromisoformat(day)
-        except ValueError:
-            continue
-        forecast_months.add(parsed.month)
-        forecast_days.add(parsed.day)
-        forecast_years.add(parsed.year)
-
-    mentioned_months = {
-        number
-        for name, number in _MONTH_NAMES.items()
-        if re.search(rf"\b{re.escape(name)}\b", text)
-    }
-    if not (mentioned_months & forecast_months):
-        return False
-
-    mentioned_years = {int(year) for year in re.findall(r"\b(20\d{2})\b", text)}
-    if mentioned_years and not (mentioned_years & forecast_years):
-        return False
-
-    mentioned_days = {
-        int(day)
-        for day in re.findall(r"\b(\d{1,2})\b", text)
-        if 1 <= int(day) <= 31
-    }
-    if mentioned_days:
-        return bool(mentioned_days & forecast_days)
-    return True
 
 
 def _has_weather_content(plan: Weather) -> bool:
@@ -238,27 +131,15 @@ async def check_weather(state: TripState):
     if not city:
         raise RuntimeError("Weather requires a destination or primary city to retrieve weather data.")
 
-    raw_timeline = intent.get("travel_dates") or state.get("travel_dates") or ""
-    precision = intent.get("timeline_precision")
-    if not isinstance(precision, str):
-        precision = None
-    window_start = _iso_date(
-        intent.get("travel_start_date") or state.get("travel_start_date")
-    )
-    window_end = _iso_date(
-        intent.get("travel_end_date") or state.get("travel_end_date")
-    )
-    timeline = raw_timeline if _timeline_is_concrete(raw_timeline, precision) else ""
-    if not timeline and (window_start or window_end):
-        timeline = " to ".join(day for day in (window_start, window_end) if day)
+    timeline, window_start, window_end = _weather_timeline(intent, state)
     weather_data = ""
     weather_source = ""
     data_note = ""
 
-    # Step 1: fetch the live short-range forecast, but only when the trip has a
-    # concrete timeline and those dates actually fall inside its window.
+    # Step 1: fetch the live short-range forecast only for a concrete structured
+    # date window; everything else uses seasonal climate guidance.
     forecast_dict: dict = {}
-    if timeline:
+    if window_start or window_end:
         try:
             raw_forecast = await forecast_mcp_search(city)
             forecast_dict = _parse_weather_data(raw_forecast)
@@ -274,12 +155,7 @@ async def check_weather(state: TripState):
         if isinstance(item, dict) and item.get("date")
     ]
 
-    covers_forecast = (
-        _forecast_covers_window(window_start, window_end, forecast_dates)
-        if (window_start or window_end)
-        else _forecast_covers_timeline(timeline, forecast_dates)
-    )
-    if daily_items and covers_forecast:
+    if daily_items and _forecast_covers_window(window_start, window_end, forecast_dates):
         day_lines = []
         for d in daily_items:
             if isinstance(d, dict):
