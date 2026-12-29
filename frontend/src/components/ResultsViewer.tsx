@@ -619,6 +619,8 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
             travelDates={parsedPlan.travelDates}
             travelStartDate={parsedPlan.travelStartDate}
             travelEndDate={parsedPlan.travelEndDate}
+            travelerCount={parsedPlan.travelerCount}
+            oneWay={parsedPlan.oneWay}
           />
         </div>
 

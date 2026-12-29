@@ -57,7 +57,7 @@ A semantic router decides what kind of request it is, then either asks a clarify
 - **Durable, browser-scoped state.** LangGraph checkpoints and saved trips use SQLite locally and Postgres in production. No sign-in: a bearer guest token ties trips to the device, and cross-profile thread access is rejected.
 - **Streaming UX.** Server-Sent Events report each node as it starts and completes, so the UI can show the pipeline moving instead of a blank spinner.
 - **Share-ready output.** Print a clean multi-page PDF containing every section (not just the active tab), and create copyable read-only public share links.
-- **One-click booking shortcuts.** Every plan includes live, pre-filled search links for Google Flights, Skyscanner, Kayak, Booking.com, and Airbnb, using the route, IATA codes, stay length, and travel dates when available.
+- **One-click booking shortcuts.** Every plan includes live, pre-filled search links for Google Flights, Skyscanner, Kayak, Booking.com, and Airbnb, using the route, IATA codes, stay length, traveler count, travel dates, and one-way/open-jaw routing when available.
 - **Shareable itineraries.** Create an unguessable, read-only public link to a finished plan. Viewers get the full results UI and Save as PDF, without editing or seeing the owner profile.
 - **Two-tier demo limits.** A generous message gate (60 / 10 min, 500 / day per guest; 200 / 10 min, 1,500 / day per IP) protects the API, while planning runs have their own quota (30 / 10 min, 200 / day per guest) charged *after* the router, so greetings, guardrails, and advisor Q&A never consume planning budget. A global 1,000-plan daily ceiling is the real cost backstop.
 
@@ -94,7 +94,7 @@ Essentials depends only on the destination and preferences, so it starts immedia
 | **Quick reply** | Declines off-topic work, narrows broad regions, asks for missing origin, explains impossible route/mode requests upfront |
 | **Advice** | Grounded local recommendations using the active itinerary + Tavily |
 | **Flights & transit** | Compares air, rail, and road options with fares and terminals |
-| **Hotels** | Three stays matched to the traveler's tier and budget, grouped by city on multi-city trips |
+| **Hotels** | Three stays on single-city trips (or one per overnight city on multi-city trips), matched to tier and budget |
 | **Weather** | Primary-city extraction, OpenWeather forecast, packing notes |
 | **Essentials** | Live-search phrases, etiquette, souvenirs, cash, connectivity, safety, and sourced emergency contacts |
 | **Itinerary** | Combines flights, hotels, and weather into the day-by-day plan, budget, and tips while essentials runs alongside |

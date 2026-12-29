@@ -113,6 +113,31 @@ describe('audit utility regressions', () => {
     );
   });
 
+  it('parses one-way plans and keeps the flag through the typed plan', () => {
+    const parsed = parseTripResponse('One-way Delhi to Goa', {
+      success: true,
+      thread_id: 't',
+      answer: 'Plan',
+      flight_results: '',
+      itinerary: '',
+      llm_calls: 1,
+      plan: {
+        destination_title: 'Goa',
+        duration_label: '5 Days',
+        overview_summary: 'Summary',
+        one_way: true,
+        traveler_count: 2,
+        budget_warning: 'Over cap',
+        hotels: [],
+        itinerary_days: [],
+        recommendations: [],
+      } as never,
+    });
+    expect(parsed.oneWay).toBe(true);
+    expect(parsed.travelerCount).toBe(2);
+    expect(parsed.budgetWarning).toBe('Over cap');
+  });
+
   it('rejects protocol-relative markdown links', () => {
     expect(renderMarkdownToHtml('[bad](//evil.example/path)')).not.toContain('href="//');
   });

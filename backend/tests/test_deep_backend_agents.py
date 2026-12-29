@@ -27,6 +27,7 @@ from src.models.trip import (
     Weather,
 )
 from src.utils import budget, currency, logistics
+from src.utils.plan_builder import build_trip_plan
 
 
 class _StructuredLLM:
@@ -604,6 +605,24 @@ class HotelAndEssentialsDeepTests(unittest.TestCase):
 
 
 class LogicAndRunnerDeepTests(unittest.TestCase):
+    def test_one_way_intent_coercion_and_plan_propagation(self):
+        self.assertFalse(Intent(intent_type="new_trip").one_way)
+        self.assertTrue(Intent(intent_type="new_trip", one_way="true").one_way)
+        self.assertTrue(
+            Intent(intent_type="new_trip", one_way=1, destination="Goa").one_way
+        )
+        plan = build_trip_plan(
+            destination="Goa",
+            overview_summary="One-way trip to Goa.",
+            one_way=True,
+        )
+        self.assertTrue(plan["one_way"])
+        self.assertFalse(
+            build_trip_plan(destination="Goa", overview_summary="Round trip.")[
+                "one_way"
+            ]
+        )
+
     def test_city_matching_avoids_substring_false_positives(self):
         self.assertFalse(
             logistics.hotel_matches_city({"location": "Venice, Italy"}, "Nice")
