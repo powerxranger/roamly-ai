@@ -100,6 +100,31 @@ class ShareLinkTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(shared_b["query"], "Make it 7 days and add Nara")
         self.assertEqual(shared_b["answer"], "Updated plan with Nara.")
 
+    async def test_share_matches_plan_after_javascript_number_round_trip(self):
+        plan = {
+            **_plan(),
+            "budget_items": [
+                {"type": "stays", "label": "stays", "amount": 2400.0},
+                {"type": "food", "label": "food", "amount": 1500.0},
+            ],
+        }
+        await _save(plan=plan)
+
+        # The browser receives JSON numbers and re-serialises 2400.0 as 2400.
+        requested = {
+            **plan,
+            "budget_items": [
+                {"type": "stays", "label": "stays", "amount": 2400},
+                {"type": "food", "label": "food", "amount": 1500},
+            ],
+        }
+        token = await trips_db.create_share_link("share-thread", USER, requested)
+        self.assertTrue(token)
+
+        shared = await trips_db.get_shared_trip(token)
+        self.assertIsNotNone(shared)
+        self.assertEqual(shared["plan"]["budget_items"][0]["amount"], 2400.0)
+
     async def test_unknown_plan_cannot_be_shared(self):
         token = await trips_db.create_share_link(
             "share-thread", USER, {"destination_title": "Somewhere else"}

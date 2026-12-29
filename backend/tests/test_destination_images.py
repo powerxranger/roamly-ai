@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from src.clients.destination_images import (
+    _cache,
     _fetch_sync,
     _file_page_url,
     _is_low_quality,
@@ -14,6 +15,7 @@ from src.clients.destination_images import (
     _parse_images,
     _primary_place,
     _stable_url,
+    fetch_destination_image_details,
 )
 
 
@@ -372,6 +374,49 @@ class DestinationImageTests(unittest.TestCase):
         self.assertIsNotNone(image)
         assert image is not None
         self.assertIn("What_is_Shipyard.jpg", image["url"])
+
+
+class DestinationImageCacheTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        _cache.clear()
+
+    async def asyncTearDown(self):
+        _cache.clear()
+
+    async def test_failed_lookup_is_not_cached(self):
+        image = {
+            "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Jaipur.jpg?width=800",
+            "alt": "Jaipur",
+            "credit": "Wikimedia Commons",
+            "credit_url": "https://commons.wikimedia.org/wiki/File:Jaipur.jpg",
+        }
+        with patch(
+            "src.clients.destination_images._fetch_sync",
+            side_effect=[None, image],
+        ) as fetch:
+            first = await fetch_destination_image_details("Jaipur")
+            second = await fetch_destination_image_details("Jaipur")
+
+        self.assertIsNone(first)
+        self.assertEqual(second, image)
+        self.assertEqual(fetch.call_count, 2)
+
+    async def test_successful_lookup_is_cached(self):
+        image = {
+            "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Jaipur.jpg?width=800",
+            "alt": "Jaipur",
+            "credit": "Wikimedia Commons",
+            "credit_url": "https://commons.wikimedia.org/wiki/File:Jaipur.jpg",
+        }
+        with patch(
+            "src.clients.destination_images._fetch_sync", return_value=image
+        ) as fetch:
+            first = await fetch_destination_image_details("Jaipur")
+            second = await fetch_destination_image_details("Jaipur")
+
+        self.assertEqual(first, image)
+        self.assertEqual(second, image)
+        self.assertEqual(fetch.call_count, 1)
 
 
 if __name__ == "__main__":
