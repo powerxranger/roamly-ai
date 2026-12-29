@@ -11,12 +11,7 @@ from typing import Any
 
 from langchain_core.messages import HumanMessage
 
-_INTERNAL_ASSISTANT_PREFIXES = (
-    "Flight recommendations generated",
-    "Hotel recommendations generated",
-    "Weather intelligence fetched",
-    "Preserved existing weather data",
-)
+from src.utils.agent_messages import INTERNAL_STATUS_PREFIXES
 
 
 def _content(message: Any) -> str:
@@ -40,7 +35,7 @@ def build_transcript(
 
         is_user = isinstance(message, HumanMessage)
 
-        if not is_user and content.startswith(_INTERNAL_ASSISTANT_PREFIXES):
+        if not is_user and content.startswith(INTERNAL_STATUS_PREFIXES):
             continue
 
         turn: dict[str, Any] = {

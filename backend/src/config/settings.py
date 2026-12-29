@@ -1,8 +1,8 @@
 """
-Central configuration.
+Central configuration for the application runtime.
 
-Everything that reads the environment lives here, so the rest of the
-code never touches os.getenv directly.
+Environment reads for app configuration live here; standalone child processes
+(the weather MCP server) receive their key explicitly through the child env.
 """
 
 import os
@@ -108,6 +108,21 @@ SEARCH_CACHE_DB_PATH = os.getenv(
 
 
 # =========================
+# Budget policy
+# =========================
+
+# Share of the party budget reserved for lodging when hotels are researched
+# before the full itinerary budget is assembled (env-overridable).
+HOTEL_BUDGET_SHARE = float(os.getenv("HOTEL_BUDGET_SHARE", "0.35"))
+# Soft budget categories that may be trimmed deterministically to meet a cap.
+BUDGET_SOFT_CATEGORIES = tuple(
+    item.strip().lower()
+    for item in os.getenv("BUDGET_SOFT_CATEGORIES", "buffer,activities,other").split(",")
+    if item.strip()
+)
+
+
+# =========================
 # Cross-origin (CORS)
 # =========================
 
@@ -195,6 +210,12 @@ RATE_LIMIT_GUEST_CREATE = int(os.getenv("RATE_LIMIT_GUEST_CREATE", "300"))
 RATE_LIMIT_GUEST_CREATE_WINDOW = int(
     os.getenv("RATE_LIMIT_GUEST_CREATE_WINDOW", "3600")
 )
+
+
+# Local uvicorn entrypoint defaults (used only by `python main.py`).
+HOST = os.getenv("HOST", "127.0.0.1")
+PORT = int(os.getenv("PORT", "8000"))
+RELOAD = os.getenv("RELOAD", "true").lower() in {"1", "true", "yes"}
 
 
 def has_llm_key() -> bool:

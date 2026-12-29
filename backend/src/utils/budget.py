@@ -11,18 +11,19 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from src.config.settings import BUDGET_SOFT_CATEGORIES, HOTEL_BUDGET_SHARE
 from src.utils.currency import SYMBOL_FOR_CODE
 
 _NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 # Hotels run in parallel with flights and weather, so lodging is checked against
-# a deterministic share of the party budget rather than an arbitrary full-cap
+# a configurable share of the party budget rather than an arbitrary full-cap
 # comparison. The itinerary agent still reconciles the exact final total.
-STAY_BUDGET_SHARE = 0.35
+STAY_BUDGET_SHARE = HOTEL_BUDGET_SHARE
 
 # Categories that may be trimmed deterministically when a cap retry still
 # overshoots. Stays, transport, and food are negotiated by the itinerary model.
-_SOFT_BUDGET_CATEGORIES = ("buffer", "activities", "other")
+_SOFT_BUDGET_CATEGORIES = BUDGET_SOFT_CATEGORIES
 
 
 def _midpoint_rate(price_range: Any) -> float | None:

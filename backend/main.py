@@ -1,6 +1,5 @@
 import asyncio
 import json
-import os
 import re
 import traceback
 from contextlib import asynccontextmanager
@@ -41,6 +40,8 @@ from src.config.settings import (
     DEEPSEEK_MODEL,
     GEMINI_API_KEY,
     GEMINI_MODEL,
+    HOST,
+    PORT,
     RATE_LIMIT_ENABLED,
     RATE_LIMIT_GUEST_CREATE,
     RATE_LIMIT_GUEST_CREATE_WINDOW,
@@ -52,6 +53,7 @@ from src.config.settings import (
     RATE_LIMIT_MESSAGE_IP_BURST_WINDOW,
     RATE_LIMIT_MESSAGE_IP_DAILY,
     RATE_LIMIT_MESSAGE_IP_DAILY_WINDOW,
+    RELOAD,
     has_llm_key,
 )
 from src.graph.runner import run_travel_agent, stream_travel_agent
@@ -653,7 +655,7 @@ async def favicon():
 if __name__ == "__main__":
     uvicorn.run(
         "main:app",
-        host=os.getenv("HOST", "127.0.0.1"),
-        port=int(os.getenv("PORT", "8000")),
-        reload=os.getenv("RELOAD", "true").lower() in ("true", "1", "yes"),
+        host=HOST,
+        port=PORT,
+        reload=RELOAD,
     )
