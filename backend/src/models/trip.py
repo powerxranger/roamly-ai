@@ -134,7 +134,7 @@ class Intent(BaseModel):
     )
     reply_message: Optional[str] = Field(
         default=None,
-        description="Direct boundary response, clarifying question, or feasibility explanation when intent is off_topic, needs_details, or infeasible.",
+        description="Legacy pass-through field. The router leaves this null; the quick-reply step writes the traveler-facing message for off_topic, needs_details, and infeasible from the classified intent and extracted fields.",
     )
 
     @field_validator("destination", mode="before")

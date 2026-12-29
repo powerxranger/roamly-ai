@@ -2,7 +2,7 @@
 
 import unittest
 
-from src.agents.prompts import FLIGHTS_PROMPT, ITINERARY_PROMPT, ROUTER_PROMPT
+from src.agents.prompts import FLIGHTS_PROMPT, ITINERARY_PROMPT, QUICK_REPLY_PROMPT, ROUTER_PROMPT
 
 
 class TravelRealismPromptTests(unittest.TestCase):
@@ -15,11 +15,11 @@ class TravelRealismPromptTests(unittest.TestCase):
         self.assertNotIn("7-10 days", ROUTER_PROMPT)
         self.assertIn(
             "If the only problem is an unrealistically short duration, explain that the trip is too short for the travel time and state a realistic minimum number of days",
-            ROUTER_PROMPT,
+            QUICK_REPLY_PROMPT,
         )
         self.assertIn(
             "check visa eligibility and government travel advisories before booking",
-            ROUTER_PROMPT,
+            QUICK_REPLY_PROMPT,
         )
 
     def test_flights_prompt_requires_verified_routes_and_carriers(self):

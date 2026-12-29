@@ -588,7 +588,8 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertEqual(result["destination"], "Boston")
         self.assertEqual(result["origin"], "")
         self.assertEqual(result["intent"]["intent_type"], "needs_details")
-        self.assertIn("Where will you be departing from", result["intent"]["reply_message"])
+        # The router preserves destination but leaves the reply to quick_reply.
+        self.assertIsNone(result["intent"]["reply_message"])
 
     def test_router_multi_turn_origin_resolution(self):
         """Verify that on Turn 2, router uses existing destination and extracts origin to initiate full planning."""
