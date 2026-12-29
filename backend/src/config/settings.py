@@ -35,6 +35,9 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
 OPENWEATHER_API_KEY = os.getenv("OPENWEATHER_API_KEY")
 
+# Static key required in the X-Eval-Key header for the Verdict eval endpoint.
+EVAL_API_KEY = os.getenv("EVAL_API_KEY", "")
+
 
 # =========================
 # LLM Models & Providers
