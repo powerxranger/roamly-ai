@@ -114,7 +114,7 @@ export function toIataCode(value?: string | null): string | undefined {
   const trimmed = value.trim();
   if (/^[A-Za-z]{3}$/.test(trimmed)) return trimmed.toUpperCase();
 
-  // "DEL - Indira Gandhi International" (avoid capitalised city words like "New").
+  // "AAA - Airport Name" (require an uppercase code so normal words are ignored).
   const leading = trimmed.match(/^([A-Z]{3})\b/);
   if (leading) return leading[1];
 

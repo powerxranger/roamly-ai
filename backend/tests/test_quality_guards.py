@@ -735,6 +735,49 @@ class QualityPromptGuardTests(unittest.TestCase):
             "one short plain-prose description sentence (max ~22 words)", HOTELS_PROMPT
         )
 
+    def test_prompts_and_schema_descriptions_avoid_eval_city_examples(self):
+        from src.agents import prompts as prompt_templates
+        from src.models import trip as trip_models
+
+        chunks = [
+            value
+            for name in dir(prompt_templates)
+            if name.endswith("_PROMPT")
+            for value in [getattr(prompt_templates, name)]
+            if isinstance(value, str)
+        ]
+        for name in dir(trip_models):
+            obj = getattr(trip_models, name)
+            if (
+                isinstance(obj, type)
+                and getattr(obj, "__module__", "") == trip_models.__name__
+                and hasattr(obj, "model_fields")
+            ):
+                for field in obj.model_fields.values():
+                    if field.description:
+                        chunks.append(field.description)
+        combined = "\n".join(chunks)
+        for term in (
+            "Tokyo",
+            "Kyoto",
+            "Lisbon",
+            "Porto",
+            "Bangkok",
+            "Phuket",
+            "Koh Lanta",
+            "Bagdogra",
+            "Jaipur",
+            "Delhi",
+            "Mumbai",
+            "Bangalore",
+            "Boston",
+            "Marine Drive",
+            "Vada pav",
+            "Old Delhi",
+            "Nara",
+        ):
+            self.assertNotIn(term, combined)
+
 
 if __name__ == "__main__":
     unittest.main()

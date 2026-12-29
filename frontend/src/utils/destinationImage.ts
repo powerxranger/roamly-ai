@@ -1,7 +1,7 @@
 import { getDestinationImage } from '../api';
 import { DestinationImage } from '../types';
 
-/** Normalise a place name so "Tokyo, Japan" and " tokyo, japan " share a cache entry. */
+/** Normalise a place name so "City, Country" and " city, country " share a cache entry. */
 export function normalizeImageSubject(subject: string): string {
   return subject.trim().toLowerCase().replace(/\s+/g, ' ');
 }

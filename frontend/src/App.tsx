@@ -601,7 +601,7 @@ export const App: React.FC = () => {
                     onKeyDown={handleKeyDown}
                     disabled={isProcessing}
                     rows={3}
-                    placeholder="Where do you want to go? e.g., Plan a 7-day Japan trip in spring for two, mid-range budget, food, temples, and train travel..."
+                    placeholder="Where do you want to go? Describe your dates, duration, budget, and what you enjoy..."
                     aria-label="Describe your trip"
                     className="w-full resize-none bg-transparent pr-12 text-sm leading-relaxed text-ink placeholder:text-muted focus:outline-none sm:text-base"
                   />

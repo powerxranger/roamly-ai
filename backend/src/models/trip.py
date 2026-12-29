@@ -25,23 +25,23 @@ class Intent(BaseModel):
     )
     destination: Optional[str] = Field(
         default="",
-        description="The primary target destination (e.g. 'Tokyo & Kyoto, Japan', 'Bangalore'). Leave empty if out of scope or unspecified.",
+        description="The primary target destination as a concrete place name (for example a city, or a multi-city route). Leave empty if out of scope or unspecified.",
     )
     origin: Optional[str] = Field(
         default=None,
-        description="The departure city or origin if specified by the user (e.g. 'Delhi' from 'delhi to bangalore', 'Mumbai', 'New York'). None if unspecified.",
+        description="The departure city or origin if specified by the user. None if unspecified.",
     )
     arrival_city: Optional[str] = Field(
         default=None,
-        description="City where the trip starts (e.g. 'Lisbon' for Lisbon-to-Porto, 'Bangkok' for Bangkok, Phuket & Koh Lanta, or the single destination city).",
+        description="City where the trip starts (the first city of a multi-city route, or the single destination city).",
     )
     return_city: Optional[str] = Field(
         default=None,
-        description="Last city of the trip where the traveler flies home from, with a practical commercial airport (e.g. 'Porto' for Lisbon-to-Porto, 'Phuket' for Bangkok, Phuket & Koh Lanta, or the destination city for round trips).",
+        description="Last city of the trip where the traveler flies home from, with a practical commercial airport (the final airport city or nearest gateway for multi-city routes, or the destination city for round trips).",
     )
     primary_city: str = Field(
         default="",
-        description="The primary single city or municipality for weather forecast querying (e.g. 'Tokyo', 'Rome', 'Paris').",
+        description="The primary single city or municipality for weather forecast querying.",
     )
     duration_days: Optional[int] = Field(
         default=None,
@@ -77,8 +77,7 @@ class Intent(BaseModel):
             "ISO 4217 currency code to quote prices in for this trip (e.g. 'USD', "
             "'AUD', 'GBP', 'EUR', 'JPY', 'SGD', 'INR'), or null if it cannot be "
             "inferred. Use the currency the traveler names, or their origin country's "
-            "usual currency when no currency is named (e.g. Sydney -> 'AUD', London -> "
-            "'GBP', New York -> 'USD', Singapore -> 'SGD', Delhi -> 'INR')."
+            "usual currency when no currency is named."
         ),
     )
     needs_flights: bool = Field(
@@ -236,7 +235,7 @@ class TransitOption(BaseModel):
     duration: Optional[str] = Field(default=None, description="Travel duration, e.g. '3h 45m'")
     fare_range: Optional[str] = Field(default=None, description="Estimated fare in local or requested currency, e.g. '$35 - $60' or '₹900 - ₹1,800'")
     operators: Optional[list[str]] = Field(default_factory=list, description="Key train names, bus operators, or highway names (e.g. ['Eurostar', 'Shinkansen', 'Vande Bharat Express', 'Amtrak'])")
-    terminals: Optional[list[str]] = Field(default_factory=list, description="Departure and arrival stations or hubs (e.g. ['Paris Gare du Nord', 'London St Pancras'] or ['New Delhi (NDLS)', 'Jaipur (JP)'])")
+    terminals: Optional[list[str]] = Field(default_factory=list, description="Departure and arrival stations or hubs")
     details: Optional[str] = Field(default=None, description="Practical travel guidance, distance, or route tips")
 
     @field_validator("operators", "terminals", mode="before")
@@ -260,7 +259,7 @@ class TransitInfo(BaseModel):
     )
     mode_summary: Optional[str] = Field(
         default=None,
-        description="Short plain-language door-to-door summary, e.g. 'Flight to Bagdogra + 4-5 hr drive' or 'Direct train to Jaipur'. Never use the word 'multi-modal'.",
+        description="Short plain-language door-to-door summary, e.g. 'Flight to the gateway city + 4-5 hr drive' or 'Direct train'. Never use the word 'multi-modal'.",
     )
     mode_recommendation: Optional[str] = Field(
         default=None,
@@ -276,7 +275,7 @@ class TransitInfo(BaseModel):
     )
     return_city: Optional[str] = Field(
         default=None,
-        description="City the traveler flies home from at the end of the trip (the router's departure city when flying is viable, e.g. 'Porto', 'Phuket', 'Tokyo').",
+        description="City the traveler flies home from at the end of the trip (the router's flight-home city when flying is viable).",
     )
     origin_to_airport_transit: Optional[str] = Field(
         default=None,
@@ -324,7 +323,7 @@ class Hotel(BaseModel):
     )
     city: Optional[str] = Field(
         default=None,
-        description="City or base this stay belongs to on a multi-city trip (e.g. 'Boston'); None for single-city stays.",
+        description="City or base this stay belongs to on a multi-city trip; None for single-city stays.",
     )
     nights: Optional[int] = Field(
         default=None,
@@ -480,7 +479,7 @@ class ImageIntent(BaseModel):
 
     image_query: Optional[str] = Field(
         default=None,
-        description="A short, concrete visual subject, such as a place, landmark, dish, market, or property (e.g. 'Vada pav', 'Senso-ji', 'Tsukiji Outer Market'). None when the answer has no clear visual subject.",
+        description="A short, concrete visual subject, such as a place, landmark, dish, market, or property. None when the answer has no clear visual subject.",
     )
     image_kind: ImageKind = Field(
         default="none",
@@ -564,7 +563,7 @@ class Itinerary(ImageIntent):
 
     destination: Optional[str] = Field(
         default="",
-        description="Canonical city, region, or route this itinerary is for, e.g. 'Mumbai' or 'Tokyo & Kyoto, Japan'. Never a question, instruction, or full user sentence.",
+        description="Canonical city, region, or route this itinerary is for. Never a question, instruction, or full user sentence.",
     )
     duration_days: Optional[int] = Field(default=None, description="Total days in the itinerary")
     duration_rationale: Optional[str] = Field(default=None, description="Reasoning for recommended trip duration")
@@ -595,7 +594,7 @@ class Itinerary(ImageIntent):
     recommendations: Optional[list[str]] = Field(default_factory=list, description="3 to 4 practical travel tips")
     followup_suggestions: Optional[list[str]] = Field(
         default_factory=list,
-        description="3 concrete, destination-specific follow-up prompts written strictly in the traveler's voice as first-person requests (e.g. 'What are the best street food spots in Old Delhi?', 'Add a day trip to Nara for temples and deer park', 'Switch to boutique stays under $150/night')",
+        description="3 concrete, destination-specific follow-up prompts written strictly in the traveler's voice as first-person requests (e.g. a local food or neighborhood question, a schedule adjustment or day trip, and a stay or transit preference)",
     )
     days: Optional[list[ItineraryDay]] = Field(default_factory=list, description="Ordered daily schedule")
 
@@ -723,7 +722,7 @@ class Advice(ImageIntent):
     answer: str = Field(..., description="Authentic, structured response with specific recommendations and tips in markdown format")
     followup_suggestions: Optional[list[str]] = Field(
         default_factory=list,
-        description="2 to 3 concise, proactive follow-up prompts written strictly in the traveler's voice as first-person requests (e.g. 'Where can I find authentic street food near Marine Drive?', 'Add an evening street food walk to Day 2')",
+        description="2 to 3 concise, proactive follow-up prompts written strictly in the traveler's voice as first-person requests (e.g. a specific local food question or a schedule adjustment)",
     )
 
     @field_validator("followup_suggestions", mode="before")

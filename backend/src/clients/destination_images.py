@@ -263,8 +263,8 @@ def _ordered_page_image(
     """Pick the first usable landscape photo in the article's image order.
 
     ``pageimages`` is chosen by a MediaWiki extension, which can pass over the
-    first photo of an infobox collage (Visakhapatnam's 3:1 skyline panorama is
-    skipped for a shipyard photo). Walking the article's own image order keeps
+    first photo of an infobox collage (for example a wide panorama can be
+    skipped for a narrower photo). Walking the article's own image order keeps
     the hero aligned with what a reader sees first.
     """
     candidates: list[str] = []
@@ -339,10 +339,10 @@ def _fetch_sync(name: str) -> DestinationImage | None:
         if image:
             return image
 
-    # Topic queries ("Marine Drive Mumbai", "Tsukiji Outer Market") often do
-    # not match a page title exactly. Fall back to the best search result, but
-    # only when it shares a meaningful word with the request so we never
-    # illustrate ramen with an unrelated village.
+    # Topic queries (for example a landmark plus a city name) often do not
+    # match a page title exactly. Fall back to the best search result, but only
+    # when it shares a meaningful word with the request so we never illustrate
+    # a dish with an unrelated place.
     search = _wiki_get(
         {
             "generator": "search",
