@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import math
 import secrets
 from datetime import datetime, timezone
 from pathlib import Path
@@ -464,6 +465,27 @@ def _json_fingerprint(value: Any) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _normalise_json_numbers(value: Any) -> Any:
+    """Make whole-number floats and ints hash identically across languages.
+
+    Python serialises a whole-number float as ``2400.0`` while JavaScript's
+    ``JSON.stringify`` emits ``2400`` after parsing the plan in the browser.
+    Normalising both to ``int`` keeps plan-version matching stable.
+    """
+    if isinstance(value, dict):
+        return {key: _normalise_json_numbers(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_normalise_json_numbers(item) for item in value]
+    if isinstance(value, float) and math.isfinite(value) and value.is_integer():
+        return int(value)
+    return value
+
+
+def _plan_fingerprint(value: Any) -> str:
+    """Fingerprint a plan regardless of browser number normalisation."""
+    return _json_fingerprint(_normalise_json_numbers(value))
+
+
 def _build_plan_snapshot(
     row: dict[str, Any],
     plan: dict[str, Any],
@@ -513,7 +535,7 @@ def _snapshot_for_plan(
     if not isinstance(requested_plan, dict) or not requested_plan:
         return None
 
-    target_hash = _json_fingerprint(requested_plan)
+    target_hash = _plan_fingerprint(requested_plan)
     messages = _parse_json(row.get("messages_json"), [])
     if isinstance(messages, list):
         for index in range(len(messages) - 1, -1, -1):
@@ -521,7 +543,7 @@ def _snapshot_for_plan(
             if not isinstance(turn, dict) or turn.get("role") != "assistant":
                 continue
             turn_plan = turn.get("plan")
-            if not isinstance(turn_plan, dict) or _json_fingerprint(turn_plan) != target_hash:
+            if not isinstance(turn_plan, dict) or _plan_fingerprint(turn_plan) != target_hash:
                 continue
             preceding_query = next(
                 (
@@ -540,7 +562,7 @@ def _snapshot_for_plan(
                 timestamp=turn.get("ts") or row.get("updated_at"),
             )
 
-    if isinstance(current_plan, dict) and _json_fingerprint(current_plan) == target_hash:
+    if isinstance(current_plan, dict) and _plan_fingerprint(current_plan) == target_hash:
         return _build_plan_snapshot(row, current_plan)
     return None
 
