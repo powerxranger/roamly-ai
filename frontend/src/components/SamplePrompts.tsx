@@ -62,7 +62,7 @@ export const SamplePrompts: React.FC<SamplePromptsProps> = ({ onSelectPrompt, di
               type="button"
               disabled={disabled}
               onClick={() => onSelectPrompt(sample.query)}
-              className="group flex flex-col overflow-hidden rounded-xl border border-line bg-cream text-left shadow-paper transition-all duration-300 hover:-translate-y-0.5 hover:border-terracotta/40 disabled:cursor-not-allowed disabled:opacity-50"
+              className="group flex flex-col overflow-hidden rounded-xl border border-line bg-cream text-left shadow-paper transition-all duration-300 hover:-translate-y-0.5 hover:border-terracotta/40 disabled:cursor-not-allowed disabled:shadow-none"
             >
               <div className="relative h-32 w-full overflow-hidden bg-paper">
                 {showImage ? (

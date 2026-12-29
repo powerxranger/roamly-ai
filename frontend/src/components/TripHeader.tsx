@@ -193,7 +193,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
                         ? 'Create or copy a public read-only link to this plan'
                         : 'Working on your share link'
                     }
-                    className="flex w-full items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="flex w-full items-center justify-center gap-2 rounded-full border border-line bg-cream px-4 py-2.5 text-xs font-semibold text-ink transition hover:border-terracotta/30 disabled:cursor-not-allowed disabled:bg-paper disabled:text-muted"
                   >
                     {shareStatus === 'copied' ? (
                       <Check aria-hidden="true" className="h-3.5 w-3.5 text-forest" />

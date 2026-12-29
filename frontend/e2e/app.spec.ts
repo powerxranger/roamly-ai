@@ -256,6 +256,9 @@ test('landing and plan views have no axe-detectable WCAG A/AA violations', async
   await expect(
     page.getByRole('heading', { level: 1, name: /travel, thoughtfully/i })
   ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /open postcard/i }).first()
+  ).toBeEnabled();
 
   const landing = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa'])
