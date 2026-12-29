@@ -25,6 +25,8 @@ interface FlightBoardProps {
   travelDates?: string;
   travelStartDate?: string;
   travelEndDate?: string;
+  travelerCount?: number;
+  oneWay?: boolean;
   printMode?: boolean;
 }
 
@@ -34,6 +36,8 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
   travelDates,
   travelStartDate,
   travelEndDate,
+  travelerCount,
+  oneWay,
   printMode = false,
 }) => {
   const [showRaw, setShowRaw] = useState(false);
@@ -46,8 +50,10 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
         travelDates,
         travelStartDate,
         travelEndDate,
+        travelerCount,
+        oneWay,
       }),
-    [flights, destination, travelDates, travelStartDate, travelEndDate]
+    [flights, destination, travelDates, travelStartDate, travelEndDate, travelerCount, oneWay]
   );
 
   const primaryMode = flights.primaryMode || '';
@@ -72,7 +78,9 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
     ? 'Est. train fare'
     : isRoadPrimary
       ? 'Est. road cost'
-      : 'Est. roundtrip airfare';
+      : oneWay
+        ? 'Est. one-way airfare'
+        : 'Est. roundtrip airfare';
 
   // Ground-only route (road/drive, train, or local transit without flight duration)
   const isGroundOnly = (isRoadPrimary || isTrainPrimary || isLocalTransit) && !flights.duration;

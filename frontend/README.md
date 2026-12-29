@@ -23,7 +23,7 @@ npm run build
 
 - `src/App.tsx` — landing, chat, streaming state, results orchestration
 - `src/components/` — prompt postcards, chat cards, results tabs, trip history drawer
-- Results actions: copy the plan or print/Save as PDF with a print-only full itinerary
+- Results actions: print/Save as PDF with a print-only full itinerary, and create, copy, or revoke read-only public share links
 - `public/architecture.html` — standalone system architecture page (`/architecture.html`), linked from the navbar's "How it works"
 - `vercel.json` — SPA rewrite for client-side routes
 

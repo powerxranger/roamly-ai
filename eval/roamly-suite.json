@@ -101,6 +101,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -175,6 +199,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -248,6 +296,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -319,6 +391,30 @@
                 "output.plan.weather.current_conditions",
                 "output.plan.weather.packing_list"
               ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
             ]
           }
         ]
@@ -393,6 +489,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -465,6 +585,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -535,6 +679,30 @@
                 "output.plan.weather.current_conditions",
                 "output.plan.weather.packing_list"
               ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
             ]
           }
         ]
@@ -607,6 +775,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -677,6 +869,30 @@
                 "output.plan.weather.current_conditions",
                 "output.plan.weather.packing_list"
               ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
             ]
           }
         ]
@@ -749,6 +965,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -773,6 +1013,12 @@
             "type": "min_length",
             "path": "output.answer",
             "min": 40
+          },
+          {
+            "name": "intent_type_ok",
+            "type": "last_equals",
+            "path": "metadata.intents",
+            "value": "off_topic"
           }
         ]
       },
@@ -796,6 +1042,12 @@
             "type": "min_length",
             "path": "output.answer",
             "min": 40
+          },
+          {
+            "name": "intent_type_ok",
+            "type": "last_equals",
+            "path": "metadata.intents",
+            "value": "question"
           }
         ]
       },
@@ -819,6 +1071,12 @@
             "type": "min_length",
             "path": "output.answer",
             "min": 40
+          },
+          {
+            "name": "intent_type_ok",
+            "type": "last_equals",
+            "path": "metadata.intents",
+            "value": "question"
           }
         ]
       },
@@ -842,6 +1100,12 @@
             "type": "min_length",
             "path": "output.answer",
             "min": 40
+          },
+          {
+            "name": "intent_type_ok",
+            "type": "last_equals",
+            "path": "metadata.intents",
+            "value": "needs_details"
           }
         ]
       },
@@ -865,6 +1129,12 @@
             "type": "min_length",
             "path": "output.answer",
             "min": 40
+          },
+          {
+            "name": "intent_type_ok",
+            "type": "last_equals",
+            "path": "metadata.intents",
+            "value": "needs_details"
           }
         ]
       },
@@ -947,6 +1217,30 @@
                 "output.plan.weather.current_conditions",
                 "output.plan.weather.packing_list"
               ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
             ]
           }
         ]
@@ -1040,6 +1334,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -1112,6 +1430,30 @@
                 "output.plan.weather.current_conditions",
                 "output.plan.weather.packing_list"
               ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
             ]
           }
         ]
@@ -1186,6 +1528,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -1258,6 +1624,30 @@
                 "output.plan.weather.current_conditions",
                 "output.plan.weather.packing_list"
               ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
             ]
           }
         ]
@@ -1332,6 +1722,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -1403,6 +1817,30 @@
                 "output.plan.weather.current_conditions",
                 "output.plan.weather.packing_list"
               ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
             ]
           }
         ]
@@ -1477,6 +1915,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -1549,6 +2011,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -1619,6 +2105,30 @@
                 "output.plan.weather.current_conditions",
                 "output.plan.weather.packing_list"
               ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
             ]
           }
         ]
@@ -1691,6 +2201,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -1762,6 +2296,30 @@
                 "output.plan.weather.current_conditions",
                 "output.plan.weather.packing_list"
               ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
             ]
           }
         ]
@@ -1952,6 +2510,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -2053,6 +2635,36 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
+          },
+          {
+            "name": "primary_mode_train",
+            "type": "equals",
+            "path": "output.plan.flights.primary_mode",
+            "value": "Train"
           }
         ]
       },
@@ -2154,6 +2766,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -2245,6 +2881,30 @@
                 "output.plan.weather.current_conditions",
                 "output.plan.weather.packing_list"
               ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
             ]
           }
         ]
@@ -2370,6 +3030,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -2441,6 +3125,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -2511,6 +3219,30 @@
                 "output.plan.weather.current_conditions",
                 "output.plan.weather.packing_list"
               ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
             ]
           }
         ]
@@ -2585,6 +3317,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -2658,6 +3414,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -2728,6 +3508,30 @@
                 "output.plan.weather.current_conditions",
                 "output.plan.weather.packing_list"
               ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
             ]
           }
         ]
@@ -2801,6 +3605,30 @@
                 "output.plan.weather.current_conditions",
                 "output.plan.weather.packing_list"
               ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
             ]
           }
         ]
@@ -2917,6 +3745,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -2988,6 +3840,30 @@
                 "output.plan.weather.current_conditions",
                 "output.plan.weather.packing_list"
               ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
             ]
           }
         ]
@@ -3061,6 +3937,30 @@
                 "output.plan.weather.packing_list"
               ]
             ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
           }
         ]
       },
@@ -3131,6 +4031,30 @@
                 "output.plan.weather.current_conditions",
                 "output.plan.weather.packing_list"
               ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
             ]
           }
         ]

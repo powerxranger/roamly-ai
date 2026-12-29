@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 const HERO_IMAGE =
@@ -245,6 +246,90 @@ test('retries a transient hero-image failure while the plan stays readable', asy
     timeout: 10_000,
   });
   expect(state.imageCalls).toBeGreaterThanOrEqual(2);
+});
+
+test('landing and plan views have no axe-detectable WCAG A/AA violations', async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { level: 1, name: /travel, thoughtfully/i })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /open postcard/i }).first()
+  ).toBeEnabled();
+
+  const landing = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa'])
+    .analyze();
+  expect(landing.violations).toEqual([]);
+
+  await submitPrompt(page);
+  await expect(page.getByRole('heading', { name: 'Jaipur' })).toBeVisible({
+    timeout: 10_000,
+  });
+  const plan = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa'])
+    .analyze();
+  expect(plan.violations).toEqual([]);
+});
+
+test('recovers once from a stale guest token on 401', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('roamly_guest_token', 'old-token');
+  });
+  const state = await mockApi(page);
+  let guestMints = 0;
+  await page.route('**/api/guest', (route) => {
+    guestMints += 1;
+    return route.fulfill({ json: { success: true, token: 'fresh-token' } });
+  });
+  await page.route('**/api/trips', (route) => {
+    const auth = route.request().headers()['authorization'];
+    if (auth === 'Bearer old-token') {
+      return route.fulfill({
+        status: 401,
+        json: { success: false, error: 'Invalid guest token.' },
+      });
+    }
+    if (auth !== 'Bearer fresh-token') {
+      return route.fulfill({ status: 401, json: { success: false, error: 'bad auth' } });
+    }
+    return route.fulfill({ json: { success: true, trips: [] } });
+  });
+
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'My Trips' })).toBeVisible();
+  await page.getByRole('button', { name: 'My Trips' }).click();
+  await expect(page.getByText('No saved trips yet')).toBeVisible({
+    timeout: 10_000,
+  });
+  expect(guestMints).toBe(1);
+  expect(state.savedTrip).toBeNull();
+});
+
+test('shows a clear error and retry action when planning is rate limited', async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.route('**/api/travel/stream', (route) =>
+    route.fulfill({
+      status: 429,
+      json: {
+        success: false,
+        error: 'AI rate limit temporarily reached. Please wait 10-15 seconds and try again.',
+        retry_after: 15,
+      },
+    })
+  );
+
+  await page.goto('/');
+  await submitPrompt(page);
+  await expect(page.getByRole('alert').filter({ hasText: /rate limit/i })).toBeVisible({
+    timeout: 10_000,
+  });
+  await expect(page.getByRole('button', { name: /retry request/i })).toBeVisible();
 });
 
 test('malformed share URLs render the unavailable state without crashing', async ({

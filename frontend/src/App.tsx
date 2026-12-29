@@ -929,7 +929,7 @@ export const App: React.FC = () => {
                         const lastUserMsg = [...messages].reverse().find(m => m.role === 'user');
                         if (lastUserMsg) handlePlanTrip(lastUserMsg.content, true);
                       }}
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 py-1.5 text-xs font-semibold text-terracotta transition hover:bg-terracotta/15 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 py-1.5 text-xs font-semibold text-terracotta transition hover:bg-terracotta/15 disabled:cursor-not-allowed disabled:border-line disabled:bg-paper disabled:text-muted"
                     >
                       <RefreshCw className="h-3 w-3" />
                       <span>Retry Request</span>

@@ -122,6 +122,92 @@ describe('buildFlightBookingLinks', () => {
   });
 });
 
+describe('one-way and open-jaw flight links', () => {
+  it('builds one-way search links without a return date', () => {
+    const links = buildFlightBookingLinks({
+      origin: 'Delhi',
+      destination: 'Goa',
+      departureAirport: 'DEL',
+      arrivalAirport: 'GOI',
+      primaryMode: 'Flight',
+      duration: '2h 40m',
+      travelStartDate: '2027-03-15',
+      travelEndDate: '2027-03-19',
+      travelerCount: 2,
+      oneWay: true,
+    });
+    const google = decodeURIComponent(links.find((l) => l.id === 'google-flights')!.url);
+    expect(google).toContain('one-way flights from DEL to GOI on 2027-03-15');
+    const sky = links.find((l) => l.id === 'skyscanner')!.url;
+    expect(sky).toContain('/del/goi/270315/');
+    expect(sky).toContain('rtn=0');
+    expect(sky).toContain('adultsv2=2');
+    expect(sky).not.toContain('270319');
+    const kayak = links.find((l) => l.id === 'kayak')!.url;
+    expect(kayak).toContain('/DEL-GOI/2027-03-15');
+    expect(kayak).not.toContain('2027-03-19');
+  });
+
+  it('builds open-jaw links using the third return airport', () => {
+    const links = buildFlightBookingLinks({
+      origin: 'Boston',
+      destination: 'Rome and Florence',
+      departureAirport: 'BOS',
+      arrivalAirport: 'FCO',
+      airports: ['BOS', 'FCO', 'FLR'],
+      primaryMode: 'Flight',
+      duration: '8h 30m',
+      travelStartDate: '2027-10-01',
+      travelEndDate: '2027-10-07',
+      travelerCount: 2,
+    });
+    const google = decodeURIComponent(links.find((l) => l.id === 'google-flights')!.url);
+    expect(google).toContain('from BOS to FCO on 2027-10-01 returning from FLR to BOS on 2027-10-07');
+    const kayak = links.find((l) => l.id === 'kayak')!.url;
+    expect(kayak).toContain('/BOS-FCO/FLR-BOS/2027-10-01/2027-10-07');
+    expect(links.some((l) => l.id === 'skyscanner')).toBe(false);
+  });
+
+  it('passes the trip traveler count and one-way flag through the plan wrapper', () => {
+    const plan = {
+      destinationTitle: 'Goa',
+      budgetItems: [],
+      origin: 'Delhi',
+      travelerCount: 3,
+      oneWay: true,
+      travelStartDate: '2027-03-15',
+      travelEndDate: '2027-03-19',
+      durationLabel: '5 Days',
+      overviewSummary: '',
+      flights: {
+        ...flight,
+        origin: 'Delhi',
+        destination: 'Goa',
+        departureAirport: 'DEL',
+        arrivalAirport: 'GOI',
+        rawText: '',
+      },
+      hotels: [],
+      itineraryDays: [],
+      weather: { packingList: [] },
+      recommendations: [],
+      essentials: {
+        phrases: [],
+        etiquette: [],
+        souvenirs: [],
+        cash: { notes: [] },
+        connectivity: { usefulApps: [] },
+        safety: [],
+        emergency: [],
+      },
+    } satisfies ParsedTripPlan;
+    const links = buildPlanBookingLinks(plan);
+    const sky = links.flights.find((l) => l.id === 'skyscanner')!.url;
+    expect(sky).toContain('adultsv2=3');
+    expect(sky).toContain('rtn=0');
+  });
+});
+
 describe('buildHotelBookingLinks', () => {
   it('builds destination-level stay links with structured dates', () => {
     const links = buildHotelBookingLinks({

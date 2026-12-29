@@ -156,6 +156,7 @@ async def plan_itinerary(state: TripState):
     stay_choice_out: str | None = None
     currency_code_out: str | None = None
     traveler_count_out: int | None = None
+    one_way_out = bool(intent.get("one_way"))
 
     # If the router decided the itinerary is not needed:
     if not needs_itinerary:
@@ -181,6 +182,7 @@ async def plan_itinerary(state: TripState):
             stay_choice_out = existing_plan.get("stay_choice")
             currency_code_out = existing_plan.get("currency_code")
             traveler_count_out = existing_plan.get("traveler_count")
+            one_way_out = bool(existing_plan.get("one_way", False))
         llm_increment = 0
     else:
         requested_duration = intent.get("duration_days")
@@ -500,6 +502,7 @@ async def plan_itinerary(state: TripState):
                     stay_choice_out = existing_plan.get("stay_choice")
                     currency_code_out = existing_plan.get("currency_code")
                     traveler_count_out = existing_plan.get("traveler_count")
+                    one_way_out = bool(existing_plan.get("one_way", False))
                 llm_increment = 0
             else:
                 raise RuntimeError(f"Itinerary failed to generate itinerary for '{prompt_destination}': {e}") from e
@@ -557,6 +560,7 @@ async def plan_itinerary(state: TripState):
         budget_warning=budget_warning_out,
         stay_choice=stay_choice_out,
         traveler_count=traveler_count_out,
+        one_way=one_way_out,
     )
 
     budget_line = f"- Total Estimated Budget: {estimated_budget}\n\n" if estimated_budget else ""

@@ -56,8 +56,8 @@ A semantic router decides what kind of request it is, then either asks a clarify
 - **Provider fallback with hard timeouts.** DeepSeek Flash is primary; Gemini Flash is the emergency fallback. A slow provider cannot hang the request indefinitely.
 - **Durable, browser-scoped state.** LangGraph checkpoints and saved trips use SQLite locally and Postgres in production. No sign-in: a bearer guest token ties trips to the device, and cross-profile thread access is rejected.
 - **Streaming UX.** Server-Sent Events report each node as it starts and completes, so the UI can show the pipeline moving instead of a blank spinner.
-- **Share-ready output.** Copy the full plan, or print a clean multi-page PDF containing every section, not just the active tab.
-- **One-click booking shortcuts.** Every plan includes live, pre-filled search links for Google Flights, Skyscanner, Kayak, Booking.com, and Airbnb, using the route, IATA codes, stay length, and travel dates when available.
+- **Share-ready output.** Print a clean multi-page PDF containing every section (not just the active tab), and create copyable read-only public share links.
+- **One-click booking shortcuts.** Every plan includes live, pre-filled search links for Google Flights, Skyscanner, Kayak, Booking.com, and Airbnb, using the route, IATA codes, stay length, traveler count, travel dates, and one-way/open-jaw routing when available.
 - **Shareable itineraries.** Create an unguessable, read-only public link to a finished plan. Viewers get the full results UI and Save as PDF, without editing or seeing the owner profile.
 - **Two-tier demo limits.** A generous message gate (60 / 10 min, 500 / day per guest; 200 / 10 min, 1,500 / day per IP) protects the API, while planning runs have their own quota (30 / 10 min, 200 / day per guest) charged *after* the router, so greetings, guardrails, and advisor Q&A never consume planning budget. A global 1,000-plan daily ceiling is the real cost backstop.
 
@@ -94,7 +94,7 @@ Essentials depends only on the destination and preferences, so it starts immedia
 | **Quick reply** | Declines off-topic work, narrows broad regions, asks for missing origin, explains impossible route/mode requests upfront |
 | **Advice** | Grounded local recommendations using the active itinerary + Tavily |
 | **Flights & transit** | Compares air, rail, and road options with fares and terminals |
-| **Hotels** | Three stays across luxury, boutique, and value tiers |
+| **Hotels** | Three stays on single-city trips (or one per overnight city on multi-city trips), matched to tier and budget |
 | **Weather** | Primary-city extraction, OpenWeather forecast, packing notes |
 | **Essentials** | Live-search phrases, etiquette, souvenirs, cash, connectivity, safety, and sourced emergency contacts |
 | **Itinerary** | Combines flights, hotels, and weather into the day-by-day plan, budget, and tips while essentials runs alongside |
@@ -158,9 +158,9 @@ cd backend
 uv run pytest -q
 ```
 
-220+ backend tests (4 of which run against Postgres in CI) cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, destination essentials, currency consistency, MCP sessions, failure fallbacks, advice destination guards, duration policy, health readiness, and API behavior.
+410+ backend tests (including Postgres integration tests in CI) cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, destination essentials, currency consistency, MCP sessions, failure fallbacks, advice destination guards, duration policy, budget reconciliation, health readiness, and API behavior.
 
-GitHub Actions runs the backend suite and the frontend production build on every push to `main` and every pull request.
+GitHub Actions runs the backend suite (with Postgres integration tests), the frontend unit tests and production build, and Playwright end-to-end acceptance tests (including axe-core accessibility checks) on every push to `main` and every pull request.
 
 ```bash
 cd frontend
@@ -189,6 +189,7 @@ OPENWEATHER_API_KEY=...
 CORS_ORIGINS=*                # or your Vercel origin
 DATABASE_URL=postgresql://... # Neon/other managed Postgres; not provisioned by Render
 RATE_LIMIT_ENABLED=true       # guest + IP planning windows
+EVAL_API_KEY=...              # optional; required for POST /api/eval (X-Eval-Key)
 ```
 
 **Persistence:** local development uses SQLite with no setup. In production, set `DATABASE_URL` to any managed Postgres. `render.yaml` treats it as a secret and does not create a database. Both the LangGraph checkpoint store and trip history are isolated behind `src/clients/checkpointer.py` and `src/db/trips.py`, so the same graph and API run on either engine. `GET /health` and `GET /api/config` report the active `trips` and `checkpoints` backends. Health returns **503 + `status: degraded`** when either store failed to initialize, so a broken deploy is never served as healthy.

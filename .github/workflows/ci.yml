@@ -105,5 +105,8 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
+      - name: Build production bundle
+        run: npm run build
+
       - name: Run Playwright acceptance tests
         run: npm run test:e2e

@@ -37,6 +37,7 @@ export interface FlightBookingInput {
   travelStartDate?: string | null;
   travelEndDate?: string | null;
   travelerCount?: number | null;
+  oneWay?: boolean | null;
 }
 
 export interface HotelBookingInput {
@@ -142,9 +143,16 @@ const skyscannerFlightUrl = (
   fromCode: string,
   toCode: string,
   range: TravelDateRange,
-  adults = 1
+  adults = 1,
+  oneWay = false
 ): string => {
   const base = `https://www.skyscanner.com/transport/flights/${fromCode.toLowerCase()}/${toCode.toLowerCase()}/`;
+  if (oneWay) {
+    if (range.checkIn) {
+      return `${base}${toSkyscannerDate(range.checkIn)}/?adultsv2=${adults}&cabinclass=economy&rtn=0`;
+    }
+    return `${base}?adultsv2=${adults}&cabinclass=economy&rtn=0`;
+  }
   if (range.checkIn && range.checkOut) {
     return `${base}${toSkyscannerDate(range.checkIn)}/${toSkyscannerDate(range.checkOut)}/?adultsv2=${adults}&cabinclass=economy&rtn=1`;
   }
@@ -154,8 +162,20 @@ const skyscannerFlightUrl = (
 const kayakFlightUrl = (
   fromCode: string,
   toCode: string,
-  range: TravelDateRange
+  range: TravelDateRange,
+  options: { oneWay?: boolean; returnCode?: string } = {}
 ): string => {
+  if (options.oneWay) {
+    let url = `https://www.kayak.com/flights/${fromCode}-${toCode}`;
+    if (range.checkIn) url += `/${range.checkIn}`;
+    return `${url}?sort=bestflight_a`;
+  }
+  if (options.returnCode && options.returnCode !== toCode) {
+    let url = `https://www.kayak.com/flights/${fromCode}-${toCode}/${options.returnCode}-${fromCode}`;
+    if (range.checkIn) url += `/${range.checkIn}`;
+    if (range.checkIn && range.checkOut) url += `/${range.checkOut}`;
+    return `${url}?sort=bestflight_a`;
+  }
   let url = `https://www.kayak.com/flights/${fromCode}-${toCode}`;
   if (range.checkIn) url += `/${range.checkIn}`;
   if (range.checkIn && range.checkOut) url += `/${range.checkOut}`;
@@ -192,8 +212,16 @@ export function buildFlightBookingLinks(input: FlightBookingInput): BookingLink[
     .filter((code): code is string => Boolean(code));
   const fromCode = toIataCode(departureAirport) || codes[0];
   const toCode = toIataCode(arrivalAirport) || codes[1];
-
+  const oneWay = Boolean(input.oneWay);
+  // A third distinct airport code means an open-jaw itinerary (fly into one
+  // city and home from another), which search engines need as two legs.
+  const returnCode =
+    !oneWay && codes.length >= 3 && codes[2] !== fromCode && codes[2] !== toCode
+      ? codes[2]
+      : undefined;
+  const openJaw = Boolean(returnCode);
   const range = resolveDateRange(input);
+  const searchRange = oneWay ? { checkIn: range.checkIn } : range;
   const adults =
     Number.isInteger(input.travelerCount) && (input.travelerCount || 0) > 0
       ? Number(input.travelerCount)
@@ -201,31 +229,52 @@ export function buildFlightBookingLinks(input: FlightBookingInput): BookingLink[
   const dateText =
     (input.travelDates || '').trim() ||
     [range.checkIn, range.checkOut].filter(Boolean).join(' to ');
-  const query = `flights from ${fromCode || fromPlace} to ${toCode || toPlace}${
-    dateText ? ` ${dateText}` : ''
-  }`;
+  const fromLabel = fromCode || fromPlace;
+  const toLabel = toCode || toPlace;
+  let query: string;
+  if (oneWay) {
+    query = `one-way flights from ${fromLabel} to ${toLabel}${
+      range.checkIn ? ` on ${range.checkIn}` : dateText ? ` ${dateText}` : ''
+    }`;
+  } else if (openJaw && returnCode) {
+    query = `flights from ${fromLabel} to ${toLabel}${
+      range.checkIn ? ` on ${range.checkIn}` : ''
+    } returning from ${returnCode} to ${fromLabel}${
+      range.checkOut ? ` on ${range.checkOut}` : ''
+    }`;
+  } else {
+    query = `flights from ${fromLabel} to ${toLabel}${
+      dateText ? ` ${dateText}` : ''
+    }`;
+  }
 
   const links: BookingLink[] = [
     {
       id: 'google-flights',
       provider: 'Google Flights',
-      label: 'Compare on Google Flights',
+      label: openJaw
+        ? 'Compare open-jaw on Google Flights'
+        : oneWay
+          ? 'Compare one-way on Google Flights'
+          : 'Compare on Google Flights',
       url: `https://www.google.com/travel/flights?q=${encodeURIComponent(query)}`,
     },
   ];
 
   if (fromCode && toCode) {
-    links.push({
-      id: 'skyscanner',
-      provider: 'Skyscanner',
-      label: 'Check Skyscanner',
-      url: skyscannerFlightUrl(fromCode, toCode, range, adults),
-    });
+    if (!openJaw) {
+      links.push({
+        id: 'skyscanner',
+        provider: 'Skyscanner',
+        label: 'Check Skyscanner',
+        url: skyscannerFlightUrl(fromCode, toCode, searchRange, adults, oneWay),
+      });
+    }
     links.push({
       id: 'kayak',
       provider: 'Kayak',
-      label: 'Search Kayak',
-      url: kayakFlightUrl(fromCode, toCode, range),
+      label: openJaw ? 'Search multi-city on Kayak' : 'Search Kayak',
+      url: kayakFlightUrl(fromCode, toCode, range, { oneWay, returnCode }),
     });
   }
 
@@ -318,6 +367,7 @@ export function buildPlanBookingLinks(plan: ParsedTripPlan): {
       travelStartDate: plan.travelStartDate,
       travelEndDate: plan.travelEndDate,
       travelerCount: plan.travelerCount,
+      oneWay: plan.oneWay,
     }),
     stays: buildHotelBookingLinks({
       destination: plan.destinationTitle,
@@ -335,7 +385,7 @@ export function buildFlightLinksForPlan(
   flights: ParsedFlightInfo,
   plan: Pick<
     ParsedTripPlan,
-    'origin' | 'destinationTitle' | 'travelDates' | 'travelStartDate' | 'travelEndDate'
+    'origin' | 'destinationTitle' | 'travelDates' | 'travelStartDate' | 'travelEndDate' | 'travelerCount' | 'oneWay'
   >
 ): BookingLink[] {
   return buildFlightBookingLinks({
@@ -351,5 +401,7 @@ export function buildFlightLinksForPlan(
     travelDates: plan.travelDates,
     travelStartDate: plan.travelStartDate,
     travelEndDate: plan.travelEndDate,
+    travelerCount: plan.travelerCount,
+    oneWay: plan.oneWay,
   });
 }

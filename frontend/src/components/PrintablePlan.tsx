@@ -279,6 +279,8 @@ export const PrintablePlan: React.FC<PrintablePlanProps> = ({ plan, data }) => {
           travelDates={plan.travelDates}
           travelStartDate={plan.travelStartDate}
           travelEndDate={plan.travelEndDate}
+          travelerCount={plan.travelerCount}
+          oneWay={plan.oneWay}
           printMode
         />
       </section>

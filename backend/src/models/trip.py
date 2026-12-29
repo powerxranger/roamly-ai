@@ -113,6 +113,16 @@ class Intent(BaseModel):
             "null when unknown."
         ),
     )
+    one_way: bool = Field(
+        default=False,
+        description=(
+            "True when the traveler asks for a one-way trip with no return journey "
+            "(e.g. 'one-way', 'one way only', 'no return flight', 'one-way ticket'). "
+            "False for round trips, multi-city trips that fly home, and unspecified trips. "
+            "Preserve the established trip's one-way flag on follow-ups unless the traveler "
+            "changes it or starts a new trip."
+        ),
+    )
     budget_amount: Optional[float] = Field(
         default=None,
         description=(
@@ -184,6 +194,7 @@ class Intent(BaseModel):
         "needs_hotels",
         "needs_weather",
         "needs_itinerary",
+        "one_way",
         mode="before",
     )
     @classmethod
@@ -786,6 +797,10 @@ class TripPlan(BaseModel):
     traveler_count: Optional[int] = Field(
         default=None,
         description="Number of travelers for this trip when known; used for booking links and budget basis.",
+    )
+    one_way: bool = Field(
+        default=False,
+        description="True when the trip has no return journey (one-way flight/ticket); used to build one-way booking links.",
     )
     stay_choice: Optional[str] = Field(
         default=None,
