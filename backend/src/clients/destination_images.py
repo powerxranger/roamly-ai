@@ -51,9 +51,10 @@ class DestinationImage(TypedDict):
     credit_url: str
 
 
-# Successful and empty lookups are both cached so reloads and follow-ups do not
-# re-hit Wikipedia. A ``None`` value is a negative cache entry.
-_cache: dict[str, DestinationImage | None] = {}
+# Successful lookups are cached so reloads and follow-ups do not re-hit
+# Wikipedia. Empty/failed lookups are deliberately not cached: a transient
+# timeout must not leave a destination without its hero until the next restart.
+_cache: dict[str, DestinationImage] = {}
 
 
 def _primary_place(name: str) -> str:
@@ -381,5 +382,6 @@ async def fetch_destination_image_details(name: str) -> DestinationImage | None:
         print(f"[Images] Lookup failed for '{name}': {exc}")
         return None
 
-    _cache[key] = image
+    if image:
+        _cache[key] = image
     return image
