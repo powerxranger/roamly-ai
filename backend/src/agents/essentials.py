@@ -64,9 +64,9 @@ async def research_essentials(state: TripState) -> dict:
     if not intent.get("needs_itinerary", True):
         return {}
 
-    existing = state.get("essentials_data") or (state.get("plan") or {}).get("essentials")
+    existing = state.get("essentials") or (state.get("plan") or {}).get("essentials")
     if intent_type != "new_trip" and existing:
-        return {"essentials_data": existing}
+        return {"essentials": existing}
 
     destination = state.get("destination") or state.get("query", "")
     origin = state.get("origin") or intent.get("origin") or ""
@@ -117,8 +117,8 @@ async def research_essentials(state: TripState) -> dict:
         print(f"[Essentials] Research failed ({research_err}). Preserving prior essentials if any.")
         # A failed lookup for a brand-new destination must not leak the previous trip's block.
         if existing and intent_type != "new_trip":
-            return {"essentials_data": existing}
-        return {"essentials_data": None}
+            return {"essentials": existing}
+        return {"essentials": None}
 
     result.emergency = _ground_emergency_contacts(result.emergency, research_context)
     if not result.emergency:
@@ -129,6 +129,6 @@ async def research_essentials(state: TripState) -> dict:
     result.researched_on = datetime.now(timezone.utc).date().isoformat()
 
     return {
-        "essentials_data": result.model_dump(),
+        "essentials": result.model_dump(),
         "llm_calls": count_llm_calls(1),
     }

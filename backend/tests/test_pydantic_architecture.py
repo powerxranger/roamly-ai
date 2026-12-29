@@ -1431,7 +1431,7 @@ class TestPydanticArchitecture(unittest.TestCase):
                  new=AsyncMock(
                      return_value={
                          "user_id": "test-user",
-                         "essentials_data": {"phrases": []},
+                         "essentials": {"phrases": []},
                          "llm_calls": 0,
                      }
                  ),
@@ -1457,11 +1457,13 @@ class TestPydanticArchitecture(unittest.TestCase):
             "itinerary": "Day 1 details",
             "trip_summary": "A calm trip.",
             "followup_history": ["hi"],
+            "essentials_data": {"phrases": []},
         }
 
         merged = _merge_legacy_channels(values, raw)
         self.assertEqual(merged["query"], "Plan a trip to Kyoto")
         self.assertEqual(merged["flights"], "Train details")
+        self.assertEqual(merged["essentials"], {"phrases": []})
 
         prepared = _build_input("Add a day trip", merged, "guest-1")
         self.assertEqual(prepared["flights"], "Train details")

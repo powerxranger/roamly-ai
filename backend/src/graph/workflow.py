@@ -77,10 +77,10 @@ async def finalize_plan(state: TripState) -> dict:
         return {}
 
     intent_type = (state.get("intent") or {}).get("intent_type", "new_trip")
-    essentials = state.get("essentials_data")
+    essentials = state.get("essentials")
     if essentials is None and intent_type != "new_trip":
         # Component-only edits skip essentials research; keep the established block.
-        essentials = state.get("essentials") or plan.get("essentials")
+        essentials = plan.get("essentials")
 
     return {
         "plan": {**plan, "essentials": essentials},

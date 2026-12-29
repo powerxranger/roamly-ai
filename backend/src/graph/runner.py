@@ -35,6 +35,8 @@ LEGACY_CHANNELS = {
     "itinerary_text": "itinerary",
     "summary": "trip_summary",
     "history": "followup_history",
+    # Pre-consolidation checkpoints stored essentials under a second channel.
+    "essentials": "essentials_data",
 }
 
 
@@ -116,7 +118,6 @@ def _build_input(
             # Imagery is per-answer, never carried over from a previous turn.
             "image_query": None,
             "image_kind": "none",
-            "essentials_data": existing_state.get("essentials_data"),
             "essentials": existing_state.get("essentials"),
             "plan": existing_state.get("plan"),
             "history": history,
@@ -219,7 +220,7 @@ async def stream_travel_agent(
     existing_state = await _load_existing_state(graph, config)
     initial_llm_calls = existing_state.get("llm_calls", 0) if existing_state else 0
     has_existing_essentials = bool(
-        existing_state.get("essentials_data")
+        existing_state.get("essentials")
         or (existing_state.get("plan") or {}).get("essentials")
     )
 

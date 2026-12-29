@@ -136,7 +136,7 @@ async def plan_itinerary(state: TripState):
         estimated_budget = state.get("estimated_budget") or (existing_plan.get("estimated_budget") if existing_plan else None)
         recommendations = state.get("recommendations") or (existing_plan.get("recommendations", []) if existing_plan else [])
         followup_suggestions = state.get("followup_suggestions") or (existing_plan.get("followup_suggestions", []) if existing_plan else [])
-        essentials = state.get("essentials_data") or state.get("essentials") or (existing_plan.get("essentials") if existing_plan else None)
+        essentials = state.get("essentials") or state.get("essentials") or (existing_plan.get("essentials") if existing_plan else None)
         if existing_plan:
             budget_items_out = existing_plan.get("budget_items") or []
             budget_scope_out = existing_plan.get("budget_scope")
@@ -349,7 +349,7 @@ async def plan_itinerary(state: TripState):
             currency_code_out = currency
             recommendations = result.recommendations
             followup_suggestions = result.followup_suggestions
-            essentials = state.get("essentials_data")
+            essentials = state.get("essentials")
             if not essentials and intent_type != "new_trip" and existing_plan:
                 essentials = existing_plan.get("essentials")
             generated_destination = result.destination or ""
@@ -364,7 +364,7 @@ async def plan_itinerary(state: TripState):
                 estimated_budget = state.get("estimated_budget")
                 recommendations = state.get("recommendations", [])
                 followup_suggestions = state.get("followup_suggestions", [])
-                essentials = state.get("essentials_data")
+                essentials = state.get("essentials")
                 if not essentials and intent_type != "new_trip" and existing_plan:
                     essentials = existing_plan.get("essentials")
                 if existing_plan:
