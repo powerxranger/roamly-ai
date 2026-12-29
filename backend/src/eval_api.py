@@ -33,35 +33,71 @@ class EvalRequest(BaseModel):
     input: dict[str, Any] = Field(default_factory=dict)
     expected: Any = None
     metadata: dict[str, Any] = Field(default_factory=dict)
+    # Imported Verdict suite tasks may keep message/turns at the top level.
+    message: str | None = None
+    turns: list[Any] | None = None
+    prompt: str | None = None
 
 
 def extract_messages(payload: EvalRequest) -> list[str]:
     """Return the user message list from a Verdict task payload."""
     raw = payload.input or {}
-    turns = raw.get("turns")
+    turns = raw.get("turns") if raw.get("turns") is not None else payload.turns
     if isinstance(turns, list) and turns:
-        messages = [str(item).strip() for item in turns if str(item).strip()]
+        messages = [
+            item.strip()
+            for item in turns
+            if isinstance(item, str) and item.strip()
+        ]
     else:
-        messages = [str(raw.get("message") or raw.get("prompt") or "").strip()]
+        raw_message = raw.get("message") or raw.get("prompt")
+        if raw_message is None:
+            raw_message = payload.message or payload.prompt
+        messages = [str(raw_message or "").strip()]
     if not messages or not any(messages):
         raise ValueError("Eval request needs input.message or input.turns.")
     return messages
 
 
+def _merge_usage_dict(target: dict[str, Any], source: dict[str, Any]) -> None:
+    for key, value in source.items():
+        if isinstance(value, bool):
+            target.setdefault(key, value)
+        elif isinstance(value, (int, float)):
+            target[key] = target.get(key, 0) + value
+        elif isinstance(value, dict):
+            bucket = target.setdefault(key, {})
+            if isinstance(bucket, dict):
+                _merge_usage_dict(bucket, value)
+        else:
+            target.setdefault(key, value)
+
+
 def _sum_usage(usages: list[Any]) -> dict[str, Any] | None:
-    """Aggregate per-turn usage dicts, summing numeric counters."""
+    """Aggregate per-turn usage dicts, summing numeric counters and by_node."""
     clean = [usage for usage in usages if isinstance(usage, dict)]
     if not clean:
         return None
     if len(clean) == 1:
         return dict(clean[0])
     totals: dict[str, Any] = {}
+    models: list[str] = []
     for usage in clean:
         for key, value in usage.items():
-            if isinstance(value, (int, float)) and not isinstance(value, bool):
-                totals[key] = totals.get(key, 0) + value
-            elif key not in totals:
-                totals[key] = value
+            if key == "model":
+                text = str(value or "").strip()
+                for part in text.split(","):
+                    name = part.strip()
+                    if name and name not in models:
+                        models.append(name)
+            elif isinstance(value, dict):
+                bucket = totals.setdefault(key, {})
+                if isinstance(bucket, dict):
+                    _merge_usage_dict(bucket, value)
+            else:
+                _merge_usage_dict(totals, {key: value})
+    if models:
+        totals["model"] = ", ".join(models)
     return totals
 
 

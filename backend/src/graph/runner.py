@@ -139,21 +139,29 @@ def _build_input(
 
 def _build_response(thread_id: str, result: dict, run_llm_calls: int | None = None) -> dict:
     """Format the graph execution state into the API response dictionary."""
-    final_answer = result["messages"][-1].content
+    response_type = result.get("response_type", "plan")
+    plan = result.get("plan")
+    if response_type != "conversation" and not isinstance(plan, dict):
+        raise RuntimeError("The planner did not produce a plan for this request.")
+    messages = result.get("messages") or []
+    final_answer = messages[-1].content if messages else ""
     calls = run_llm_calls if run_llm_calls is not None else result.get("llm_calls", 0)
 
-    suggestions = (
-        result.get("followup_suggestions")
-        or (result.get("plan") or {}).get("followup_suggestions", [])
-    )
+    if response_type == "conversation":
+        suggestions = result.get("followup_suggestions") or []
+    else:
+        suggestions = (
+            result.get("followup_suggestions")
+            or (plan or {}).get("followup_suggestions", [])
+        )
 
     return {
         "success": True,
         "thread_id": thread_id,
-        "response_type": result.get("response_type", "plan"),
+        "response_type": response_type,
         "query": result.get("query", ""),
         "answer": final_answer,
-        "plan": result.get("plan"),
+        "plan": None if response_type == "conversation" else plan,
         "destination": result.get("destination", ""),
         "flight_results": result.get("flights", ""),
         "itinerary": result.get("itinerary_text", ""),

@@ -81,6 +81,24 @@ def _resolve_plan_destination(*candidates: str | None) -> str:
     return ""
 
 
+def _day_schedule_issue(days: list[ItineraryDay], expected_days: int | None) -> str:
+    """Return a correction message when the day list is empty/miscounted."""
+    if not days:
+        return "The itinerary returned no days."
+    if expected_days and len(days) != expected_days:
+        return (
+            f"The itinerary returned {len(days)} days but the trip requires exactly "
+            f"{expected_days} days (Day 1 through Day {expected_days})."
+        )
+    numbers = [day.day_number for day in days]
+    if numbers != list(range(1, len(days) + 1)):
+        return (
+            "Day numbers must be sequential starting at 1 through "
+            f"{len(days)}; got {numbers}."
+        )
+    return ""
+
+
 def _existing_itinerary_context(
     existing_model,
     existing_plan,
@@ -134,8 +152,10 @@ async def plan_itinerary(state: TripState):
     budget_items_out: list[dict] = []
     budget_scope_out: str | None = None
     budget_basis_out: str | None = None
+    budget_warning_out: str | None = None
     stay_choice_out: str | None = None
     currency_code_out: str | None = None
+    traveler_count_out: int | None = None
 
     # If the router decided the itinerary is not needed:
     if not needs_itinerary:
@@ -157,8 +177,10 @@ async def plan_itinerary(state: TripState):
             budget_items_out = existing_plan.get("budget_items") or []
             budget_scope_out = existing_plan.get("budget_scope")
             budget_basis_out = existing_plan.get("budget_basis")
+            budget_warning_out = existing_plan.get("budget_warning")
             stay_choice_out = existing_plan.get("stay_choice")
             currency_code_out = existing_plan.get("currency_code")
+            traveler_count_out = existing_plan.get("traveler_count")
         llm_increment = 0
     else:
         requested_duration = intent.get("duration_days")
@@ -270,13 +292,43 @@ async def plan_itinerary(state: TripState):
             )
 
             system_message = SystemMessage(
-                content="You are an expert travel planner. Determine recommended trip length, architect structured day plans, and synthesize a clear trip overview and budget."
+                content="You are an expert travel planner. Use the required trip length, architect structured day plans, and synthesize a clear trip overview and budget."
             )
             result: Itinerary = await structured_llm.ainvoke([
                 system_message,
                 HumanMessage(content=prompt),
             ])
             llm_increment = 1
+
+            expected_days = requested_duration or (len(existing_model) if existing_model else None)
+            schedule_issue = _day_schedule_issue(result.days or [], expected_days)
+            if schedule_issue:
+                try:
+                    llm_increment = 2
+                    corrected: Itinerary = await structured_llm.ainvoke([
+                        system_message,
+                        HumanMessage(
+                            content=(
+                                f"{prompt}\n\nCorrection required: {schedule_issue} "
+                                "Return a complete replacement itinerary containing "
+                                "exactly the required days, numbered sequentially."
+                            )
+                        ),
+                    ])
+                    corrected_issue = _day_schedule_issue(
+                        corrected.days or [], expected_days
+                    )
+                    if not corrected_issue:
+                        result = corrected
+                        schedule_issue = ""
+                except Exception as schedule_err:
+                    print(
+                        f"[Itinerary] Day-count retry failed ({schedule_err}); validating first draft."
+                    )
+            if schedule_issue:
+                raise RuntimeError(
+                    f"Itinerary failed schedule validation for '{prompt_destination}': {schedule_issue}"
+                )
 
             hotel_data = state.get("hotel_data")
             if budget_amount is not None and budget_cap_party is not None:
@@ -290,6 +342,8 @@ async def plan_itinerary(state: TripState):
                     hotel_data=hotel_data,
                     total_nights=nights_for_budget,
                     selected_stay=result.stay_choice,
+                    budget_scope=result.budget_scope,
+                    traveler_count=traveler_count,
                 )
                 if reconciled_total is not None:
                     cap_for_items = _cap_for_budget_scope(
@@ -321,6 +375,8 @@ async def plan_itinerary(state: TripState):
                                 hotel_data=hotel_data,
                                 total_nights=max(len(retry_days) - 1, 0),
                                 selected_stay=retry_result.stay_choice,
+                                budget_scope=retry_result.budget_scope,
+                                traveler_count=traveler_count,
                             )
                             retry_cap = _cap_for_budget_scope(
                                 retry_result.budget_scope,
@@ -332,6 +388,7 @@ async def plan_itinerary(state: TripState):
                                 retry_total is not None
                                 and retry_cap is not None
                                 and retry_total <= retry_cap + 0.01
+                                and not _day_schedule_issue(retry_result.days or [], expected_days)
                             ):
                                 result = retry_result
                                 llm_increment = 2
@@ -355,6 +412,8 @@ async def plan_itinerary(state: TripState):
                 hotel_data=hotel_data,
                 total_nights=budget_nights,
                 selected_stay=result.stay_choice,
+                budget_scope=result.budget_scope,
+                traveler_count=traveler_count,
             )
             if budget_amount is not None and budget_cap_party is not None:
                 cap_final = _cap_for_budget_scope(
@@ -367,22 +426,27 @@ async def plan_itinerary(state: TripState):
                         hotel_data=hotel_data,
                         total_nights=budget_nights,
                         selected_stay=result.stay_choice,
+                        budget_scope=result.budget_scope,
+                        traveler_count=traveler_count,
                     )
-                    if trimmed:
-                        reconciled_items = bounded_items
-                        budget_item_dicts = bounded_items
-                        final_total = round(
-                            sum(item["amount"] for item in reconciled_items), 2
+                    reconciled_items = bounded_items
+                    budget_item_dicts = bounded_items
+                    final_total = round(
+                        sum(item["amount"] for item in reconciled_items), 2
+                    )
+                    if final_total > cap_final + 0.01:
+                        budget_warning_out = (
+                            "Estimated costs still exceed the stated budget cap "
+                            "after trimming optional items. Review the stays and transport."
                         )
-                        if final_total > cap_final + 0.01:
-                            print(
-                                f"[Itinerary] Budget cap still exceeded after trimming soft "
-                                f"items ({final_total:,.2f} > {cap_final:,.2f})."
-                            )
-                        else:
-                            print(
-                                "[Itinerary] Trimmed optional budget items to fit the cap."
-                            )
+                        print(
+                            f"[Itinerary] Budget cap still exceeded after trimming soft "
+                            f"items ({final_total:,.2f} > {cap_final:,.2f})."
+                        )
+                    elif trimmed:
+                        print(
+                            "[Itinerary] Trimmed optional budget items to fit the cap."
+                        )
             structured_budget = format_budget(
                 budget_item_dicts,
                 basis=result.budget_basis,
@@ -390,6 +454,8 @@ async def plan_itinerary(state: TripState):
                 hotel_data=hotel_data,
                 total_nights=budget_nights,
                 selected_stay=result.stay_choice,
+                budget_scope=result.budget_scope,
+                traveler_count=traveler_count,
             )
             estimated_budget = structured_budget or normalize_budget_currency(
                 result.estimated_budget, currency_hint=currency
@@ -400,6 +466,7 @@ async def plan_itinerary(state: TripState):
                 budget_basis_out = result.budget_basis
                 stay_choice_out = result.stay_choice
             currency_code_out = currency
+            traveler_count_out = traveler_count
             recommendations = result.recommendations
             followup_suggestions = result.followup_suggestions
             essentials = state.get("essentials")
@@ -410,7 +477,12 @@ async def plan_itinerary(state: TripState):
             image_kind = result.image_kind
 
         except Exception as e:
-            if existing_model and intent_type != "new_trip":
+            if existing_model and intent_type not in {
+                "new_trip",
+                "edit_itinerary",
+                "change_hotels",
+                "change_transit",
+            }:
                 days = [ItineraryDay(**d) for d in existing_model]
                 rationale = "Retained established itinerary schedule."
                 summary = state.get("summary", "")
@@ -424,8 +496,10 @@ async def plan_itinerary(state: TripState):
                     budget_items_out = existing_plan.get("budget_items") or []
                     budget_scope_out = existing_plan.get("budget_scope")
                     budget_basis_out = existing_plan.get("budget_basis")
+                    budget_warning_out = existing_plan.get("budget_warning")
                     stay_choice_out = existing_plan.get("stay_choice")
                     currency_code_out = existing_plan.get("currency_code")
+                    traveler_count_out = existing_plan.get("traveler_count")
                 llm_increment = 0
             else:
                 raise RuntimeError(f"Itinerary failed to generate itinerary for '{prompt_destination}': {e}") from e
@@ -480,7 +554,9 @@ async def plan_itinerary(state: TripState):
         budget_scope=budget_scope_out,
         budget_basis=budget_basis_out,
         budget_items=budget_items_out,
+        budget_warning=budget_warning_out,
         stay_choice=stay_choice_out,
+        traveler_count=traveler_count_out,
     )
 
     budget_line = f"- Total Estimated Budget: {estimated_budget}\n\n" if estimated_budget else ""

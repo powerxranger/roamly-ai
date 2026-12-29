@@ -38,6 +38,10 @@ OPENWEATHER_API_KEY = os.getenv("OPENWEATHER_API_KEY")
 
 # Static key required in the X-Eval-Key header for the Verdict eval endpoint.
 EVAL_API_KEY = os.getenv("EVAL_API_KEY", "")
+EVAL_MAX_TURNS = int(os.getenv("EVAL_MAX_TURNS", "20"))
+EVAL_MAX_MESSAGE_CHARS = int(os.getenv("EVAL_MAX_MESSAGE_CHARS", "4000"))
+EVAL_RATE_LIMIT_REQUESTS = int(os.getenv("EVAL_RATE_LIMIT_REQUESTS", "60"))
+EVAL_RATE_LIMIT_WINDOW = int(os.getenv("EVAL_RATE_LIMIT_WINDOW", "600"))
 
 
 # =========================
@@ -74,7 +78,7 @@ LLM_THINKING_PLAN = os.getenv("LLM_THINKING_PLAN", "false").lower() in {
 # Per-agent output caps control cost and prevent small tasks from requesting
 # unnecessarily large completions. The LLM client maps these limits to each
 # provider's supported parameter.
-LLM_MAX_TOKENS_ROUTER = int(os.getenv("LLM_MAX_TOKENS_ROUTER", "300"))
+LLM_MAX_TOKENS_ROUTER = int(os.getenv("LLM_MAX_TOKENS_ROUTER", "600"))
 LLM_MAX_TOKENS_QUICK_REPLY = int(os.getenv("LLM_MAX_TOKENS_QUICK_REPLY", "800"))
 LLM_MAX_TOKENS_RESEARCH = int(os.getenv("LLM_MAX_TOKENS_RESEARCH", "2000"))
 LLM_MAX_TOKENS_ESSENTIALS = int(os.getenv("LLM_MAX_TOKENS_ESSENTIALS", "3000"))

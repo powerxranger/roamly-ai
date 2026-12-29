@@ -173,11 +173,13 @@ def client_ip(request: Request) -> str:
     right so a spoofed leftmost value cannot override the address appended by
     the proxy.
     """
-    peer = request.client.host if request.client else "unknown"
+    client = getattr(request, "client", None)
+    peer = getattr(client, "host", None) or "unknown"
     if not _is_trusted_proxy(peer):
         return peer
 
-    forwarded = request.headers.get("x-forwarded-for")
+    headers = getattr(request, "headers", None)
+    forwarded = headers.get("x-forwarded-for") if headers is not None else None
     if forwarded:
         chain = [part.strip() for part in forwarded.split(",") if part.strip()]
         for candidate in reversed(chain):
@@ -187,7 +189,7 @@ def client_ip(request: Request) -> str:
         if chain:
             return chain[0]
 
-    real_ip = request.headers.get("x-real-ip")
+    real_ip = headers.get("x-real-ip") if headers is not None else None
     if real_ip:
         return real_ip.strip()
 

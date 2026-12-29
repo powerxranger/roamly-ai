@@ -13,6 +13,7 @@ from src.models.trip import (
     ConnectivityGuidance,
     Essentials,
     Itinerary,
+    ItineraryDay,
 )
 from src.utils.plan_builder import build_trip_plan
 
@@ -85,7 +86,7 @@ class TestEssentialsModel(unittest.TestCase):
         self.assertIn("4 destination-specific", fields["etiquette"].description)
         self.assertIn("4 local souvenirs", fields["souvenirs"].description)
         self.assertIn("4 practical safety", fields["safety"].description)
-        self.assertIn("2 or 4 emergency contacts", fields["emergency"].description)
+        self.assertIn("2 to 4 emergency contacts", fields["emergency"].description)
         self.assertIn("2 short ATM", CashGuidance.model_fields["notes"].description)
         self.assertIn(
             "4 useful local", ConnectivityGuidance.model_fields["useful_apps"].description
@@ -351,7 +352,10 @@ class TestItineraryUsesEssentials(unittest.TestCase):
         mock_plan = Itinerary(
             destination="Kyoto",
             summary="A two-day Kyoto plan.",
-            days=[],
+            days=[
+                ItineraryDay(day_number=1, title="Arrival"),
+                ItineraryDay(day_number=2, title="Temples"),
+            ],
         )
         chain = MagicMock()
         chain.ainvoke = AsyncMock(return_value=mock_plan)

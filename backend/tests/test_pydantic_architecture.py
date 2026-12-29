@@ -1087,7 +1087,21 @@ class TestPydanticArchitecture(unittest.TestCase):
                     location="Trastevere",
                     amenities=["Rooftop terrace", "Courtyard garden"],
                     description="Historic boutique hotel in a former monastery.",
-                )
+                ),
+                Hotel(
+                    name="Trastevere Terrace",
+                    tier="Boutique",
+                    price_range="€170/night",
+                    location="Trastevere",
+                    description="Boutique stay in Trastevere.",
+                ),
+                Hotel(
+                    name="Riverside Inn",
+                    tier="Recommended",
+                    price_range="€150/night",
+                    location="Trastevere",
+                    description="Comfortable riverside option.",
+                ),
             ]
         )
         mock_structured_llm = MagicMock()
@@ -1098,7 +1112,7 @@ class TestPydanticArchitecture(unittest.TestCase):
             result = asyncio.run(find_hotels(state))
 
         mock_tavily.assert_called_once_with("Rome boutique hotels Trastevere prices")
-        self.assertEqual(len(result["hotel_data"]), 1)
+        self.assertEqual(len(result["hotel_data"]), 3)
         self.assertEqual(result["hotel_data"][0]["tier"], "Boutique")
         self.assertEqual(result["hotel_data"][0]["name"], "Donna Camilla Savelli")
         self.assertEqual(result["llm_calls"], 1)
@@ -1194,6 +1208,11 @@ class TestPydanticArchitecture(unittest.TestCase):
             "hotels": "Ryokan details",
             "weather": "Sunny 20C",
             "itinerary_text": "Day 1-3 details",
+            "plan": {
+                "destination_title": "Kyoto",
+                "overview_summary": "Plan",
+                "itinerary_days": [],
+            },
             "response_type": "plan",
         }
         mock_graph.aget_state = AsyncMock(return_value=mock_final_snapshot)
@@ -1359,6 +1378,11 @@ class TestPydanticArchitecture(unittest.TestCase):
             "origin": "Tokyo",
             "messages": [AIMessage(content="Kyoto plan ready.")],
             "llm_calls": 4,
+            "plan": {
+                "destination_title": "Kyoto",
+                "overview_summary": "Plan",
+                "itinerary_days": [],
+            },
             "response_type": "plan",
         }
         mock_graph.aget_state = AsyncMock(return_value=mock_snapshot)
@@ -1426,6 +1450,11 @@ class TestPydanticArchitecture(unittest.TestCase):
             "origin": "Tokyo",
             "messages": [AIMessage(content="Kyoto plan updated.")],
             "llm_calls": 2,
+            "plan": {
+                "destination_title": "Kyoto",
+                "overview_summary": "Plan",
+                "itinerary_days": [],
+            },
             "response_type": "plan",
         }
         mock_graph.aget_state = AsyncMock(return_value=mock_snapshot)

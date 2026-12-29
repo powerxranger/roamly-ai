@@ -135,6 +135,7 @@ class HotelsProvenanceAndBudgetTests(unittest.TestCase):
         hotels = [
             Hotel(name="Pricey", tier="Recommended", price_range="$200 - $300/night"),
             Hotel(name="Fair", tier="Recommended", price_range="$100 - $140/night"),
+            Hotel(name="Fair Two", tier="Boutique", price_range="$90 - $120/night"),
         ]
         issues = _hotel_quality_issues(
             hotels, stay_style="mid_range", total_nights=4, nightly_cap=150

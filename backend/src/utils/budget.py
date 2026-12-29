@@ -69,6 +69,8 @@ def clamp_budget_items_to_cap(
     hotel_data: list[dict[str, Any]] | None = None,
     total_nights: int | None = None,
     selected_stay: str | None = None,
+    budget_scope: str | None = "total",
+    traveler_count: int | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
     """Trim soft budget categories toward a hard cap.
 
@@ -76,7 +78,14 @@ def clamp_budget_items_to_cap(
     Core categories (stays, transport, food, local transport) are never trimmed;
     the caller decides how to handle any remaining overshoot.
     """
-    normalized = _reconciled_items(items, hotel_data, total_nights, selected_stay) or []
+    normalized = _reconciled_items(
+        items,
+        hotel_data,
+        total_nights,
+        selected_stay,
+        budget_scope=budget_scope,
+        traveler_count=traveler_count,
+    ) or []
     if not normalized or cap is None:
         return normalized, False
     total = round(sum(item["amount"] for item in normalized), 2)
@@ -128,11 +137,11 @@ def _selected_single_hotel(
     hotels: list[dict[str, Any]], selected_stay: str | None
 ) -> dict[str, Any]:
     """Pick the hotel option named by stay_choice, falling back to the first."""
-    wanted = str(selected_stay or "").strip().lower()
+    wanted = " ".join(str(selected_stay or "").strip().lower().split())
     if wanted:
         for hotel in hotels:
-            name = str(hotel.get("name") or "").strip().lower()
-            if name and (name == wanted or name in wanted or wanted in name):
+            name = " ".join(str(hotel.get("name") or "").strip().lower().split())
+            if name and name == wanted:
                 return hotel
     return hotels[0]
 
@@ -146,10 +155,14 @@ def _stay_total(
     if not hotels:
         return None
 
-    stays = [hotel for hotel in hotels if hotel.get("nights")]
-    if stays:
+    with_nights = [hotel for hotel in hotels if hotel.get("nights")]
+    if with_nights:
+        if len(with_nights) != len(hotels):
+            # Mixed night counts (for example one multi-city base missing
+            # nights) would silently undercount lodging.
+            return None
         total = 0.0
-        for hotel in stays:
+        for hotel in with_nights:
             nights = int(hotel.get("nights") or 0)
             rate = _midpoint_rate(hotel.get("price_range"))
             if nights <= 0 or rate is None:
@@ -157,6 +170,9 @@ def _stay_total(
             total += nights * rate
         return total
 
+    if any(str(hotel.get("city") or "").strip() for hotel in hotels):
+        # Multi-city stays without nights cannot be priced from one city's rate.
+        return None
     if not total_nights or total_nights <= 0:
         return None
     chosen = _selected_single_hotel(hotels, selected_stay)
@@ -181,6 +197,9 @@ def _reconciled_items(
     hotel_data: list[dict[str, Any]] | None,
     total_nights: int | None,
     selected_stay: str | None,
+    *,
+    budget_scope: str | None = "total",
+    traveler_count: int | None = None,
 ) -> list[dict[str, Any]] | None:
     normalized: list[dict[str, Any]] = []
     for item in items or []:
@@ -206,6 +225,11 @@ def _reconciled_items(
 
     stay_total = _stay_total(hotel_data, total_nights, selected_stay)
     if stay_total is not None:
+        scope = str(budget_scope or "total").strip().lower()
+        share = 1
+        if scope == "per_person":
+            share = traveler_count if isinstance(traveler_count, int) and traveler_count > 0 else 1
+        stay_amount = round(stay_total / share, 2)
         stay_indices = [
             index
             for index, item in enumerate(normalized)
@@ -213,7 +237,7 @@ def _reconciled_items(
         ]
         if stay_indices:
             first = stay_indices[0]
-            normalized[first]["amount"] = round(stay_total, 2)
+            normalized[first]["amount"] = stay_amount
             normalized = [
                 item
                 for index, item in enumerate(normalized)
@@ -221,7 +245,7 @@ def _reconciled_items(
             ]
         else:
             normalized.append(
-                {"category": "stays", "label": "stays", "amount": round(stay_total, 2)}
+                {"category": "stays", "label": "stays", "amount": stay_amount}
             )
     return normalized
 
@@ -232,9 +256,21 @@ def reconcile_budget_items(
     hotel_data: list[dict[str, Any]] | None = None,
     total_nights: int | None = None,
     selected_stay: str | None = None,
+    budget_scope: str | None = "total",
+    traveler_count: int | None = None,
 ) -> list[dict[str, Any]]:
     """Return structured budget items with the stays line reconciled."""
-    return _reconciled_items(items, hotel_data, total_nights, selected_stay) or []
+    return (
+        _reconciled_items(
+            items,
+            hotel_data,
+            total_nights,
+            selected_stay,
+            budget_scope=budget_scope,
+            traveler_count=traveler_count,
+        )
+        or []
+    )
 
 
 def budget_total(
@@ -243,9 +279,18 @@ def budget_total(
     hotel_data: list[dict[str, Any]] | None = None,
     total_nights: int | None = None,
     selected_stay: str | None = None,
+    budget_scope: str | None = "total",
+    traveler_count: int | None = None,
 ) -> float | None:
     """Reconciled total for structured budget items, or None if unparseable."""
-    normalized = _reconciled_items(items, hotel_data, total_nights, selected_stay)
+    normalized = _reconciled_items(
+        items,
+        hotel_data,
+        total_nights,
+        selected_stay,
+        budget_scope=budget_scope,
+        traveler_count=traveler_count,
+    )
     if not normalized:
         return None
     return round(sum(item["amount"] for item in normalized), 2)
@@ -259,20 +304,31 @@ def format_budget(
     hotel_data: list[dict[str, Any]] | None = None,
     total_nights: int | None = None,
     selected_stay: str | None = None,
+    budget_scope: str | None = "total",
+    traveler_count: int | None = None,
 ) -> str | None:
     """Format a reconciled one-line budget from structured items.
 
     Returns None when no structured items are supplied so callers can fall back
     to the model's estimated_budget string.
     """
-    normalized = _reconciled_items(items, hotel_data, total_nights, selected_stay)
+    normalized = _reconciled_items(
+        items,
+        hotel_data,
+        total_nights,
+        selected_stay,
+        budget_scope=budget_scope,
+        traveler_count=traveler_count,
+    )
     if not normalized:
         return None
 
     total = round(sum(item["amount"] for item in normalized), 2)
     marker = budget_marker(currency)
     indian = str(currency or "").strip().upper() == "INR"
-    basis_text = str(basis or "Total").strip().rstrip(":") or "Total"
+    scope = str(budget_scope or "total").strip().lower()
+    default_basis = "Per person" if scope == "per_person" else "Total"
+    basis_text = str(basis or default_basis).strip().rstrip(":") or default_basis
     parts = [
         f"{item['label']} {marker}{_format_amount(item['amount'], indian=indian)}"
         for item in normalized

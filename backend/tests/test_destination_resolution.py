@@ -13,7 +13,7 @@ from src.agents.router import (
     _resolve_route_fields,
     classify_intent,
 )
-from src.models.trip import Intent, Itinerary
+from src.models.trip import Intent, Itinerary, ItineraryDay
 
 
 class RouteFieldResolutionTests(unittest.TestCase):
@@ -266,7 +266,10 @@ class PlannerDestinationTests(unittest.TestCase):
         generated = Itinerary(
             destination="Mumbai",
             summary="A three-day vada pav trip from Delhi to Mumbai.",
-            days=[],
+            days=[
+                ItineraryDay(day_number=day, title=f"Day {day}")
+                for day in (1, 2, 3)
+            ],
         )
         chain = MagicMock()
         chain.ainvoke = AsyncMock(return_value=generated)
