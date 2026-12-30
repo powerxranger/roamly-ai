@@ -4,17 +4,33 @@ import asyncio
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from src.agents.prompts import QUICK_REPLY_PROMPT, ROUTER_PROMPT
+from src.agents.prompts import QUICK_REPLY_PROMPT
 from src.agents.quick_reply import quick_reply
+from src.agents.router import classify_intent
+from src.models.trip import Intent
 
 
 class TailoredDurationQuestionTests(unittest.TestCase):
     def test_router_defers_conversational_replies_to_quick_reply(self):
-        self.assertNotIn("Most travelers give a single city 3-5 days", ROUTER_PROMPT)
-        self.assertNotIn("3-5 days", ROUTER_PROMPT)
-        self.assertNotIn("Quetta", ROUTER_PROMPT)
-        self.assertIn("Leave reply_message null.", ROUTER_PROMPT)
-        self.assertIn("The separate quick-reply step writes the traveler-facing message", ROUTER_PROMPT)
+        intent = Intent(
+            intent_type="needs_details",
+            destination="Lisbon",
+            duration_days=None,
+            reply_message="This router text must not be used.",
+        )
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=intent)
+        state = {
+            "query": "Plan a trip to Lisbon in April",
+            "destination": "",
+            "origin": "",
+            "messages": [],
+            "llm_calls": 0,
+        }
+        with patch("src.agents.router.get_structured_llm", return_value=llm):
+            result = asyncio.run(classify_intent(state))
+        self.assertEqual(result["intent"]["intent_type"], "needs_details")
+        self.assertIsNone(result["intent"]["reply_message"])
 
     def test_quick_reply_prompt_asks_contextual_duration_question(self):
         self.assertIn(

@@ -82,7 +82,8 @@ class RouterStructuredDateTests(unittest.TestCase):
 
         prompt = llm.ainvoke.await_args.args[0][1].content
         self.assertIn("Current Date:", prompt)
-        self.assertIn("Set travel_start_date and travel_end_date as ISO dates", prompt)
+        self.assertIn("travel_start_date / travel_end_date", prompt)
+        self.assertIn("ISO dates", prompt)
 
     def test_router_returns_and_preserves_structured_dates(self):
         llm = MagicMock()

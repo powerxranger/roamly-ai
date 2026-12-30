@@ -158,7 +158,7 @@ cd backend
 uv run pytest -q
 ```
 
-410+ backend tests (including Postgres integration tests in CI) cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, destination essentials, currency consistency, MCP sessions, failure fallbacks, advice destination guards, duration policy, budget reconciliation, health readiness, and API behavior.
+400+ backend tests (including Postgres integration tests in CI) cover persistence, trip history, transcripts, model fallback, rate limiting, the Pydantic architecture, destination imagery, destination essentials, currency consistency, MCP sessions, failure fallbacks, advice destination guards, duration policy, budget reconciliation, health readiness, and API behavior.
 
 GitHub Actions runs the backend suite (with Postgres integration tests), the frontend unit tests and production build, and Playwright end-to-end acceptance tests (including axe-core accessibility checks) on every push to `main` and every pull request.
 

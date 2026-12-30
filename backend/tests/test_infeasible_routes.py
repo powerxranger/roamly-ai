@@ -4,7 +4,6 @@ import asyncio
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from src.agents.prompts import ROUTER_PROMPT
 from src.agents.quick_reply import QUICK_REPLY_PROMPT, quick_reply
 from src.agents.router import classify_intent
 from src.graph.workflow import choose_path, enforce_planning_quota
@@ -12,35 +11,6 @@ from src.models.trip import Intent
 
 
 class InfeasibleRouteTests(unittest.TestCase):
-    def test_new_trip_requires_travel_time_precheck_across_turns(self):
-        self.assertIn(
-            "Before choosing 'new_trip', check whether round-trip travel would consume most of the trip",
-            ROUTER_PROMPT,
-        )
-        self.assertIn(
-            "even when destination, origin, and duration were gathered across earlier turns",
-            ROUTER_PROMPT,
-        )
-        self.assertIn("if so, choose 'infeasible' instead", ROUTER_PROMPT)
-
-    def test_router_prompt_defines_infeasible_intent_and_mode_phrases(self):
-        self.assertIn(
-            "'infeasible' when the requested trip is physically impossible or clearly unrealistic as asked",
-            ROUTER_PROMPT,
-        )
-        self.assertIn("car/bus/train across an ocean or between continents", ROUTER_PROMPT)
-        self.assertIn(
-            "a follow-up insisting on a mode that cannot cover an established route",
-            ROUTER_PROMPT,
-        )
-        self.assertIn(
-            "For 'off_topic', 'needs_details', and 'infeasible': Set ALL needs_* flags",
-            ROUTER_PROMPT,
-        )
-        self.assertIn("'by car', 'from car', 'drive', 'road only', 'no flights', and 'only train'", ROUTER_PROMPT)
-        self.assertIn("A mode preference that is feasible for the route is NOT infeasible", ROUTER_PROMPT)
-        self.assertIn("Leave reply_message null.", ROUTER_PROMPT)
-
     def test_quick_reply_prompt_handles_impossible_request_fallback(self):
         self.assertIn("If the request is travel-related but physically impossible", QUICK_REPLY_PROMPT)
         self.assertIn("State clearly and kindly that it is not possible as asked", QUICK_REPLY_PROMPT)

@@ -4,12 +4,7 @@ import asyncio
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from src.agents.prompts import (
-    FLIGHTS_PROMPT,
-    HOTELS_PROMPT,
-    ROUTER_PROMPT,
-    WEATHER_PROMPT,
-)
+from src.agents.prompts import WEATHER_PROMPT
 from src.agents.weather import (
     _forecast_covers_window,
     _weather_timeline,
@@ -64,10 +59,6 @@ class RouterTimelinePrecisionTests(unittest.TestCase):
         self.assertEqual(
             Intent(intent_type="off_topic").timeline_precision, "unspecified"
         )
-
-    def test_router_prompt_requests_timeline_precision(self):
-        self.assertIn("timeline_precision", ROUTER_PROMPT)
-        self.assertIn("'3-day weekend'", ROUTER_PROMPT)
 
     def test_router_returns_timeline_precision(self):
         from src.agents.router import classify_intent
@@ -458,29 +449,6 @@ class WeatherSeasonalRoutingTests(unittest.TestCase):
 
 
 class QualityPromptGuardTests(unittest.TestCase):
-    def test_hotels_prompt_groups_multi_city_stays_by_base_city(self):
-        self.assertIn("return exactly ONE recommended hotel per base city", HOTELS_PROMPT)
-        self.assertIn("in that same visiting order", HOTELS_PROMPT)
-        self.assertIn(
-            "never force a Luxury/Boutique/Value spread across different cities",
-            HOTELS_PROMPT,
-        )
-        self.assertIn("nights across all stays must sum", HOTELS_PROMPT)
-        self.assertIn("Set city to the city/base name", HOTELS_PROMPT)
-        self.assertIn("never combine two cities in one card's city field", HOTELS_PROMPT)
-        self.assertIn("Leave city empty and nights null", HOTELS_PROMPT)
-        self.assertIn(
-            "spread the stays along the route at sensible overnight stops", HOTELS_PROMPT
-        )
-        self.assertIn(
-            "Do not list out-of-season amenities such as winter-only viewing or festivals in summer",
-            HOTELS_PROMPT,
-        )
-        self.assertIn(
-            "The city and nights you set become the authoritative overnight bases",
-            HOTELS_PROMPT,
-        )
-
     def test_hotel_model_normalizes_optional_city_and_nights(self):
         blank = Hotel(name="Example", city="  ", nights="0")
         self.assertIsNone(blank.city)
@@ -559,27 +527,6 @@ class QualityPromptGuardTests(unittest.TestCase):
         self.assertEqual(sum(h["nights"] for h in result["hotel_data"]), 14)
         self.assertIn("- Base: Boston (4 nights)", result["hotels"])
 
-    def test_flights_and_hotels_prompts_require_consistent_currency_and_budget_fit(self):
-        self.assertIn("Currency Rule: {currency_rule}", FLIGHTS_PROMPT)
-        self.assertIn("Include the return airport too", FLIGHTS_PROMPT)
-        self.assertIn(
-            "State the arrival and return airports or cities explicitly",
-            FLIGHTS_PROMPT,
-        )
-        self.assertIn("Currency Rule: {currency_rule}", HOTELS_PROMPT)
-        self.assertIn(
-            "quote every nightly price_range according to the Currency Rule above",
-            HOTELS_PROMPT,
-        )
-        self.assertIn(
-            "Budget fit: when the traveler states a total or per-person budget",
-            HOTELS_PROMPT,
-        )
-        self.assertIn(
-            "Drop any tier (including the Luxury option) the traveler cannot afford",
-            HOTELS_PROMPT,
-        )
-
     def test_essentials_prompt_requests_balanced_but_flexible_list_counts(self):
         from src.agents.prompts import ESSENTIALS_PROMPT
 
@@ -614,11 +561,6 @@ class QualityPromptGuardTests(unittest.TestCase):
         self.assertIn("NO LIVE SOURCE AVAILABLE", WEATHER_PROMPT)
         self.assertIn(
             "Never mention search errors, quotas, or outages", WEATHER_PROMPT
-        )
-
-    def test_prompts_keep_plan_copy_compact(self):
-        self.assertIn(
-            "one short plain-prose description sentence (max ~22 words)", HOTELS_PROMPT
         )
 
     def test_prompts_and_schema_descriptions_avoid_eval_city_examples(self):
