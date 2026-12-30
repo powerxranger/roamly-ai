@@ -28,6 +28,7 @@ export interface FlightBookingInput {
   destination?: string | null;
   departureAirport?: string | null;
   arrivalAirport?: string | null;
+  returnCity?: string | null;
   airports?: string[] | null;
   primaryMode?: string | null;
   duration?: string | null;
@@ -214,12 +215,24 @@ export function buildFlightBookingLinks(input: FlightBookingInput): BookingLink[
   const toCode = toIataCode(arrivalAirport) || codes[1];
   const oneWay = Boolean(input.oneWay);
   // A third distinct airport code means an open-jaw itinerary (fly into one
-  // city and home from another), which search engines need as two legs.
-  const returnCode =
+  // city and home from another). If older/partial plans omit that code but
+  // still name a different return city, keep the open-jaw split using the city.
+  const airportReturnCode =
     !oneWay && codes.length >= 3 && codes[2] !== fromCode && codes[2] !== toCode
       ? codes[2]
       : undefined;
-  const openJaw = Boolean(returnCode);
+  const returnCity = cleanPlace(input.returnCity);
+  const returnCityDiffers =
+    !oneWay &&
+    Boolean(returnCity) &&
+    Boolean(destination) &&
+    !samePlace(returnCity, destination) &&
+    (!origin || !samePlace(returnCity, origin));
+  const returnPlace =
+    airportReturnCode || (returnCityDiffers ? returnCity : undefined);
+  const returnCode = airportReturnCode || toIataCode(returnPlace);
+  const returnLabel = returnCode || returnPlace || '';
+  const openJaw = Boolean(returnPlace);
   const range = resolveDateRange(input);
   const searchRange = oneWay ? { checkIn: range.checkIn } : range;
   const adults =
@@ -237,7 +250,7 @@ export function buildFlightBookingLinks(input: FlightBookingInput): BookingLink[
   };
   const links: BookingLink[] = [];
 
-  if (openJaw && returnCode) {
+  if (openJaw) {
     // Google Flights' natural-language search does not parse open-jaw
     // phrases and drops back to its homepage. Link each one-way leg instead.
     links.push({
@@ -253,7 +266,7 @@ export function buildFlightBookingLinks(input: FlightBookingInput): BookingLink[
       provider: 'Google Flights (return)',
       label: 'Search return flight on Google Flights',
       url: `https://www.google.com/travel/flights?q=${encodeURIComponent(
-        `one-way flights from ${returnCode} to ${fromLabel}${dateSuffix(range.checkOut)}`
+        `one-way flights from ${returnLabel} to ${fromLabel}${dateSuffix(range.checkOut)}`
       )}`,
     });
   } else {
@@ -261,9 +274,15 @@ export function buildFlightBookingLinks(input: FlightBookingInput): BookingLink[
     if (oneWay) {
       query = `one-way flights from ${fromLabel} to ${toLabel}${dateSuffix(range.checkIn)}`;
     } else {
-      query = `flights from ${fromLabel} to ${toLabel}${
-        dateText ? ` ${dateText}` : ''
-      }`;
+      const tripDates =
+        range.checkIn && range.checkOut
+          ? ` on ${range.checkIn} through ${range.checkOut}`
+          : range.checkIn
+            ? ` on ${range.checkIn}`
+            : dateText
+              ? ` in ${dateText}`
+              : '';
+      query = `flights from ${fromLabel} to ${toLabel}${tripDates}`;
     }
     links.push({
       id: 'google-flights',
@@ -286,7 +305,7 @@ export function buildFlightBookingLinks(input: FlightBookingInput): BookingLink[
     }
     // Kayak's multi-city path needs both dates; without them it redirects to
     // an error page, while the per-leg Google links still work flexibly.
-    if (!openJaw || (range.checkIn && range.checkOut)) {
+    if (!openJaw || (returnCode && range.checkIn && range.checkOut)) {
       links.push({
         id: 'kayak',
         provider: 'Kayak',
@@ -376,6 +395,7 @@ export function buildPlanBookingLinks(plan: ParsedTripPlan): {
       destination: plan.flights.destination || plan.destinationTitle,
       departureAirport: plan.flights.departureAirport,
       arrivalAirport: plan.flights.arrivalAirport,
+      returnCity: plan.flights.returnCity,
       airports: plan.flights.airports,
       primaryMode: plan.flights.primaryMode,
       duration: plan.flights.duration,
@@ -411,6 +431,7 @@ export function buildFlightLinksForPlan(
     destination: flights.destination || plan.destinationTitle,
     departureAirport: flights.departureAirport,
     arrivalAirport: flights.arrivalAirport,
+    returnCity: flights.returnCity,
     airports: flights.airports,
     primaryMode: flights.primaryMode,
     duration: flights.duration,
