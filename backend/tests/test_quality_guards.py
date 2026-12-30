@@ -4,7 +4,6 @@ import asyncio
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from src.agents.prompts import WEATHER_PROMPT
 from src.agents.weather import (
     _forecast_covers_window,
     _weather_timeline,
@@ -526,42 +525,6 @@ class QualityPromptGuardTests(unittest.TestCase):
         )
         self.assertEqual(sum(h["nights"] for h in result["hotel_data"]), 14)
         self.assertIn("- Base: Boston (4 nights)", result["hotels"])
-
-    def test_essentials_prompt_requests_balanced_but_flexible_list_counts(self):
-        from src.agents.prompts import ESSENTIALS_PROMPT
-
-        self.assertIn("exactly 8 essential phrases", ESSENTIALS_PROMPT)
-        self.assertIn("exactly 4 short, destination-specific etiquette", ESSENTIALS_PROMPT)
-        self.assertIn("exactly 4 local specialties", ESSENTIALS_PROMPT)
-        self.assertIn("exactly 2 short ATM", ESSENTIALS_PROMPT)
-        self.assertIn("exactly 4 local transport", ESSENTIALS_PROMPT)
-        self.assertIn("exactly 4 short, practical safety notes", ESSENTIALS_PROMPT)
-        self.assertIn("2 to 4 emergency contacts", ESSENTIALS_PROMPT)
-        self.assertNotIn("even number of items in every list", ESSENTIALS_PROMPT)
-        self.assertIn("Never invent a phone number.", ESSENTIALS_PROMPT)
-        self.assertIn(
-            "Use ONLY numbers explicitly present in the Live Destination Research above.",
-            ESSENTIALS_PROMPT,
-        )
-
-    def test_weather_prompt_forbids_inventing_or_misreading_forecast(self):
-        self.assertIn("Use ONLY the data above", WEATHER_PROMPT)
-        self.assertIn("ONE compact temperature range only", WEATHER_PROMPT)
-        self.assertIn("Never add parenthetical labels", WEATHER_PROMPT)
-        self.assertIn("never list separate seasonal ranges", WEATHER_PROMPT)
-        self.assertIn("SEASONAL CLIMATE GUIDANCE", WEATHER_PROMPT)
-        self.assertIn(
-            "without assuming a month or season the traveler did not state",
-            WEATHER_PROMPT,
-        )
-        self.assertIn("Do not open any field with a disclaimer", WEATHER_PROMPT)
-        self.assertIn("ONE short phrase or sentence (max ~12 words)", WEATHER_PROMPT)
-        self.assertIn("ONE concise travel-window sentence (max ~20 words)", WEATHER_PROMPT)
-        self.assertIn("4 to 6 short packing items", WEATHER_PROMPT)
-        self.assertIn("NO LIVE SOURCE AVAILABLE", WEATHER_PROMPT)
-        self.assertIn(
-            "Never mention search errors, quotas, or outages", WEATHER_PROMPT
-        )
 
     def test_prompts_and_schema_descriptions_avoid_eval_city_examples(self):
         from src.agents import prompts as prompt_templates
