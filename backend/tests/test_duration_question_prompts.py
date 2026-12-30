@@ -16,7 +16,6 @@ class TailoredDurationQuestionTests(unittest.TestCase):
             intent_type="needs_details",
             destination="Lisbon",
             duration_days=None,
-            reply_message="This router text must not be used.",
         )
         llm = MagicMock()
         llm.ainvoke = AsyncMock(return_value=intent)
@@ -30,7 +29,7 @@ class TailoredDurationQuestionTests(unittest.TestCase):
         with patch("src.agents.router.get_structured_llm", return_value=llm):
             result = asyncio.run(classify_intent(state))
         self.assertEqual(result["intent"]["intent_type"], "needs_details")
-        self.assertIsNone(result["intent"]["reply_message"])
+        self.assertNotIn("reply_message", result["intent"])
 
     def test_quick_reply_sends_router_context_to_llm(self):
         response = MagicMock()

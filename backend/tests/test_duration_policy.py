@@ -46,8 +46,9 @@ class RouterDurationPolicyTests(unittest.TestCase):
         self.assertIs(result["intent"]["needs_hotels"], False)
         self.assertIs(result["intent"]["needs_weather"], False)
         self.assertIs(result["intent"]["needs_itinerary"], False)
-        # The guard defers the question to quick_reply's LLM for a tailored reply.
-        self.assertIsNone(result["intent"]["reply_message"])
+        # The guard defers the question to quick_reply's LLM for a tailored reply;
+        # legacy reply_message is no longer part of the router schema.
+        self.assertNotIn("reply_message", result["intent"])
         # Destination/origin/dates are preserved for the next turn.
         self.assertEqual(result["destination"], "Paris")
         self.assertEqual(result["origin"], "New York")

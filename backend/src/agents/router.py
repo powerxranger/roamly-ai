@@ -366,7 +366,6 @@ async def classify_intent(state: TripState) -> dict:
             "needs_hotels": False,
             "needs_weather": False,
             "needs_itinerary": False,
-            "reply_message": None,
         }
         if missing_duration:
             updates["duration_days"] = None
@@ -384,11 +383,6 @@ async def classify_intent(state: TripState) -> dict:
                 "needs_itinerary": False,
             }
         )
-
-    if intent_dict.get("intent_type") in {"off_topic", "needs_details", "infeasible"}:
-        # Single reply path: quick_reply writes the traveler-facing message from
-        # the classified intent and extracted fields, never the router LLM.
-        intent_dict["reply_message"] = None
 
     result = {
         "intent": intent_dict,

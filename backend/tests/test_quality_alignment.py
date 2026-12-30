@@ -128,7 +128,6 @@ class OvernightBasesPromptTests(unittest.TestCase):
         llm.ainvoke = AsyncMock(
             return_value=Itinerary(
                 duration_days=7,
-                duration_rationale="Seven days fits the route.",
                 summary="A seven-day road trip through the Canadian Rockies.",
                 estimated_budget=(
                     "Total for 2: $3,900 = rental car & fuel $600 + stays $2,100 "
@@ -537,7 +536,6 @@ class BudgetCapAndSelectionTests(unittest.TestCase):
     def _itinerary(self, stay_choice: str, food: float, buffer: float) -> Itinerary:
         return Itinerary(
             duration_days=5,
-            duration_rationale="Five days covers Paris well.",
             summary="A five-day Paris plan.",
             estimated_budget="Placeholder",
             budget_basis="Total for 2",

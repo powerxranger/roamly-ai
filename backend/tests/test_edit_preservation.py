@@ -11,7 +11,6 @@ from src.models.trip import Itinerary, ItineraryDay
 def _itinerary() -> Itinerary:
     return Itinerary(
         duration_days=3,
-        duration_rationale="Three days covers the highlights.",
         summary="A three-day Rome trip for a couple who love art, ruins, and pasta.",
         estimated_budget=(
             "Total for 2: €1,650 = flights €300 + stays €600 + food €300 "
