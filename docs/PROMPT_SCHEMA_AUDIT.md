@@ -3,7 +3,7 @@
 **Date:** 2026-12-30  
 **Baseline commit:** `c8ec647` (`main`)  
 **Scope:** backend prompts, Pydantic models, graph state, public/frontend payload usage,
-47-task eval suite, and test coupling.
+the Verdict eval suite, and test coupling.
 
 This is the Phase 1 audit before any prompt/schema refactor. The goal is to establish
 what exists, what is duplicated, what is actually consumed, and what can be simplified
@@ -39,8 +39,8 @@ without losing the reliability built up so far.
    exists both as `plan` and as top-level shadow fields.
 8. **Recommendation:** do not rewrite blindly. First replace prompt-text tests with
    behavior/validator/eval tests, then extract shared policy fragments, move
-   deterministic invariants into code, prune schema/state duplicates, and add a held-out
-   paraphrase eval.
+   deterministic invariants into code, prune schema/state duplicates, and add paraphrase
+   regression coverage.
 
 ---
 
@@ -162,14 +162,13 @@ city names from appearing, but scenario examples still closely match eval tasks:
 | Open-jaw “fly into one city, home from another” rules | `swiss-alps-openjaw-8d` |
 | Final-day day trip timing / extra night / late flight rules | `rome-add-daytrip` |
 | “Make Day 2 more relaxed” example phrasing | `paris-relax-day2` |
-| “$2,800 total” budget example | `paris-spring-5d` (“about $2,800 total”) |
+| “$2,800 total” budget example | `paris-spring-5d` (“about $2,800 total”; showcase prompt removed from canonical suite) |
 | “Switch to boutique stays under $150” example | `rome-change-hotel` (“switch us to a boutique hotel in Trastevere”) |
 | “3-day weekend” / “a week” examples | multiple weekend/week-long tasks |
 
 This does not mean the rules are wrong; many encode real product behavior. The risk is
 **generalization**: the eval suite may reward memorized wording while paraphrases fail.
-Any refactor should add a fresh held-out paraphrase set that was never used to write
-prompts.
+Any refactor should check paraphrases that were not used while writing prompts.
 
 ### 2.4 Schema/prompt duplication
 
@@ -349,7 +348,7 @@ independent sources of truth.
     route constraints, date extraction).
   - Test agents with mocked structured LLM outputs and correction retries.
   - Keep only minimal prompt smoke checks (e.g., formatting placeholders present).
-- Add a **held-out paraphrase set** (new prompts not used while writing prompt rules)
+- Add **paraphrase regression coverage** (new prompts not used while writing prompt rules)
   covering: ring road shorter than needed, high altitude, rural/rail/road, open-jaw,
   day-trip final day, tight budget, missing details, non-English/typos, adversarial
   injection, multi-city, local trips.
@@ -424,7 +423,7 @@ independent sources of truth.
 
 ## 6. Suggested immediate next slice
 
-1. Add held-out paraphrase eval subset + convert one prompt-heavy test file
+1. Add paraphrase regression coverage + convert one prompt-heavy test file
    (`test_quality_guards.py`) to behavior/validator tests.
 2. Refactor `ITINERARY_PROMPT` first as a vertical slice: extract shared output/image/
    follow-up fragments, remove budget formulas computed in code, compress pacing/route
@@ -445,8 +444,8 @@ The phased refactor described above has been implemented across PRs #94?#98:
 - **Prompt templates:** 59,920 ? 30,267 chars across all templates (**~49.5% smaller**), including shared `IMAGE_INTENT_RULES` and code-computed `System Constraints`.
 - **Test coupling:** prompt-wording snapshot assertions were replaced with behavior/integration/validator tests; `eval/roamly-suite.json` remains the single canonical Verdict eval suite.
 - **Schema/state cleanup:** removed dead frontend `trip_type`, legacy `Intent.reply_message` (keeping checkpoint fallback), and `Itinerary.duration_rationale`; unified graph state schemas on shared TypedDict bases.
-- **Formal deterministic eval on merged main:** **47/47 tasks, 418/418 checks passed**.
-- **LLM judge scoring (37 plan outputs, tightened rubric):** average **3.70/5**; clarity 4.00, completeness 3.89, personalization 3.76, itinerary 3.68, grounding 3.19.
+- **Formal deterministic eval:** **47/47 tasks, 418/418 checks passed** on merged main; after removing the 4 public showcase prompts, the canonical 43-task suite is **43/43 tasks, 378/378 checks passed**.
+- **LLM judge scoring (33 plan outputs in the canonical suite, tightened rubric):** average **3.71/5**; clarity 4.00, completeness 3.88, personalization 3.76, itinerary 3.73, grounding 3.18.
 - **Follow-up quality fixes (#98):** round-trip ground transit return legs, retention of explicitly requested destination cities, per-person fare standardization, day-plan/tip consistency, and generic visa/entry guidance (no unverified named schemes).
 - **Deployment smoke:** Render backend `/health` and `/api/config` healthy on Postgres; Vercel frontend 200; guest, live plan (Lisbon, 3 days), saved trip restore, and share create/read verified.
 
