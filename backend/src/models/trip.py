@@ -659,7 +659,14 @@ class Itinerary(ImageIntent):
 
     destination: Optional[str] = Field(
         default="",
-        description="Canonical city, region, or route this itinerary is for. Never a question, instruction, or full user sentence.",
+        description="Actual route or place this itinerary covers (the requested cities or destination city). Never a question, instruction, or full user sentence.",
+    )
+    destination_title: Optional[str] = Field(
+        default="",
+        description=(
+            "Broad display title for the plan: country or region for multi-city trips, "
+            "or city/region for a single-area trip. Never a concatenation of route cities."
+        ),
     )
     duration_days: Optional[int] = Field(default=None, description="Total days in the itinerary")
     summary: Optional[str] = Field(default="", description="2 clear paragraphs covering transit, daily highlights, and key activities")
@@ -759,7 +766,10 @@ class Weather(BaseModel):
 class TripPlan(BaseModel):
     """Unified structured travel plan delivered directly to client (Zero regex required)."""
 
-    destination_title: str = Field(..., description="Destination header")
+    destination_title: str = Field(
+        ...,
+        description="Broad destination header: country/region for multi-city plans, city/region for single-area plans.",
+    )
     origin: Optional[str] = Field(default=None, description="Departure origin if specified")
     travel_dates: Optional[str] = Field(
         default=None,
