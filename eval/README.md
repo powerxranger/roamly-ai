@@ -15,8 +15,8 @@ Request body:
 
 ```json
 {
-  "task_id": "paris-spring-5d",
-  "input": {"message": "Plan a 5-day trip to Paris..."},
+  "task_id": "rome-weekend-3d",
+  "input": {"message": "Plan a 3-day weekend in Rome from London for a couple who loves art, ancient ruins, and pasta."},
   "expected": {"checks": []},
   "metadata": {}
 }
@@ -57,8 +57,8 @@ In the Verdict Workbench **Agents** tab:
 
 ## 2. Suite JSON
 
-`roamly-suite.json` contains 47 tasks (43 held-out + 4 public showcase prompts),
-declarative checks, the 4-task smoke tier, and the travel-plan judge rubric.
+`roamly-suite.json` contains 43 tasks, declarative checks, the 4-task smoke
+tier, and the travel-plan judge rubric.
 Import it through the Verdict Workbench UI to populate the suite.
 
 `roamly-suite.json` is the single canonical eval suite. Use its smoke tier for
