@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from src.agents.hotels import _hotel_quality_issues, find_hotels
 from src.agents.itinerary import _overnight_bases_text, plan_itinerary
-from src.agents.prompts import HOTELS_PROMPT, ITINERARY_PROMPT, ROUTER_PROMPT
+from src.agents.prompts import HOTELS_PROMPT, ROUTER_PROMPT
 from src.agents.router import classify_intent
 from src.models.trip import Hotel, HotelList, Intent, Itinerary, ItineraryDay
 from src.utils.budget import (
@@ -696,22 +696,69 @@ class QualityPromptGuardTests(unittest.TestCase):
             HOTELS_PROMPT,
         )
 
-    def test_itinerary_prompt_has_altitude_and_road_trip_consistency_rules(self):
-        self.assertIn("High-altitude routes:", ITINERARY_PROMPT)
-        self.assertIn("never drive from low elevation to the high-altitude hub in one long mountain day", ITINERARY_PROMPT)
-        self.assertIn("Road-trip mode consistency:", ITINERARY_PROMPT)
-        self.assertIn("Never describe a loop back to the origin", ITINERARY_PROMPT)
-        self.assertIn("treat those base cities and night counts as binding", ITINERARY_PROMPT)
-        self.assertIn("never average across alternatives", ITINERARY_PROMPT)
-        self.assertIn("structured budget fields", ITINERARY_PROMPT)
-        self.assertIn("category 'stays'", ITINERARY_PROMPT)
-        self.assertIn("Traveler budget cap in the Traveler Style & Refinement Context", ITINERARY_PROMPT)
-        self.assertIn("stay_choice", ITINERARY_PROMPT)
-        self.assertIn("the final day must actually drive back to the origin", ITINERARY_PROMPT)
-        self.assertIn("When Transit Context contains no verified return flight", ITINERARY_PROMPT)
-        self.assertIn("on a road-trip return day, the road-trip rules above govern", ITINERARY_PROMPT)
-        self.assertIn("use exactly those base cities, visiting order, and night counts as the source of truth", ITINERARY_PROMPT)
-        self.assertIn("include the outbound driving overnight stops between the Trip Origin", HOTELS_PROMPT)
+    def test_itinerary_runtime_constraints_cover_altitude_and_road_trip_policy(self):
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(
+            return_value=Itinerary(
+                duration_days=7,
+                summary="A seven-day road trip through the Canadian Rockies.",
+                budget_basis="Total for 2",
+                budget_scope="total",
+                budget_items=[
+                    {"category": "transport", "label": "rental car", "amount": 500},
+                    {"category": "stays", "label": "stays", "amount": 1000},
+                ],
+                recommendations=["Book lodges early."],
+                followup_suggestions=["Add a lake day", "Try a hike", "Switch stay"],
+                days=[
+                    ItineraryDay(day_number=index, title=f"Day {index}")
+                    for index in range(1, 8)
+                ],
+            )
+        )
+        state = {
+            "destination": "Banff and Jasper, Canada",
+            "origin": "Seattle",
+            "query": "Plan a 7-day self-drive road trip from Seattle to the Canadian Rockies",
+            "intent": {
+                "intent_type": "new_trip",
+                "duration_days": 7,
+                "needs_itinerary": True,
+                "currency_code": "USD",
+                "arrival_city": "Seattle",
+                "return_city": "Seattle",
+                "traveler_count": 2,
+                "stay_style": "mid_range",
+                "budget_amount": 3900.0,
+                "budget_scope": "total",
+            },
+            "flight_data": {"return_city": "Seattle"},
+            "flights": "Self-drive road trip from Seattle.",
+            "hotels": "### Recommended: Buffalo Mountain Lodge\n- Base: Banff (2 nights)",
+            "hotel_data": [
+                {"name": "Seattle Inn", "city": "Seattle", "nights": 1},
+                {"name": "Buffalo Mountain Lodge", "city": "Banff", "nights": 2},
+                {"name": "Baker Creek", "city": "Lake Louise", "nights": 1},
+                {"name": "Overlander", "city": "Jasper", "nights": 1},
+                {"name": "Calgary Airport Inn", "city": "Calgary", "nights": 1},
+            ],
+            "weather": "Mild July days.",
+        }
+        with patch("src.agents.itinerary.get_structured_llm", return_value=llm):
+            result = asyncio.run(plan_itinerary(state))
+
+        prompt = llm.ainvoke.await_args.args[0][1].content
+        self.assertIn("System Constraints (binding, computed from the request):", prompt)
+        self.assertIn("Duration: 7 days / 6 nights", prompt)
+        self.assertIn("Trip type: Round trip", prompt)
+        self.assertIn("Traveler budget cap: $3,900 total for the whole party", prompt)
+        self.assertIn("Stay style: mid_range", prompt)
+        self.assertIn(
+            "Authoritative Overnight Bases: Seattle (1 night) -> Banff (2 nights) -> "
+            "Lake Louise (1 night) -> Jasper (1 night) -> Calgary (1 night); total 6 nights",
+            prompt,
+        )
+        self.assertEqual(len(result["itinerary_days"]), 7)
 
 
 if __name__ == "__main__":

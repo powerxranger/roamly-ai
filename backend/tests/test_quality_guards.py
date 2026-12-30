@@ -7,7 +7,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from src.agents.prompts import (
     FLIGHTS_PROMPT,
     HOTELS_PROMPT,
-    ITINERARY_PROMPT,
     ROUTER_PROMPT,
     WEATHER_PROMPT,
 )
@@ -481,10 +480,6 @@ class QualityPromptGuardTests(unittest.TestCase):
             "The city and nights you set become the authoritative overnight bases",
             HOTELS_PROMPT,
         )
-        self.assertIn(
-            "When the Accommodation Context lists one stay per city with nights",
-            ITINERARY_PROMPT,
-        )
 
     def test_hotel_model_normalizes_optional_city_and_nights(self):
         blank = Hotel(name="Example", city="  ", nights="0")
@@ -564,7 +559,7 @@ class QualityPromptGuardTests(unittest.TestCase):
         self.assertEqual(sum(h["nights"] for h in result["hotel_data"]), 14)
         self.assertIn("- Base: Boston (4 nights)", result["hotels"])
 
-    def test_prompts_require_consistent_currency_and_budget_fit(self):
+    def test_flights_and_hotels_prompts_require_consistent_currency_and_budget_fit(self):
         self.assertIn("Currency Rule: {currency_rule}", FLIGHTS_PROMPT)
         self.assertIn("Include the return airport too", FLIGHTS_PROMPT)
         self.assertIn(
@@ -584,93 +579,6 @@ class QualityPromptGuardTests(unittest.TestCase):
             "Drop any tier (including the Luxury option) the traveler cannot afford",
             HOTELS_PROMPT,
         )
-        self.assertIn("Currency Rule: {currency_rule}", ITINERARY_PROMPT)
-        self.assertIn(
-            "With an AUD, CAD, NZD, or SGD total, write the code next to every component",
-            ITINERARY_PROMPT,
-        )
-        self.assertIn("never average across alternatives", ITINERARY_PROMPT)
-        self.assertIn(
-            "every stay, transit option, and paid activity you recommend must fit inside it",
-            ITINERARY_PROMPT,
-        )
-        self.assertIn("The summary must match the itinerary and stays exactly", ITINERARY_PROMPT)
-        self.assertIn("Return logistics: resolve the return flight explicitly", ITINERARY_PROMPT)
-        self.assertIn("never leave the return as an unresolved either/or", ITINERARY_PROMPT)
-        self.assertIn(
-            "Final overnight base: the last night must be in the city the traveler flies home from",
-            ITINERARY_PROMPT,
-        )
-        self.assertIn(
-            "if the return flight leaves from a city, stay the last night there rather than in a nearby town",
-            ITINERARY_PROMPT,
-        )
-        self.assertIn(
-            "never silently rewrite the dates to make the activity fit",
-            ITINERARY_PROMPT,
-        )
-
-    def test_itinerary_prompt_has_pacing_seasonal_and_budget_rules(self):
-        self.assertIn("Departure day (last day)", ITINERARY_PROMPT)
-        self.assertIn("plan a well-paced regional route instead", ITINERARY_PROMPT)
-        self.assertIn("Align seasonal highlights with the stated travel dates", ITINERARY_PROMPT)
-        self.assertIn("midpoint of that stay's price_range", ITINERARY_PROMPT)
-        self.assertIn("a 6-day trip has 5 nights", ITINERARY_PROMPT)
-        self.assertIn(
-            "Keep multi-stop sightseeing off arrival day",
-            ITINERARY_PROMPT,
-        )
-        self.assertIn(
-            "If the traveler explicitly asks for an activity or day trip on the final day",
-            ITINERARY_PROMPT,
-        )
-        self.assertIn("include the day-trip cost in the budget", ITINERARY_PROMPT)
-        self.assertIn("show the converted rate", ITINERARY_PROMPT)
-        self.assertIn("make that day a transfer day", ITINERARY_PROMPT)
-        self.assertIn(
-            "Begin overview_summary with the actual route and the reason",
-            ITINERARY_PROMPT,
-        )
-        self.assertIn("Total for 2 travelers", ITINERARY_PROMPT)
-        self.assertIn("with the itemized breakdown in the form", ITINERARY_PROMPT)
-        self.assertIn(
-            "Use ONE currency for the total and every component", ITINERARY_PROMPT
-        )
-        self.assertIn(
-            "The items must sum exactly to the total",
-            ITINERARY_PROMPT,
-        )
-        self.assertIn(
-            "never quote a total the listed hotels and transit make impossible",
-            ITINERARY_PROMPT,
-        )
-        self.assertIn(
-            "Only state prices, pass policies, or ticket rules that appear in the research context",
-            ITINERARY_PROMPT,
-        )
-        self.assertIn("never pair a sunrise hike", ITINERARY_PROMPT)
-        self.assertIn(
-            "never cram a route that needs more days than the traveler has",
-            ITINERARY_PROMPT,
-        )
-        self.assertIn("If a famous full loop needs more days than the trip length", ITINERARY_PROMPT)
-        self.assertIn("rename destination and destination_title", ITINERARY_PROMPT)
-        self.assertIn("never keep the original route name", ITINERARY_PROMPT)
-        self.assertIn(
-            "Keep overnight bases continuous and consistent", ITINERARY_PROMPT
-        )
-        self.assertIn(
-            "within about 1.5-2 hours of the departure airport", ITINERARY_PROMPT
-        )
-        self.assertIn(
-            "Never plan to return a rental car before the last drive is finished",
-            ITINERARY_PROMPT,
-        )
-        self.assertIn(
-            "Do not present out-of-season features as highlights",
-            ITINERARY_PROMPT,
-        )
-        self.assertIn("a trip of N days has N-1 nights", ITINERARY_PROMPT)
 
     def test_essentials_prompt_requests_balanced_but_flexible_list_counts(self):
         from src.agents.prompts import ESSENTIALS_PROMPT
@@ -709,9 +617,6 @@ class QualityPromptGuardTests(unittest.TestCase):
         )
 
     def test_prompts_keep_plan_copy_compact(self):
-        self.assertIn("Keep this field to one compact line", ITINERARY_PROMPT)
-        self.assertIn("Do not restate the itemized budget breakdown", ITINERARY_PROMPT)
-        self.assertIn("one short plain sentence (max ~18 words)", ITINERARY_PROMPT)
         self.assertIn(
             "one short plain-prose description sentence (max ~22 words)", HOTELS_PROMPT
         )

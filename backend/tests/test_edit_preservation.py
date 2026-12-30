@@ -137,12 +137,10 @@ class EditPreservationPromptTests(unittest.TestCase):
             "preserving unaffected days and the traveler's original stated interests from the Existing Itinerary",
             prompt,
         )
-        self.assertIn(
-            "7b. Edits and refinements: when an Existing Itinerary is provided, treat it as the baseline.",
-            prompt,
-        )
-        self.assertIn("adding or replacing a day must not drop another original interest", prompt)
-        self.assertIn("never pair a full-day trip with an early flight", prompt)
+        self.assertIn("System Constraints (binding, computed from the request):", prompt)
+        self.assertIn("Duration: 3 days / 2 nights", prompt)
+        self.assertIn("Traveler requests so far:", prompt)
+        self.assertIn("image_query", prompt)
 
     def test_new_trip_prompt_marks_no_prior_itinerary(self):
         llm = MagicMock()

@@ -632,27 +632,33 @@ class TestPydanticArchitecture(unittest.TestCase):
 
     def test_itinerary_prompt_incorporates_origin_and_jet_lag_pacing(self):
         """Verify ITINERARY_PROMPT formats with origin and transit arrival pacing rules."""
-        from src.agents.prompts import ITINERARY_PROMPT
+        from src.agents.prompts import IMAGE_INTENT_RULES, ITINERARY_PROMPT
 
         prompt = ITINERARY_PROMPT.format(
             destination="Boston",
             query="Add a day trip to Salem",
             origin="Delhi",
             requested_duration="5 Days",
-            duration_context="5 days is recommended.",
             flights="22h flight with 1 layover.",
             hotels="Downtown stays.",
             weather="Mild autumn weather.",
-            currency_rule="Quote every price in USD ($).",
-            route_constraint="Treat Boston as the trip's main endpoint.",
+            itinerary_constraints=(
+                "- Duration: 5 days / 4 nights. Emit Day 1 through Day 5.\n"
+                "- Departure origin: Delhi\n"
+                "- Currency Rule: Quote every price in USD ($).\n"
+                "- Trip type: Round trip / return journey."
+            ),
             existing_context="No prior itinerary (new trip).",
             refinement_context="Initial planning.",
+            image_rules=IMAGE_INTENT_RULES,
         )
         self.assertIn("Current Request: Add a day trip to Salem", prompt)
         self.assertIn("Departure Origin: Delhi", prompt)
         self.assertIn("Boston", prompt)
-        self.assertIn("Transit Duration and Arrival Pacing", prompt)
-        self.assertIn("jet lag recovery", prompt)
+        self.assertIn("Arrival and departure pacing", prompt)
+        self.assertIn("jet-lag recovery", prompt)
+        self.assertIn("Duration: 5 days / 4 nights", prompt)
+        self.assertIn("image_query", prompt)
 
     def test_weather_mcp_server_daily_aggregation_for_timeline(self):
         """Verify Weather MCP server aggregates 3-hour raw forecasts into daily timeline forecasts."""

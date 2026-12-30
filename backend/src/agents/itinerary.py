@@ -2,7 +2,7 @@
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from src.agents.prompts import ITINERARY_PROMPT
+from src.agents.prompts import IMAGE_INTENT_RULES, ITINERARY_PROMPT
 from src.clients.llm import get_structured_llm
 from src.config.settings import (
     LLM_MAX_TOKENS_PLAN,
@@ -73,6 +73,36 @@ def _overnight_bases_text(hotel_data) -> str:
     )
 
 
+def _overnight_schedule_text(hotel_data, planned_days: int | None) -> str:
+    """Expand hotel nights into a per-night base schedule for the prompt."""
+    if not planned_days or planned_days < 2:
+        return ""
+    schedule: list[str] = []
+    for hotel in hotel_data or []:
+        if not isinstance(hotel, dict):
+            continue
+        nights = int(hotel.get("nights") or 0)
+        base = str(
+            hotel.get("city") or hotel.get("location") or hotel.get("name") or ""
+        ).strip()
+        if nights <= 0 or not base:
+            continue
+        schedule.extend([base] * nights)
+    if not schedule:
+        return ""
+    trip_nights = planned_days - 1
+    lines = [
+        f"  - Night {index}: {base}"
+        for index, base in enumerate(schedule[:trip_nights], start=1)
+    ]
+    if len(schedule) != trip_nights:
+        lines.append(
+            f"  - Note: listed stays total {len(schedule)} nights, but the trip has "
+            f"{trip_nights} nights; keep the day count and reconcile the night allocation."
+        )
+    return "\n".join(lines)
+
+
 def _resolve_plan_destination(*candidates: str | None) -> str:
     """First structurally valid place wins, with the itinerary's answer first."""
     for candidate in candidates:
@@ -131,6 +161,60 @@ def _existing_itinerary_context(
     return text[:max_chars].rstrip() + ("…" if len(text) > max_chars else "")
 
 
+def _itinerary_constraints_text(
+    *,
+    days: int | None,
+    origin: str,
+    currency_rule_text: str,
+    route_text: str,
+    budget_note: str,
+    stay_style: str,
+    traveler_count: int | None,
+    one_way: bool,
+    overnight_bases: str,
+    overnight_schedule: str = "",
+) -> str:
+    """Compute binding trip constraints once so the prompt does not restate rules."""
+    lines: list[str] = []
+    if days and days > 0:
+        nights = max(days - 1, 0)
+        unit = "night" if nights == 1 else "nights"
+        lines.append(
+            f"- Duration: {days} days / {nights} {unit}. Emit Day 1 through "
+            f"Day {days}, numbered sequentially, and set duration_days to {days}."
+        )
+        if nights > 0:
+            lines.append(
+                f"- Night {nights} is the final night; Day {days} is the departure day "
+                "with no new overnight base."
+            )
+    lines.append(f"- Departure origin: {origin or 'Local or unspecified'}")
+    if route_text:
+        lines.append(f"- Route Constraint: {route_text}")
+    if currency_rule_text:
+        lines.append(f"- Currency Rule: {currency_rule_text}")
+    lines.append(
+        f"- {budget_note}"
+        if budget_note
+        else "- Budget cap: none stated; keep costs realistic for this trip length."
+    )
+    if traveler_count:
+        lines.append(f"- Travelers: {traveler_count}")
+    if stay_style and stay_style != "unspecified":
+        lines.append(f"- Stay style: {stay_style}")
+    lines.append(
+        "- Trip type: One-way (no return journey)."
+        if one_way
+        else "- Trip type: Round trip / return journey unless Transit Context contains a verified one-way itinerary."
+    )
+    if overnight_bases:
+        lines.append(f"- Authoritative Overnight Bases: {overnight_bases}")
+    if overnight_schedule:
+        lines.append("- Overnight Schedule (match each day's evening/overnight to its base):")
+        lines.append(overnight_schedule)
+    return "\n".join(lines)
+
+
 async def plan_itinerary(state: TripState):
     intent = state.get("intent") or {}
     intent_type = intent.get("intent_type", "new_trip")
@@ -187,16 +271,12 @@ async def plan_itinerary(state: TripState):
     else:
         requested_duration = intent.get("duration_days")
 
-        duration_context = ""
         if requested_duration:
             duration_label = f"{requested_duration} Days (User Requested)"
-            duration_context = (
-                f"Use exactly {requested_duration} days. Generate Day 1 through "
-                f"Day {requested_duration}; do not add or remove days."
-            )
+            planned_days = int(requested_duration)
         elif existing_model:
             duration_label = f"{len(existing_model)} Days (Preserved from prior session)"
-            duration_context = f"Maintaining the established {len(existing_model)}-day schedule."
+            planned_days = len(existing_model)
         else:
             raise RuntimeError(
                 f"Itinerary requires a trip duration for '{prompt_destination}'. "
@@ -255,9 +335,6 @@ async def plan_itinerary(state: TripState):
                 "Treat this as a hard ceiling: choose a stay, transit option, and paid activities "
                 "whose reconciled structured budget total stays at or below the cap."
             )
-        if budget_note:
-            refinement_context = f"{refinement_context}\n{budget_note}".strip()
-
         flight_data = state.get("flight_data") or {}
         route_text = route_constraint(
             prompt_destination or state.get("destination", ""),
@@ -266,10 +343,19 @@ async def plan_itinerary(state: TripState):
         )
         hotels_text = state.get("hotels", "") or "Standard accommodations."
         overnight_bases = _overnight_bases_text(state.get("hotel_data"))
-        if overnight_bases:
-            hotels_text = (
-                f"{hotels_text}\n\nAuthoritative Overnight Bases: {overnight_bases}"
-            )
+        overnight_schedule = _overnight_schedule_text(state.get("hotel_data"), planned_days)
+        itinerary_constraints = _itinerary_constraints_text(
+            days=planned_days,
+            origin=origin or str(intent.get("origin") or ""),
+            currency_rule_text=currency_rule(currency),
+            route_text=route_text,
+            budget_note=budget_note,
+            stay_style=str(intent.get("stay_style") or "unspecified"),
+            traveler_count=traveler_count,
+            one_way=bool(intent.get("one_way")),
+            overnight_bases=overnight_bases,
+            overnight_schedule=overnight_schedule,
+        )
 
         try:
             structured_llm = get_structured_llm(
@@ -283,14 +369,13 @@ async def plan_itinerary(state: TripState):
                 query=state.get("query", "") or "Initial plan request.",
                 origin=state.get("origin", "") or "Local or unspecified origin",
                 requested_duration=duration_label,
-                duration_context=duration_context,
                 flights=state.get("flights", "") or "Direct regional transit.",
                 hotels=hotels_text,
                 weather=state.get("weather", "") or "Seasonal climate.",
-                currency_rule=currency_rule(currency),
-                route_constraint=route_text,
+                itinerary_constraints=itinerary_constraints,
                 existing_context=existing_context,
                 refinement_context=refinement_context or "Initial planning.",
+                image_rules=IMAGE_INTENT_RULES,
             )
 
             system_message = SystemMessage(
