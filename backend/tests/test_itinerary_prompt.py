@@ -114,30 +114,30 @@ class DayScheduleValidationTests(unittest.TestCase):
 
 
 class ItineraryPromptIntegrationTests(unittest.TestCase):
-    def _result(self) -> Itinerary:
-        return Itinerary(
-            duration_days=4,
-            summary="A four-day Lisbon plan.",
-            budget_basis="Total for 2",
-            budget_scope="total",
-            stay_choice="Baixa Hotel",
-            budget_items=[
+    def _result(self, **overrides) -> Itinerary:
+        data = {
+            "duration_days": 4,
+            "summary": "A four-day Lisbon plan.",
+            "budget_basis": "Total for 2",
+            "budget_scope": "total",
+            "stay_choice": "Baixa Hotel",
+            "budget_items": [
                 {"category": "transport", "label": "flights", "amount": 900},
                 {"category": "stays", "label": "stays", "amount": 400},
                 {"category": "food", "label": "food", "amount": 300},
             ],
-            recommendations=["Book early."],
-            followup_suggestions=["Where to eat", "Add a day trip", "Change hotel"],
-            days=[
+            "recommendations": ["Book early."],
+            "followup_suggestions": ["Where to eat", "Add a day trip", "Change hotel"],
+            "days": [
                 ItineraryDay(day_number=index, title=f"Day {index}")
                 for index in range(1, 5)
             ],
-        )
+        }
+        data.update(overrides)
+        return Itinerary(**data)
 
-    def test_plan_itinerary_renders_computed_constraints_and_image_rules(self):
-        llm = MagicMock()
-        llm.ainvoke = AsyncMock(return_value=self._result())
-        state = {
+    def _state(self) -> dict:
+        return {
             "destination": "Lisbon",
             "origin": "Boston",
             "query": "Plan a 4-day one-way trip from Boston to Lisbon for 2.",
@@ -166,6 +166,11 @@ class ItineraryPromptIntegrationTests(unittest.TestCase):
             ],
             "weather": "Mild spring days.",
         }
+
+    def test_plan_itinerary_renders_computed_constraints_and_image_rules(self):
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=self._result())
+        state = self._state()
         with patch("src.agents.itinerary.get_structured_llm", return_value=llm):
             result = asyncio.run(plan_itinerary(state))
 
@@ -185,6 +190,41 @@ class ItineraryPromptIntegrationTests(unittest.TestCase):
         self.assertEqual(len(result["itinerary_days"]), 4)
         self.assertEqual(result["plan"]["traveler_count"], 2)
         self.assertTrue(result["plan"]["one_way"])
+
+    def test_plan_itinerary_uses_broad_destination_title_over_route(self):
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(
+            return_value=self._result(
+                destination="Bangkok, Phuket, Koh Lanta, Krabi",
+                destination_title="Thailand",
+            )
+        )
+        state = self._state()
+        state["destination"] = "Bangkok, Phuket, Koh Lanta, Krabi"
+        with patch("src.agents.itinerary.get_structured_llm", return_value=llm):
+            result = asyncio.run(plan_itinerary(state))
+
+        self.assertEqual(result["plan"]["destination_title"], "Thailand")
+        prompt = llm.ainvoke.await_args.args[0][1].content
+        self.assertIn("broad display title in destination_title", prompt)
+
+    def test_plan_itinerary_falls_back_to_route_when_title_missing(self):
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(
+            return_value=self._result(
+                destination="Bangkok, Phuket, Koh Lanta, Krabi",
+                destination_title="",
+            )
+        )
+        state = self._state()
+        state["destination"] = "Bangkok, Phuket, Koh Lanta, Krabi"
+        with patch("src.agents.itinerary.get_structured_llm", return_value=llm):
+            result = asyncio.run(plan_itinerary(state))
+
+        self.assertEqual(
+            result["plan"]["destination_title"],
+            "Bangkok, Phuket, Koh Lanta, Krabi",
+        )
 
     def test_prompt_template_stays_compact_and_shares_image_rules(self):
         self.assertLessEqual(len(ITINERARY_PROMPT), 9000)

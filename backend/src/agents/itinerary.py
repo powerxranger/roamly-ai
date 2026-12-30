@@ -230,6 +230,7 @@ async def plan_itinerary(state: TripState):
     existing_plan = state.get("plan")
     needs_itinerary = intent.get("needs_itinerary", True)
     generated_destination = ""
+    generated_title = ""
     essentials = None
     image_query = None
     image_kind = "none"
@@ -560,6 +561,7 @@ async def plan_itinerary(state: TripState):
             if not essentials and intent_type != "new_trip" and existing_plan:
                 essentials = existing_plan.get("essentials")
             generated_destination = result.destination or ""
+            generated_title = result.destination_title or ""
             image_query = result.image_query
             image_kind = result.image_kind
 
@@ -592,8 +594,13 @@ async def plan_itinerary(state: TripState):
             else:
                 raise RuntimeError(f"Itinerary failed to generate itinerary for '{prompt_destination}': {e}") from e
 
+    existing_title = ""
+    if isinstance(existing_plan, dict) and intent_type != "new_trip":
+        existing_title = str(existing_plan.get("destination_title") or "")
     destination = _resolve_plan_destination(
+        generated_title,
         generated_destination,
+        existing_title,
         routing_destination,
         flight_destination,
     )
