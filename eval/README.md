@@ -61,6 +61,11 @@ In the Verdict Workbench **Agents** tab:
 declarative checks, the 4-task smoke tier, and the travel-plan judge rubric.
 Import it through the Verdict Workbench UI to populate the suite.
 
+`roamly-heldout-suite.json` is a separate 13-task paraphrase suite used as the
+regression check for prompt/schema refactors. Keep it out of prompt-tuning loops:
+run it before and after changing prompts or validators and compare pass rate plus
+the LLM judge scores.
+
 Check types used by the suite:
 
 - `equals` ? dotted path equals value

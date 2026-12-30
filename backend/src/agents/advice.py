@@ -2,7 +2,11 @@
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from src.agents.prompts import ADVICE_PROMPT, NO_DESTINATION_ADVICE_PROMPT
+from src.agents.prompts import (
+    ADVICE_PROMPT,
+    IMAGE_INTENT_RULES,
+    NO_DESTINATION_ADVICE_PROMPT,
+)
 from src.clients.llm import get_llm, get_structured_llm
 from src.config.settings import LLM_MAX_TOKENS_ADVICE
 from src.graph.state import TripState
@@ -108,6 +112,7 @@ async def answer_question(state: TripState) -> dict:
         itinerary_context=itinerary_context,
         query=query,
         search_context=search_context,
+        image_rules=IMAGE_INTENT_RULES,
     )
 
     try:

@@ -2,7 +2,7 @@
 
 import unittest
 
-from src.agents.prompts import FLIGHTS_PROMPT, HOTELS_PROMPT, ITINERARY_PROMPT
+from src.agents.prompts import FLIGHTS_PROMPT, HOTELS_PROMPT
 from src.models.trip import TransitInfo
 
 
@@ -24,16 +24,6 @@ class DayTripAndTransferPromptTests(unittest.TestCase):
         self.assertIn("2b. mode_summary:", FLIGHTS_PROMPT)
         self.assertIn("Flight + Ground Transfer", FLIGHTS_PROMPT)
         self.assertIn("mode_summary", TransitInfo.model_fields)
-
-    def test_itinerary_prompt_requires_daytrip_timing_and_consistent_tips(self):
-        self.assertIn("name the airport transfer from the city back to the airport", ITINERARY_PROMPT)
-        self.assertIn("state the return-flight timing with enough buffer after the excursion", ITINERARY_PROMPT)
-        self.assertIn("if no suitably late flight exists, say an extra night is needed", ITINERARY_PROMPT)
-        self.assertIn("Keep every tip consistent with the current itinerary", ITINERARY_PROMPT)
-        self.assertIn(
-            "never mention a sight, ticket, or reservation that is not in the day plan",
-            ITINERARY_PROMPT,
-        )
 
     def test_hotels_prompt_does_not_force_luxury_without_budget_or_style(self):
         self.assertIn(

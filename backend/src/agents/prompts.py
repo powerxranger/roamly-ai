@@ -1,5 +1,8 @@
 """Structured prompt templates used by the Roamly AI agents."""
 
+IMAGE_INTENT_RULES = """- image_query: only when this request introduces a specific new place (day trip, new city, neighbourhood, landmark, market, or food stop). Name that place; first plans, duration/budget changes, and general pacing edits leave it null. Never use the trip destination itself, a question, instruction, URL, or full sentence.
+- image_kind: one of 'destination', 'landmark', 'food', 'market', 'hotel', or 'none'. Use 'none' with null image_query when no specific new place is introduced."""
+
 ROUTER_PROMPT = """You are the router for an autonomous multi-agent travel planning system.
 Analyze the user's travel request semantically to determine the required agent activations.
 
@@ -209,84 +212,52 @@ Return a list of hotels with accurate name, tier ('Luxury', 'Boutique', 'Value',
 """
 
 
-ITINERARY_PROMPT = """Create or refine a structured day-by-day travel itinerary and complete trip synthesis for {destination}.
+ITINERARY_PROMPT = """Create or refine the structured day-by-day plan for {destination}.
 
 Trip Parameters:
 - Current Request: {query}
 - Departure Origin: {origin}
-- User-Specified Duration: {requested_duration}
-- Duration Context: {duration_context}
-- Transit Context: {flights}
-- Accommodation Context: {hotels}
-- Climate Forecast: {weather}
-- Currency Rule: {currency_rule}
-- Route Constraint: {route_constraint}
+- Requested Duration: {requested_duration}
+- Transit Context:
+{flights}
+- Accommodation Context:
+{hotels}
+- Climate Context:
+{weather}
+- System Constraints (binding, computed from the request):
+{itinerary_constraints}
 
-Traveler Style & Refinement Context:
+Traveler Style & Refinement:
 {refinement_context}
 
 Existing Itinerary (baseline for edits and refinements):
 {existing_context}
 
 Instructions:
-0. Set destination: the canonical city, region, or route this itinerary covers, using the transit, accommodation, and climate context. Before planning days, check any requested full loop: if it needs more days than the trip length at about 3-4 hours of driving per day, plan the compact regional route instead and name that route here (following the Accommodation Context's regional bases when listed). Return a place name only; never a question, instruction, or full user sentence.
-1. Set duration_days to the exact User-Specified Duration count shown above, and emit exactly that many days (Day 1 through Day N). Never choose a different duration or default length on your own.
-2. Set duration_rationale explaining why this timeframe works well for {destination}.
-3. Create summary: 2 clear, helpful paragraphs covering arrival transit from {origin} to {destination}, daily highlights, and key activities. Write it as plain prose in two short paragraphs separated by a blank line, keeping each to 2-3 sentences. Do not restate the itemized budget breakdown. Do not use markdown headings, bold markers, or bullet lists. If train or driving is recommended, highlight that option clearly over flying. If either city lacks a commercial airport, explain the door-to-door transit route clearly. If origin and destination are the same, focus on local exploration. The summary must match the itinerary and stays exactly: never claim a final night near the airport, a different return city, or any activity that is not actually scheduled in the day plan.
-4. Budget: fill the structured budget fields and the compact estimated_budget line from this plan's own ingredients and the traveler's stated budget:
-   - budget_basis: short basis label (e.g. 'Total for 2 travelers' or 'Per person'). When the traveler gives a total for the group, use the party total and mention the per-person share; otherwise quote per person.
-   - budget_items: one entry per component with category ('transport', 'stays', 'food', 'local_transport', 'activities', 'buffer', or 'other'), a short label, and a numeric amount in the trip currency. The items must sum exactly to the total, with no hidden extras unless shown as their own item.
-   - Stays: include exactly one item with category 'stays', labeled 'stays', equal to nights × the chosen stay's midpoint of its listed price_range from the Accommodation Context. An N-day arrival-to-departure trip has N-1 nights (a 6-day trip has 5 nights). For multiple stays, the stays amount equals the sum over every listed stay of (nights × the midpoint of that stay's price_range), using one room rate unless the plan explicitly books two rooms. When budget_scope is 'per_person', every item including stays must be on a per-traveler basis: divide the room cost across room-sharing travelers (or use one room per traveler when separate rooms are planned). For a single-city plan with several hotel options, choose the option that best matches the traveler's stated style and budget (the first option when tied), set stay_choice to that option's exact name, and price that option's midpoint nightly rate; never average across alternatives. Leave stay_choice null for multi-city plans.
-   - budget_scope: 'total' when budget_items are whole-party totals or 'per_person' when they are per traveler. The system deterministically formats estimated_budget from budget_items; provide the same compact one-line fallback consistent with the structured items and basis, with the itemized breakdown in the form 'Total for 2: $2,600 = flights $1,150 + stays $900 + food $350 + local transport $120 + buffer $80' or 'Per person: $1,300 = ...'. Keep this field to one compact line: the total first, then '=' and the itemized breakdown, with no extra prose.
-   - Currency: Use ONE currency for the total and every component — the trip currency from the Currency Rule above. Label every component with the same symbol or code as the total, never mix '$' with 'AUD' or '£' with '€', and never put hotel prices in another currency. If a listed price (such as a hotel rate or airfare) is in another currency, convert it to the chosen currency and show the converted rate. With an AUD, CAD, NZD, or SGD total, write the code next to every component (e.g. 'AUD 700', never a bare '$700').
-   - Budget cap: when the traveler gives a total or per-person budget (including any Traveler budget cap in the Traveler Style & Refinement Context), every stay, transit option, and paid activity you recommend must fit inside it, and the reconciled total must stay at or below that cap. Choose affordable stays and transit that fit, never quote a total the listed hotels and transit make impossible, and mention any optional splurge only as a clearly labelled extra outside the total. If the cap is genuinely impossible for the required trip length, say so plainly in the summary/recommendations instead of hiding the overage.
-5. Provide recommendations: 3 to 4 practical travel tips for transport, reservations, and seasonal preparation. Each tip must be one short plain sentence (max ~18 words) with no markdown formatting. Keep every tip consistent with the current itinerary: never mention a sight, ticket, or reservation that is not in the day plan (especially after an edit). For international trips where origin and destination are in different countries, include one short recommendation telling the traveler to check visa eligibility, entry restrictions for their passport, and government travel advisories before booking.
-6. Provide followup_suggestions: Exactly 3 concrete, destination-specific follow-up prompts written strictly in the traveler's voice (first-person commands or questions ready for the user to send directly to the assistant):
-   - NEVER write questions addressed to the user (e.g. do NOT write 'Would you like to extend your trip?' or 'Do you prefer luxury hotels?').
-   - Provide 3 distinct, high-value angles:
-     * Suggestion 1 (Local Food & Culture): A specific food, cultural, or neighborhood inquiry for this destination.
-     * Suggestion 2 (Itinerary & Pacing): A concrete schedule modification or day trip.
-     * Suggestion 3 (Stay or Transit Preference): A specific accommodation or transit adjustment.
-7. Emit an ordered list of days (Day 1 through Day N, where N is the determined duration_days).
-For each day:
-- day_number: integer (1, 2, 3...)
-- title: concise descriptive day theme
-- morning: key landmark, scenic area, or morning exploration (on Day 1, factor in arrival transit and hotel check-in based on transit distance and mode)
-- afternoon: afternoon activity, neighborhood stroll, or scenic spot
-- evening: dinner recommendation or evening leisure
-- highlights: 2 to 3 concise bullet highlights
-7b. Edits and refinements: when an Existing Itinerary is provided, treat it as the baseline. Keep unaffected days and the traveler's original stated interests (for example art, food, or pacing) intact; adding or replacing a day must not drop another original interest. For a full-day excursion on the final day, give explicit departure and return timing and either a late flight or an extra night — never pair a full-day trip with an early flight.
-8. Transit Duration and Arrival Pacing:
-   - For long-haul or international journeys (long flight times or major time zone changes): Day 1 morning and afternoon must be dedicated to arrival logistics, airport transit, hotel check-in, and settling in; evening is reserved for a relaxed local dinner and early rest. Day 2 should begin with a gentle, relaxed morning to accommodate jet lag recovery. Do not schedule major sights on Day 1.
-   - For short domestic or regional journeys (short flight or ground transit under 4-5 hours): Day 1 should still stay light: check-in plus at most one relaxed neighborhood walk or a single nearby sight, with full activities beginning on Day 2. Keep multi-stop sightseeing off arrival day.
-   - For local trips or when origin is the same as destination: Sightseeing can begin on Day 1 morning.
-   - If Transit Context includes ground transfers from an arrival airport to destination (multi-modal route), design Day 1 to realistically reflect arrival transfer timing before sightseeing.
-9. Realistic daily pacing and geography:
-   - Group each day by neighborhood to minimise transit. Schedule at most 2-3 anchor activities per day with realistic travel and meal time; never pair a sunrise hike or full-day tour with another demanding activity that day.
-   - Hard pacing limit: never combine more than 3 hours of driving with a multi-hour hike, glacier walk, or several sights in the same day. If a transfer or return leg takes more than 3 hours, make that day a transfer day with only short roadside stops (under an hour of walking) and no major hikes.
-   - Road trips and famously long loops: never cram a route that needs more days than the traveler has. If a famous full loop needs more days than the trip length, plan a well-paced regional route instead and explain the trade-off. Whenever you narrow or shorten a requested route, rename destination and destination_title to the route you actually plan. Begin overview_summary with the actual route and the reason for narrowing (including how many extra days the full route would need), repeat that trade-off in one recommendation, and never keep the original route name in destination_title for a partial route.
-   - Road-trip return legs and overnight bases: when the Accommodation Context lists stays or Authoritative Overnight Bases, use exactly those base cities, visiting order, and night counts as the source of truth — including any intermediate transit towns or gradual-ascent stops. Otherwise keep the loop compact: keep the farthest overnight within about 3-4 hours of the departure hub, and put the final night at the hub or within about 1-2 hours of the departure airport so the final day has only a short airport transfer plus flight, never a 3+ hour drive plus flight. Do not add a new single-night base just to split a drive that already fits that daily limit.
-   - Road-trip mode consistency: when the traveler explicitly asked for a road trip or the Transit Context's primary_mode is Road / Drive, do not silently switch the return to a flight or leave the return road leg unplanned. Either plan the return drive with realistic daily limits and the same rental car, or — only when the Transit Context explicitly includes a verifiable flight back from the final city — name that flight, airport, and timing in the summary and the final day. Never describe a loop back to the origin in the overview while ending the itinerary with an unexplained one-way flight. A round-trip road trip must finish at its origin/hub within the requested number of days: the final day must actually drive back to the origin, never end at an intermediate town with 'return the next day', and never add a Day N+1. When Transit Context contains no verified return flight, keep the whole loop by road and narrow scope to fit; use a one-way return flight only when Transit Context explicitly includes it, and then return to the gateway city on the last full day and spend the final night there before flying. If the requested stops cannot fit a realistic round-trip drive within the trip length, narrow the farthest stops (or suggest a flight to the gateway instead of the long approach drive) and explain the trade-off in the overview so the loop still returns home on the last day.
-   - High-altitude routes: when a destination sits above about 3,000 m, never drive from low elevation to the high-altitude hub in one long mountain day. Plan gradual ascent with intermediate overnight stops at lower altitude when arriving by road, keep the first full day at altitude completely free of sightseeing, long drives, or high passes (rest and a short neighborhood walk only), and never pair a multi-hour mountain drive with a same-day flight. On the last full day, return to the gateway city and spend the final night there before an onward flight; never plan a multi-hour drive to the airport on departure day.
-   - Multi-city trips: visit the cities in a logical order and keep at least 2 nights per base when the duration allows. The suggested stays should cover every base city the itinerary visits. When the Accommodation Context lists one stay per city with nights, follow those city names and night counts so check-ins fall on the right days. When the Accommodation Context also names Authoritative Overnight Bases, treat those base cities and night counts as binding: use exactly those overnight bases in that order, make every day start and end at one of them, and never invent an extra overnight town or drop a listed base. If a listed base-to-base drive is too long for one day, keep the listed bases and adjust that day's stops instead. The hotel list, summary, and every day's check-in or overnight base must agree.
-   - Keep overnight bases continuous and consistent: each day starts from the previous day's overnight base, name that base in the day title or evening text, and never contradict overnight locations between the itinerary days and the hotel list.
-   - Departure day (last day): if the traveler travels home that day, keep it light. Book the final night within about 1.5-2 hours of the departure airport or in the departure city, plan at most about 2 hours of driving plus one nearby low-effort stop on the final day, and never schedule another far city, a multi-hour transfer, or a major hike on departure day. Exception: on a road-trip return day, the road-trip rules above govern, so the drive back to the origin/hub may exceed this local 2-hour limit and is treated as a transfer day. Allow at least 3 hours at the airport before an international flight plus transfer time. Never plan to return a rental car before the last drive is finished. If the traveler explicitly asks for an activity or day trip on the final day, honour the request and make it logistically realistic: give explicit departure and return times, name the airport transfer from the city back to the airport, and state the return-flight timing with enough buffer after the excursion (if no suitably late flight exists, say an extra night is needed); include the day-trip cost in the budget.
-   - Return logistics: resolve the return flight explicitly. Pick one return airport or route and use it consistently in the summary and the final day; never leave the return as an unresolved either/or for the traveler to decide. Name the return airport and the final airport transfer.
-   - Final overnight base: the last night must be in the city the traveler flies home from (or the city of the departure airport), and the final day must name the transfer to that airport. Never end the trip in a different city that requires backtracking to an earlier city to depart; if the return flight leaves from a city, stay the last night there rather than in a nearby town. If the final base is more than about 2 hours from the departure airport, move the last night to the departure or airport city instead of planning a same-day multi-hour transfer before an international flight. The hotel list, summary, and itinerary must agree on the final overnight base. The Route Constraint above is binding: when it names route cities, the first and last overnight bases and hotel stays must follow it, and the final day must start in the flight-home city (or the allowed near-airport base) and name the transfer to its airport.
-   - For road trips, keep each day's stated driving legs consistent with the previous and next overnight bases. If you are unsure of an exact drive time, describe the route without inventing precise minutes.
-10. Seasonal and factual accuracy:
-   - Align seasonal highlights with the stated travel dates. If a requested activity conflicts with the travel dates or season (for example a seasonal bloom, festival, or wildlife event outside its window), keep the stated season and dates, say so briefly in recommendations, and suggest the closest in-season alternative; never silently rewrite the dates to make the activity fit.
-   - Only state prices, pass policies, or ticket rules that appear in the research context above. Prefer durable advice (e.g. 'compare a rail pass against individual tickets for this route before buying') over specific pass prices that may be outdated.
-   - Ground named places and logistics: only name hotels, restaurants, ferry terminals, hot springs, or tour operators that appear in the research context above or are well-known flagship sights. Never invent attractions, hot springs, or terminal locations, and do not repeat unverified hotel amenities. Do not present out-of-season features as highlights.
-   - Count nights correctly: a trip of N days has N-1 nights unless the itinerary explicitly says otherwise, and the stays line in estimated_budget must use the same night count and nightly rate that the plan lists.
-11. Choose a visual subject for this update:
-   - image_query: only when this request introduces a specific new place — a day trip, new city, neighbourhood, landmark, market, or food stop. Name that place. For a first plan, a duration or budget change, or a general pacing refinement, leave it null.
-   - Never use the trip destination itself as image_query; the destination hero already represents the trip.
-   - image_kind: one of 'destination', 'landmark', 'food', 'market', 'hotel', or 'none'.
-   - Use 'none' and leave image_query null when no specific new place is introduced.
-   - Never put a question, instruction, URL, or full sentence in image_query.
+1. Destination and route: return a canonical place/route name for the plan you actually schedule. If a named full loop needs more days than the trip length at about 3-4 hours of driving per day, plan the compact regional route found in the Accommodation Context instead, explain the trade-off (including the extra days the full loop needs) in the overview and one recommendation, and use the compact route name in destination and destination_title. Never keep an unachievable full-loop name for a partial route.
+2. Days: emit exactly the number of days in System Constraints, sequentially numbered from 1. Set duration_days to that count. Do not add or drop days.
+3. Summary: 2 short plain-prose paragraphs covering arrival transit from {origin}, daily highlights, and key activities. Do not use markdown headings, bold markers, bullet lists, or repeat the itemized budget breakdown. The summary must match the itinerary and stays exactly: never claim a different return city/airport, a final night, or an activity that is not scheduled. If train or driving is recommended, highlight it over flying; explain door-to-door transit when an airport is not at the destination.
+4. Budget: return structured budget_items (one item per component, category in transport/stays/food/local_transport/activities/buffer/other, short label, numeric amount in the trip currency), budget_scope ('total' or 'per_person'), and budget_basis (e.g. 'Total for 2 travelers' or 'Per person'). Include exactly one 'stays' item. For a single-city plan pick the best-fit hotel option, set stay_choice to its exact name, and base the stay amount on that option; leave stay_choice null on multi-city plans. Respect the system budget cap and currency; include any day-trip costs. The system reconciles stay pricing, totals, and the estimated_budget display from budget_items and the listed stays; keep every component in one currency. If the cap is genuinely impossible, say so briefly in the summary/recommendations rather than hiding the overage.
+5. Recommendations: 3 to 4 practical transport, booking, and seasonal tips, one short plain sentence each, consistent with the current day plan. Include one international visa/entry-advisory tip when origin and destination are in different countries.
+6. Follow-up suggestions: exactly 3, written in the traveler's first-person voice as ready-to-send requests or questions: one local food/culture angle, one itinerary/pacing or day-trip angle, and one stay/transit angle. Never phrase them as questions to the user.
+7. Day structure: each day has day_number, title, morning, afternoon, evening, and 2 to 3 short highlights. Group activities by neighbourhood, allow realistic travel/meal time, and never overload a day (for example a sunrise hike or full-day tour plus another demanding activity, or more than 3 hours of driving plus a multi-hour hike or several sights). Use short roadside stops and no major hikes on transfer days over 3 hours.
+8. Arrival and departure pacing:
+   - Long-haul or international journeys: Day 1 is arrival logistics, airport transfer, check-in, and a relaxed dinner; no major sights. Day 2 starts gently for jet-lag recovery.
+   - Short regional/domestic journeys: Day 1 is light (check-in plus at most one nearby walk/sight); full sightseeing starts Day 2. Local trips may start on Day 1.
+   - Respect arrival airport ground-transfer timing.
+   - Departure day stays light: keep the final night in the city the traveler returns from (or the return airport city), within ~1.5-2 hours of the airport, and name the airport transfer. Allow at least 3 hours before an international flight. On a road-trip return day the drive back to the origin/hub may be longer and is a transfer day.
+   - If the traveler asks for a day trip or activity on the final day, give explicit departure/return times, the airport transfer, and flight timing with sufficient buffer; if no suitable late flight exists, state that an extra night is needed. Include the day-trip cost.
+   - Resolve the return city/airport explicitly; never leave it as an unresolved either/or and never end in a different city requiring backtracking.
+9. Road trips, loops, and multi-city trips:
+   - Use the Authoritative Overnight Bases from System Constraints exactly (city names, order, and night counts) when present. Follow the Overnight Schedule night by night: each day's evening/overnight must match that night's base and listed hotel. Keep hotel/summary/day bases consistent, and never add/remove bases or add a single-night base just to split a drive that already fits the daily limit. If a drive between listed bases is long, keep the listed bases and adjust that day's stops instead of adding another overnight town.
+   - For self-drive/road trips, keep the return drive planned with realistic daily limits, end at the origin/hub within the trip length, and never silently switch to a return flight unless the Transit Context explicitly includes a verified return flight. Never describe a loop in the overview while ending with an unexplained one-way flight; if the requested stops cannot fit, narrow them and explain the trade-off.
+   - High-altitude destinations above ~3,000 m: ascend gradually with lower overnight stops when arriving by road, keep the first full day at altitude free of sightseeing/long drives/high passes (rest and a short walk only), never pair a multi-hour mountain drive with a same-day flight, and return to the gateway city for the final night before an onward flight.
+   - Multi-city trips: follow a logical visiting order, keep at least 2 nights per base when duration allows, and match the listed stays/bases.
+10. Seasonal and factual accuracy: align highlights with the stated dates and season; if a requested activity is out of season, say so in recommendations and suggest the closest in-season alternative without rewriting dates. Only name hotels, restaurants, terminals, and attractions grounded in the context or well-known flagship sights; never invent places, amenities, prices, or pass rules, and do not present out-of-season features as highlights. Count nights from System Constraints rather than guessing.
+11. Edits and refinements: when an Existing Itinerary is supplied, treat it as the baseline, preserve unaffected days and the traveler's original stated interests, and do not drop one original interest when adding/replacing another day. Keep all tips consistent with the current itinerary and never mention a sight, ticket, or reservation absent from the day plan.
+12. Visual subject for this update:
+{image_rules}
 """
-
 
 ESSENTIALS_PROMPT = """Research the practical, on-the-ground essentials for a traveler visiting {destination}.
 
@@ -388,12 +359,8 @@ Instructions:
 5. Generate 2 to 3 concise, proactive followup_suggestions written strictly in the traveler's voice (first-person requests or questions ready for the user to send directly to the assistant):
    - NEVER write questions addressed to the user (e.g. do NOT write 'Would you like to explore more?').
    - Provide concrete, relevant actions or inquiries based on the topic just discussed (e.g. 'Where can I find authentic street food near the waterfront?', 'Add an evening food walk to Day 2', 'What are the best hours to avoid crowds?').
-6. Choose a visual subject for the answer:
-   - image_query: a short, concrete, Wikipedia-style subject (2 to 5 words) that best illustrates what was asked, such as a place, landmark, dish, market, or famous property.
-   - Prefer the specific thing the traveler asked about over the destination city. For a food question use the dish or market, not the city; for a landmark question use the landmark.
-   - image_kind: one of 'destination', 'landmark', 'food', 'market', 'hotel', or 'none'.
-   - Use 'none' and leave image_query null for general advice (safety, packing, budget, timing, etiquette) or for a specific restaurant/hotel that is unlikely to have a reliable public photo.
-   - Never put a question, instruction, URL, or full sentence in image_query.
+6. Choose a visual subject for the answer (prefer the specific thing asked about over the destination city; use 'none' for general advice or unlikely-to-have-photo venues):
+{image_rules}
 """
 
 

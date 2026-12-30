@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from src.agents.flights import find_flights
 from src.agents.hotels import find_hotels
 from src.agents.itinerary import plan_itinerary
-from src.agents.prompts import FLIGHTS_PROMPT, HOTELS_PROMPT, ITINERARY_PROMPT, ROUTER_PROMPT
+from src.agents.prompts import FLIGHTS_PROMPT, HOTELS_PROMPT, ROUTER_PROMPT
 from src.models.trip import (
     Hotel,
     HotelList,
@@ -120,8 +120,6 @@ class RouteConstraintTests(unittest.TestCase):
         self.assertIn("Include the return airport too", FLIGHTS_PROMPT)
         self.assertIn("Route Constraint: {route_constraint}", HOTELS_PROMPT)
         self.assertIn("make the first and last bases satisfy the route constraint above", HOTELS_PROMPT)
-        self.assertIn("Route Constraint: {route_constraint}", ITINERARY_PROMPT)
-        self.assertIn("The Route Constraint above is binding", ITINERARY_PROMPT)
 
 
 class HotelAlignmentTests(unittest.TestCase):
