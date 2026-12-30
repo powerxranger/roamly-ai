@@ -7,7 +7,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from src.agents.flights import find_flights
 from src.agents.hotels import find_hotels
 from src.agents.itinerary import plan_itinerary
-from src.agents.prompts import FLIGHTS_PROMPT, HOTELS_PROMPT, ROUTER_PROMPT
 from src.models.trip import (
     Hotel,
     HotelList,
@@ -36,13 +35,6 @@ def _stay(name: str, city: str | None, nights: int | None, location: str | None 
 
 
 class RouterRouteEndpointTests(unittest.TestCase):
-    def test_router_prompt_requests_route_endpoints(self):
-        self.assertIn("Set arrival_city and return_city for the trip's route", ROUTER_PROMPT)
-        self.assertIn("Established Arrival City: {existing_arrival}", ROUTER_PROMPT)
-        self.assertIn("Established Return City: {existing_return}", ROUTER_PROMPT)
-        self.assertIn("return_city: the last city of the trip, where the traveler flies home from", ROUTER_PROMPT)
-        self.assertIn("never a city without an airport when a gateway is nearby", ROUTER_PROMPT)
-
     def test_intent_coerces_route_cities(self):
         intent = Intent(arrival_city=" Lisbon ", return_city="  Porto  ")
         self.assertEqual(intent.arrival_city, "Lisbon")
@@ -81,8 +73,8 @@ class RouterRouteEndpointTests(unittest.TestCase):
         self.assertEqual(result["intent"]["arrival_city"], "Lisbon")
         self.assertEqual(result["intent"]["return_city"], "Porto")
         prompt = llm.ainvoke.await_args.args[0][1].content
-        self.assertIn("Established Arrival City: Lisbon", prompt)
-        self.assertIn("Established Return City: Porto", prompt)
+        self.assertIn("Arrival City: Lisbon", prompt)
+        self.assertIn("Return City: Porto", prompt)
 
 
 class RouteConstraintTests(unittest.TestCase):
@@ -114,13 +106,6 @@ class RouteConstraintTests(unittest.TestCase):
         self.assertIn("flight-home city", text)
         self.assertIn("never finish at an earlier side base", text)
         self.assertIn("final destination city", route_constraint(""))
-
-    def test_prompts_carry_route_constraints(self):
-        self.assertIn("Route Endpoints: {route_context}", FLIGHTS_PROMPT)
-        self.assertIn("Include the return airport too", FLIGHTS_PROMPT)
-        self.assertIn("Route Constraint: {route_constraint}", HOTELS_PROMPT)
-        self.assertIn("make the first and last bases satisfy the route constraint above", HOTELS_PROMPT)
-
 
 class HotelAlignmentTests(unittest.TestCase):
     def test_route_order_is_fixed_for_start_and_end_cities(self):

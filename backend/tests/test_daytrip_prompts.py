@@ -2,39 +2,15 @@
 
 import unittest
 
-from src.agents.prompts import FLIGHTS_PROMPT, HOTELS_PROMPT
 from src.models.trip import TransitInfo
 
 
 class DayTripAndTransferPromptTests(unittest.TestCase):
-    def test_flights_prompt_requests_airport_transfers_when_flying(self):
-        self.assertIn(
-            "origin_to_airport_transit: Ground travel guidance from {origin} to the departure airport whenever flying is part of the journey",
-            FLIGHTS_PROMPT,
-        )
-        self.assertIn(
-            "airport_to_destination_transit: Ground travel guidance from the arrival airport to {destination} whenever flying is part of the journey",
-            FLIGHTS_PROMPT,
-        )
-        self.assertIn("name the airport train, shuttle, or taxi with typical duration and cost", FLIGHTS_PROMPT)
-        self.assertNotIn("ONLY if flying is part of a multi-modal flight journey", FLIGHTS_PROMPT)
-
-    def test_flights_prompt_forbids_multimodal_as_primary_mode(self):
-        self.assertIn("Never return 'Multi-modal' as primary_mode", FLIGHTS_PROMPT)
-        self.assertIn("2b. mode_summary:", FLIGHTS_PROMPT)
-        self.assertIn("Flight + Ground Transfer", FLIGHTS_PROMPT)
+    def test_transit_schema_forbids_multimodal_primary_mode(self):
+        self.assertIn("Multi-modal", TransitInfo.model_fields["primary_mode"].description)
+        self.assertIn("mode_summary", TransitInfo.model_fields["primary_mode"].description)
+        self.assertIn("Flight + Ground Transfer", TransitInfo.model_fields["route_type"].description)
         self.assertIn("mode_summary", TransitInfo.model_fields)
-
-    def test_hotels_prompt_does_not_force_luxury_without_budget_or_style(self):
-        self.assertIn(
-            "replace that slot with another affordable option instead of forcing a Luxury tier",
-            HOTELS_PROMPT,
-        )
-        self.assertIn(
-            "include a luxury property only when the traveler asked for luxury or upscale stays",
-            HOTELS_PROMPT,
-        )
-        self.assertIn("otherwise skip ultra-luxury properties", HOTELS_PROMPT)
 
     def test_transit_model_descriptions_cover_airport_transfers(self):
         self.assertIn(

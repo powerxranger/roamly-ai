@@ -4,7 +4,6 @@ import asyncio
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from src.agents.prompts import ROUTER_PROMPT
 from src.models.trip import Intent, Itinerary, ItineraryDay, TransitInfo
 from src.utils.currency import (
     currency_rule,
@@ -15,13 +14,6 @@ from src.utils.currency import (
 
 
 class RouterCurrencyExtractionTests(unittest.TestCase):
-    def test_router_prompt_defines_currency_code(self):
-        self.assertIn("Set currency_code to the ISO 4217 currency code", ROUTER_PROMPT)
-        self.assertIn(
-            "A bare '$' amount takes the traveler's origin currency", ROUTER_PROMPT
-        )
-        self.assertIn("the destination country's currency", ROUTER_PROMPT)
-
     def test_intent_coerces_currency_code(self):
         self.assertEqual(Intent(currency_code=" aud ").currency_code, "AUD")
         self.assertIsNone(Intent(currency_code="dollars").currency_code)

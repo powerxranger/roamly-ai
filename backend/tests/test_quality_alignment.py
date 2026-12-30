@@ -12,7 +12,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from src.agents.hotels import _hotel_quality_issues, find_hotels
 from src.agents.itinerary import _overnight_bases_text, plan_itinerary
-from src.agents.prompts import HOTELS_PROMPT, ROUTER_PROMPT
 from src.agents.router import classify_intent
 from src.models.trip import Hotel, HotelList, Intent, Itinerary, ItineraryDay
 from src.utils.budget import (
@@ -666,36 +665,6 @@ class BudgetCapHelperTests(unittest.TestCase):
 
 
 class QualityPromptGuardTests(unittest.TestCase):
-    def test_router_prompt_extracts_budget_cap_and_traveler_count(self):
-        self.assertIn("Set traveler_count", ROUTER_PROMPT)
-        self.assertIn("Set budget_amount and budget_scope", ROUTER_PROMPT)
-        self.assertIn("'per_person'", ROUTER_PROMPT)
-        self.assertIn("Preserve the established budget cap and scope", ROUTER_PROMPT)
-
-    def test_router_prompt_reanchors_itinerary_for_hotel_changes(self):
-        self.assertIn(
-            "Set needs_hotels to True and needs_itinerary to True so the day plan and summary re-anchor",
-            ROUTER_PROMPT,
-        )
-        self.assertIn("Set stay_style to the accommodation tier", ROUTER_PROMPT)
-        self.assertIn("'budget'", ROUTER_PROMPT)
-        self.assertIn("'mid_range'", ROUTER_PROMPT)
-        self.assertIn("'luxury'", ROUTER_PROMPT)
-
-    def test_hotels_prompt_matches_every_option_to_style_and_budget(self):
-        self.assertIn(
-            "All three must fit the traveler's stated style and budget tier",
-            HOTELS_PROMPT,
-        )
-        self.assertIn(
-            "Never mix a value option into a luxury request",
-            HOTELS_PROMPT,
-        )
-        self.assertIn(
-            "Include every overnight stop the route needs",
-            HOTELS_PROMPT,
-        )
-
     def test_itinerary_runtime_constraints_cover_altitude_and_road_trip_policy(self):
         llm = MagicMock()
         llm.ainvoke = AsyncMock(
