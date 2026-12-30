@@ -818,6 +818,10 @@ class TripPlan(BaseModel):
         default_factory=list,
         description="Reconciled itemized budget components in the trip currency.",
     )
+    budget_notes: Optional[list[str]] = Field(
+        default_factory=list,
+        description="Plain-language arithmetic behind the reconciled budget lines (nights x nightly rate, travelers x per-person fare) so each total can be checked at a glance.",
+    )
     overview_summary: str = Field(..., description="Trip overview summary")
     flights: TransitInfo = Field(default_factory=TransitInfo, description="Multi-modal transit plan across air, rail, and road")
     hotels: Optional[list[Hotel]] = Field(default_factory=list)
@@ -830,7 +834,7 @@ class TripPlan(BaseModel):
         description="Destination know-how: phrases, etiquette, souvenirs, cash, and grounded emergency contacts",
     )
 
-    @field_validator("hotels", "itinerary_days", "recommendations", "followup_suggestions", "budget_items", mode="before")
+    @field_validator("hotels", "itinerary_days", "recommendations", "followup_suggestions", "budget_items", "budget_notes", mode="before")
     @classmethod
     def coerce_trip_plan_lists(cls, v):
         return [] if v is None else v

@@ -84,6 +84,7 @@ export interface TravelPlanPayload {
   one_way?: boolean | null;
   stay_choice?: string;
   budget_items?: BudgetItemPayload[];
+  budget_notes?: string[];
   overview_summary: string;
   flights: {
     origin?: string;
@@ -390,6 +391,7 @@ export interface ParsedTripPlan {
   oneWay?: boolean;
   stayChoice?: string;
   budgetItems: ParsedBudgetItem[];
+  budgetNotes?: string[];
   overviewSummary: string;
   flights: ParsedFlightInfo;
   hotels: ParsedHotelItem[];
