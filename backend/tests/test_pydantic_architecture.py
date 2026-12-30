@@ -732,6 +732,8 @@ class TestPydanticArchitecture(unittest.TestCase):
             "daily_forecast": [
                 {"date": "2026-11-12", "day": "Thursday", "temp_max": 21.0, "temp_min": 14.0, "weather": "Sunny", "humidity": 48, "rain_probability": 0},
                 {"date": "2026-11-13", "day": "Friday", "temp_max": 19.0, "temp_min": 13.0, "weather": "Partly cloudy", "humidity": 55, "rain_probability": 10},
+                {"date": "2026-11-14", "day": "Saturday", "temp_max": 18.0, "temp_min": 12.0, "weather": "Cloudy", "humidity": 60, "rain_probability": 20},
+                {"date": "2026-11-15", "day": "Sunday", "temp_max": 17.0, "temp_min": 11.0, "weather": "Light rain", "humidity": 65, "rain_probability": 40},
             ],
         }
 

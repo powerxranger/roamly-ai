@@ -150,8 +150,9 @@ class WeatherStructuredWindowTests(unittest.TestCase):
         self.assertIsNone(_iso_date("not-a-date"))
         self.assertIsNone(_iso_date(None))
         forecast = ["2026-04-10", "2026-04-11", "2026-04-12"]
-        self.assertTrue(_forecast_covers_window("2026-04-11", "2026-04-13", forecast))
-        self.assertTrue(_forecast_covers_window("2026-04-09", "2026-04-10", forecast))
+        self.assertTrue(_forecast_covers_window("2026-04-10", "2026-04-12", forecast))
+        self.assertFalse(_forecast_covers_window("2026-04-11", "2026-04-13", forecast))
+        self.assertFalse(_forecast_covers_window("2026-04-09", "2026-04-10", forecast))
         self.assertFalse(_forecast_covers_window("2026-05-01", "2026-05-05", forecast))
         self.assertFalse(_forecast_covers_window("2026-04-11", "2026-04-12", []))
 
@@ -179,7 +180,21 @@ class WeatherStructuredWindowTests(unittest.TestCase):
                     "temp_max": 20,
                     "temp_min": 11,
                     "weather": "Sunny",
-                }
+                },
+                {
+                    "date": "2026-04-11",
+                    "day": "Saturday",
+                    "temp_max": 21,
+                    "temp_min": 12,
+                    "weather": "Sunny",
+                },
+                {
+                    "date": "2026-04-12",
+                    "day": "Sunday",
+                    "temp_max": 19,
+                    "temp_min": 10,
+                    "weather": "Cloudy",
+                },
             ]
         }
         llm = MagicMock()
@@ -205,6 +220,57 @@ class WeatherStructuredWindowTests(unittest.TestCase):
 
         seasonal_search.assert_not_awaited()
         self.assertEqual(result["weather_data"]["source"], "openweather")
+
+
+    def test_wide_window_longer_than_forecast_uses_seasonal_guidance(self):
+        state = {
+            "destination": "Lisbon",
+            "travel_dates": "April 10-20",
+            "travel_start_date": "2026-04-10",
+            "travel_end_date": "2026-04-20",
+            "intent": {
+                "primary_city": "Lisbon",
+                "needs_weather": True,
+                "travel_dates": "April 10-20",
+                "timeline_precision": "exact",
+                "travel_start_date": "2026-04-10",
+                "travel_end_date": "2026-04-20",
+            },
+            "llm_calls": 0,
+        }
+        forecast = {
+            "daily_forecast": [
+                {"date": "2026-04-10", "temp_max": 20, "temp_min": 11, "weather": "Sunny"},
+                {"date": "2026-04-11", "temp_max": 21, "temp_min": 12, "weather": "Sunny"},
+                {"date": "2026-04-12", "temp_max": 19, "temp_min": 10, "weather": "Cloudy"},
+            ]
+        }
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(
+            return_value=Weather(
+                timeline="x",
+                current_conditions="Mild spring days",
+                temperature="11C - 21C",
+                forecast_summary="Typical April weather.",
+                packing_list=["Light layers"],
+            )
+        )
+        with patch(
+            "src.agents.weather.forecast_mcp_search",
+            new=AsyncMock(return_value=forecast),
+        ), patch(
+            "src.agents.weather.tavily_mcp_search",
+            new=AsyncMock(return_value="Lisbon April averages: 11-21C, occasional showers."),
+        ) as seasonal_search, patch(
+            "src.agents.weather.get_structured_llm", return_value=llm
+        ):
+            result = asyncio.run(check_weather(state))
+
+        seasonal_search.assert_awaited_once()
+        self.assertEqual(result["weather_data"]["source"], "live_search")
+        prompt = llm.ainvoke.await_args.args[0][1].content
+        self.assertIn("SEASONAL CLIMATE GUIDANCE", prompt)
+        self.assertNotIn("LIVE OpenWeather forecast", prompt)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 """Fetches weather and forecast for the destination and emits structured Weather."""
 
 import json
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -59,15 +59,28 @@ def _weather_timeline(
 def _forecast_covers_window(
     start: str | None, end: str | None, forecast_dates: list[str]
 ) -> bool:
-    """True when a concrete structured trip window overlaps the forecast window."""
+    """True only when the forecast covers every day of the structured trip window.
+
+    OpenWeather's forecast is short-range (about 5 days). A trip window that is
+    wider than the forecast must use seasonal climate guidance instead of
+    presenting a partial forecast as the outlook for the whole trip.
+    """
     trip_start = _iso_date(start) or _iso_date(end)
     trip_end = _iso_date(end) or trip_start
-    if not trip_start or not trip_end:
+    if not trip_start or not trip_end or trip_start > trip_end:
         return False
-    forecast = [parsed for day in forecast_dates if (parsed := _iso_date(day))]
+    forecast = {
+        parsed for day in forecast_dates if (parsed := _iso_date(day))
+    }
     if not forecast:
         return False
-    return trip_start <= max(forecast) and trip_end >= min(forecast)
+    day = date.fromisoformat(trip_start)
+    last = date.fromisoformat(trip_end)
+    while day <= last:
+        if day.isoformat() not in forecast:
+            return False
+        day += timedelta(days=1)
+    return True
 
 
 def _has_weather_content(plan: Weather) -> bool:
