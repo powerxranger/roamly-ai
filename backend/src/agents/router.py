@@ -131,6 +131,65 @@ def _itinerary_day_count(state: TripState) -> int | None:
     return None
 
 
+_COMPLETION_CONFIRM_PROMPT = """All required trip details are now known from earlier turns and the traveler's latest reply. Decide whether the completed trip is feasible to plan or infeasible as asked.
+
+Completed Trip:
+- Destination: {destination}
+- Departure Origin: {origin}
+- Duration (days): {duration}
+- Travel dates: {travel_dates}
+- Travelers: {travelers}
+- Traveler's latest message: {query}
+
+Rules:
+- Return intent_type 'new_trip' when the trip can be planned as asked.
+- Return intent_type 'infeasible' when it is physically impossible or clearly unrealistic as asked, for example a round trip whose long-haul travel consumes most of a short trip, or a required mode that cannot work.
+- Never return 'needs_details': destination, origin, and duration are complete.
+
+Return the Intent object and preserve the details already classified."""
+
+
+async def _confirm_completed_trip(
+    structured_llm,
+    *,
+    destination: str,
+    origin: str,
+    duration_days: int,
+    travel_dates: str | None,
+    traveler_count: int | None,
+    query: str,
+) -> str:
+    """Resolve a completed clarification to 'new_trip' or 'infeasible'.
+
+    The main router pass often labels a short reply like "3 days" as
+    needs_details even when earlier turns already supplied origin and
+    destination. Before promoting it to a plan, ask the same router model to
+    judge feasibility with the complete merged trip in view.
+    """
+    prompt = _COMPLETION_CONFIRM_PROMPT.format(
+        destination=destination,
+        origin=origin,
+        duration=duration_days,
+        travel_dates=travel_dates or "unspecified",
+        travelers=traveler_count or "unknown",
+        query=query,
+    )
+    try:
+        decision: Intent = await structured_llm.ainvoke(
+            [
+                SystemMessage(content="You are a precise JSON travel router."),
+                HumanMessage(content=prompt),
+            ]
+        )
+    except Exception as err:
+        print(
+            "[Router] Completion feasibility check failed "
+            f"({type(err).__name__}); starting the plan."
+        )
+        return "new_trip"
+    return "infeasible" if decision.intent_type == "infeasible" else "new_trip"
+
+
 async def classify_intent(state: TripState) -> dict:
     query = state.get("query", "")
     existing_dest = _valid_place(state.get("destination"))
@@ -309,8 +368,10 @@ async def classify_intent(state: TripState) -> dict:
         intent_dict["travel_end_date"] = final_end_date
 
     # Deterministic completion rule: once a clarifying follow-up has supplied
-    # every required field, start planning instead of asking again just because
-    # the model kept the needs_details label on a short reply ("7 days").
+    # every required field, do not ask again just because the model kept the
+    # needs_details label on a short reply ("7 days"). Confirm with the router
+    # whether the now-complete trip is plannable or infeasible first, so a very
+    # short long-haul request becomes an infeasible reply instead of a plan.
     if (
         intent_type == "needs_details"
         and (existing_dest or existing_intent.get("intent_type") == "needs_details")
@@ -318,14 +379,27 @@ async def classify_intent(state: TripState) -> dict:
         and final_origin
         and intent_dict.get("duration_days")
     ):
-        intent_type = "new_trip"
-        intent_dict.update(
-            intent_type="new_trip",
-            needs_flights=True,
-            needs_hotels=True,
-            needs_weather=True,
-            needs_itinerary=True,
+        completed_type = await _confirm_completed_trip(
+            structured_llm,
+            destination=final_destination,
+            origin=final_origin,
+            duration_days=int(intent_dict["duration_days"]),
+            travel_dates=final_travel_dates,
+            traveler_count=intent_dict.get("traveler_count"),
+            query=query,
         )
+        if completed_type == "infeasible":
+            intent_type = "infeasible"
+            intent_dict["intent_type"] = "infeasible"
+        else:
+            intent_type = "new_trip"
+            intent_dict.update(
+                intent_type="new_trip",
+                needs_flights=True,
+                needs_hotels=True,
+                needs_weather=True,
+                needs_itinerary=True,
+            )
 
     # Deterministically enforce activation flags from the intent type so a
     # missed/omitted boolean cannot skip a required planning step.
