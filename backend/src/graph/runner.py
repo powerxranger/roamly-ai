@@ -113,6 +113,9 @@ def _build_input(
             "travel_dates": existing_state.get("travel_dates"),
             "travel_start_date": existing_state.get("travel_start_date"),
             "travel_end_date": existing_state.get("travel_end_date"),
+            # Trip context gathered on earlier turns must survive into the
+            # router's merge step (duration, origin, budget, route cities...).
+            "intent": existing_state.get("intent"),
             "flights": existing_state.get("flights", ""),
             "hotels": existing_state.get("hotels", ""),
             "weather": existing_state.get("weather", ""),
