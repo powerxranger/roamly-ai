@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Compass,
   Calendar,
@@ -8,6 +8,8 @@ import {
   Route,
   Sliders,
   Languages,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { ActiveTab, DestinationImage, TravelSuccessResponse } from '../types';
 import { parseTripResponse } from '../utils/parser';
@@ -25,7 +27,7 @@ import { LocalEssentialsPreview } from './LocalEssentialsPreview';
 import { ShareLinksDialog } from './ShareLinksDialog';
 import { getPlanSectionAvailability } from '../utils/planSections';
 import { stayCityNames } from '../utils/hotelStays';
-import { transitQuickCard } from '../utils/quickCards';
+import { compactFareLabel, transitQuickCard } from '../utils/quickCards';
 import { buildShareUrl } from '../utils/share';
 
 interface ResultsViewerProps {
@@ -36,6 +38,7 @@ interface ResultsViewerProps {
   onPrint?: () => void;
   shareEnabled?: boolean;
   heroImage?: DestinationImage | null;
+  tabsStickyClassName?: string;
 }
 
 export const ResultsViewer: React.FC<ResultsViewerProps> = ({
@@ -46,10 +49,13 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
   onPrint,
   shareEnabled = true,
   heroImage,
+  tabsStickyClassName = 'top-2',
 }) => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [shareManagerOpen, setShareManagerOpen] = useState(false);
   const [hasShareLinks, setHasShareLinks] = useState(false);
+  const [tabScroll, setTabScroll] = useState({ left: false, right: false });
+  const tabScrollRef = useRef<HTMLDivElement>(null);
 
   const parsedPlan = React.useMemo(() => parseTripResponse(query, data, baseQuery), [query, data, baseQuery]);
   const stayNights = React.useMemo(() => nightsFromPlan(parsedPlan), [parsedPlan]);
@@ -62,6 +68,42 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
     [parsedPlan, data],
   );
   const hasEssentials = sections.essentials;
+
+  const updateTabScroll = useCallback(() => {
+    const el = tabScrollRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    const next = {
+      left: el.scrollLeft > 4,
+      right: max > 4 && el.scrollLeft < max - 4,
+    };
+    setTabScroll((prev) =>
+      prev.left === next.left && prev.right === next.right ? prev : next
+    );
+  }, []);
+
+  useEffect(() => {
+    updateTabScroll();
+    const el = tabScrollRef.current;
+    if (!el) return;
+    el.addEventListener('scroll', updateTabScroll, { passive: true });
+    window.addEventListener('resize', updateTabScroll);
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateTabScroll) : null;
+    observer?.observe(el);
+    return () => {
+      el.removeEventListener('scroll', updateTabScroll);
+      window.removeEventListener('resize', updateTabScroll);
+      observer?.disconnect();
+    };
+  }, [updateTabScroll]);
+
+  const scrollTabs = (direction: -1 | 1) => {
+    const container = tabScrollRef.current;
+    if (!container) return;
+    const delta = Math.max(180, Math.round(container.clientWidth * 0.65));
+    container.scrollBy?.({ left: delta * direction, behavior: 'smooth' });
+  };
 
   const shareHandler = React.useMemo(() => {
     if (!shareEnabled || !data.thread_id || !data.plan) return undefined;
@@ -128,6 +170,33 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
   const currentTab: ActiveTab = tabs.some((tab) => tab.id === activeTab)
     ? activeTab
     : 'overview';
+  useEffect(() => {
+    const container = tabScrollRef.current;
+    const tab = document.getElementById(`tab-${currentTab}`);
+    if (!container || !tab) return;
+    const centerActiveTab = () => {
+      const containerRect = container.getBoundingClientRect();
+      const tabRect = tab.getBoundingClientRect();
+      if (!containerRect.width || !tabRect.width) return;
+      const target =
+        container.scrollLeft +
+        (tabRect.left - containerRect.left) -
+        (container.clientWidth - tabRect.width) / 2;
+      container.scrollTo?.({ left: Math.max(0, target), behavior: 'smooth' });
+    };
+    const frameId =
+      typeof window.requestAnimationFrame === 'function'
+        ? window.requestAnimationFrame(centerActiveTab)
+        : window.setTimeout(centerActiveTab, 0);
+    return () => {
+      if (typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(frameId);
+      } else {
+        window.clearTimeout(frameId);
+      }
+    };
+  }, [currentTab]);
+
   const highlightCount = [
     sections.itinerary,
     sections.flights,
@@ -160,55 +229,91 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
       </div>
 
       {/* Tabs */}
-      <div className="overflow-x-auto scrollbar-none rounded-full border border-line bg-cream p-1.5 shadow-paper print:hidden">
-        <nav
-          role="tablist"
-          aria-label="Trip plan sections"
-          onKeyDown={(event) => {
-            const currentIndex = tabs.findIndex((tab) => tab.id === currentTab);
-            let nextIndex = currentIndex;
-            if (event.key === 'ArrowRight') {
-              nextIndex = (currentIndex + 1) % tabs.length;
-            } else if (event.key === 'ArrowLeft') {
-              nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
-            } else if (event.key === 'Home') {
-              nextIndex = 0;
-            } else if (event.key === 'End') {
-              nextIndex = tabs.length - 1;
-            } else {
-              return;
-            }
-            event.preventDefault();
-            const next = tabs[nextIndex];
-            setActiveTab(next.id);
-            document.getElementById(`tab-${next.id}`)?.focus();
-          }}
-          className="flex min-w-max space-x-1.5"
-        >
-          {tabs.map((tab) => {
-            const isActive = currentTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                id={`tab-${tab.id}`}
-                aria-selected={isActive}
-                aria-controls={`panel-${tab.id}`}
-                tabIndex={isActive ? 0 : -1}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition-all duration-200 sm:text-sm ${
-                  isActive
-                    ? 'border border-terracotta bg-terracotta text-cream shadow-paper'
-                    : 'border border-transparent text-muted hover:bg-paper hover:text-ink'
-                }`}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+      <div className={`sticky ${tabsStickyClassName} z-30 print:hidden`}>
+        <div className="flex items-center gap-1.5">
+          {tabScroll.left && (
+            <button
+              type="button"
+              onClick={() => scrollTabs(-1)}
+              aria-label="Scroll tabs left"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-cream text-ink shadow-paper transition hover:border-terracotta/40 hover:text-terracotta"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+          )}
+          <div className="relative min-w-0 flex-1">
+            <div
+              ref={tabScrollRef}
+              onScroll={updateTabScroll}
+              className="overflow-x-auto scrollbar-none rounded-full border border-line bg-cream p-1.5 shadow-paper"
+            >
+            <nav
+              role="tablist"
+              aria-label="Trip plan sections"
+              onKeyDown={(event) => {
+                const currentIndex = tabs.findIndex((tab) => tab.id === currentTab);
+                let nextIndex = currentIndex;
+                if (event.key === 'ArrowRight') {
+                  nextIndex = (currentIndex + 1) % tabs.length;
+                } else if (event.key === 'ArrowLeft') {
+                  nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+                } else if (event.key === 'Home') {
+                  nextIndex = 0;
+                } else if (event.key === 'End') {
+                  nextIndex = tabs.length - 1;
+                } else {
+                  return;
+                }
+                event.preventDefault();
+                const next = tabs[nextIndex];
+                setActiveTab(next.id);
+                document.getElementById(`tab-${next.id}`)?.focus();
+              }}
+              className="flex min-w-max space-x-1.5"
+            >
+              {tabs.map((tab) => {
+                const isActive = currentTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    id={`tab-${tab.id}`}
+                    aria-selected={isActive}
+                    aria-controls={`panel-${tab.id}`}
+                    tabIndex={isActive ? 0 : -1}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition-all duration-200 sm:text-sm ${
+                      isActive
+                        ? 'border border-terracotta bg-terracotta text-cream shadow-paper'
+                        : 'border border-transparent text-muted hover:bg-paper hover:text-ink'
+                    }`}
+                  >
+                    {tab.icon}
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+            </div>
+            {tabScroll.left && (
+              <div className="pointer-events-none absolute inset-y-0 left-0 w-10 rounded-l-full bg-gradient-to-r from-cream via-cream/90 to-transparent" />
+            )}
+            {tabScroll.right && (
+              <div className="pointer-events-none absolute inset-y-0 right-0 w-10 rounded-r-full bg-gradient-to-l from-cream via-cream/90 to-transparent" />
+            )}
+          </div>
+          {tabScroll.right && (
+            <button
+              type="button"
+              onClick={() => scrollTabs(1)}
+              aria-label="Scroll tabs right"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-cream text-ink shadow-paper transition hover:border-terracotta/40 hover:text-terracotta"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="transition-all duration-300 print:hidden">
@@ -305,8 +410,13 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                       <span>Getting there</span>
                     </span>
                     {(parsedPlan.flights.fareRange || parsedPlan.flights.trainOption?.fareRange) && (
-                      <span className="font-semibold text-forest">
-                        {parsedPlan.flights.fareRange || parsedPlan.flights.trainOption?.fareRange}
+                      <span
+                        className="max-w-[65%] text-right font-semibold text-forest"
+                        title={parsedPlan.flights.fareRange || parsedPlan.flights.trainOption?.fareRange}
+                      >
+                        {compactFareLabel(
+                          parsedPlan.flights.fareRange || parsedPlan.flights.trainOption?.fareRange
+                        )}
                       </span>
                     )}
                   </div>

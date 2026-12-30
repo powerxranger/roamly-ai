@@ -18,6 +18,18 @@ export type TransitQuickCardInput = Pick<ParsedTripPlan, 'origin' | 'destination
   >;
 };
 
+/**
+ * Short fare preview for the overview highlight card. Keeps the first amount
+ * and lets the transit tab carry the full breakdown.
+ */
+export function compactFareLabel(fare?: string | null): string {
+  const text = (fare || '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+  const amount = text.match(/(?:[A-Z]{3}\s*)?(?:[$\u20b9\u20ac\u00a3\u00a5]\s*)?\d[\d,]*(?:\.\d+)?/);
+  if (!amount) return text;
+  return `From ${amount[0].trim()}`;
+}
+
 /** Compact route + key facts for the overview transit card. */
 export function transitQuickCard(plan: TransitQuickCardInput): {
   title: string;
