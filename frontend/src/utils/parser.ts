@@ -37,7 +37,6 @@ export function parseTripResponse(
       budgetWarning: plan.budget_warning || undefined,
       travelerCount: plan.traveler_count ?? undefined,
       oneWay: Boolean(plan.one_way),
-      tripType: plan.trip_type || undefined,
       stayChoice: plan.stay_choice,
       budgetItems: (Array.isArray(plan.budget_items) ? plan.budget_items : []).map((item) => ({
         category: item.category,

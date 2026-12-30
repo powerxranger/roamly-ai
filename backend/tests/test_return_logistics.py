@@ -344,7 +344,6 @@ class RouteEndpointAgentTests(unittest.TestCase):
     def test_itinerary_prompt_includes_route_constraint(self):
         itinerary = Itinerary(
             duration_days=3,
-            duration_rationale="Three days suits a short break.",
             summary="A three-day trip.",
             estimated_budget="Total for 1: €400 = flights €100 + stays €150 + food €100 + buffer €50",
             recommendations=["Book early."],

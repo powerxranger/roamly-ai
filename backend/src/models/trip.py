@@ -150,10 +150,6 @@ class Intent(BaseModel):
         default=None,
         description="Targeted 3 to 8 word search query for accommodations matching traveler budget and style if needs_hotels is true. None otherwise.",
     )
-    reply_message: Optional[str] = Field(
-        default=None,
-        description="Legacy pass-through field. The router leaves this null; the quick-reply step writes the traveler-facing message for off_topic, needs_details, and infeasible from the classified intent and extracted fields.",
-    )
 
     @field_validator("destination", mode="before")
     @classmethod
@@ -666,9 +662,11 @@ class Itinerary(ImageIntent):
         description="Canonical city, region, or route this itinerary is for. Never a question, instruction, or full user sentence.",
     )
     duration_days: Optional[int] = Field(default=None, description="Total days in the itinerary")
-    duration_rationale: Optional[str] = Field(default=None, description="Reasoning for recommended trip duration")
     summary: Optional[str] = Field(default="", description="2 clear paragraphs covering transit, daily highlights, and key activities")
-    estimated_budget: Optional[str] = Field(default=None, description="Compact one-line total and itemized budget consistent with budget_scope and budget_items")
+    estimated_budget: Optional[str] = Field(
+        default=None,
+        description="Legacy fallback only; the system formats estimated_budget deterministically from budget_items and listed stays.",
+    )
     budget_basis: Optional[str] = Field(
         default=None,
         description="Short basis label for the budget, e.g. 'Total for 2 travelers' or 'Per person'.",

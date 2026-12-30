@@ -132,7 +132,6 @@ class AgentCurrencyIntegrationTests(unittest.TestCase):
 
         itinerary = Itinerary(
             duration_days=3,
-            duration_rationale="Three days suits a short break.",
             summary="A three-day trip from Sydney to Bali.",
             estimated_budget="Per person: AUD 1,300 = flights $700 + stays $600",
             recommendations=["Book early."],

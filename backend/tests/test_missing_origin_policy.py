@@ -56,7 +56,7 @@ class MissingOriginPolicyTests(unittest.TestCase):
         self.assertIs(result["intent"]["needs_weather"], False)
         self.assertIs(result["intent"]["needs_itinerary"], False)
         # The guard defers the question to quick_reply's LLM for a tailored reply.
-        self.assertIsNone(result["intent"]["reply_message"])
+        self.assertNotIn("reply_message", result["intent"])
         # State is preserved for the follow-up turn.
         self.assertEqual(result["destination"], "Tokyo & Kyoto, Japan")
         self.assertEqual(result["origin"], "")
@@ -81,7 +81,7 @@ class MissingOriginPolicyTests(unittest.TestCase):
 
         self.assertEqual(result["intent"]["intent_type"], "needs_details")
         self.assertIsNone(result["intent"]["duration_days"])
-        self.assertIsNone(result["intent"]["reply_message"])
+        self.assertNotIn("reply_message", result["intent"])
         self.assertEqual(result["destination"], "Paris")
 
     def test_origin_only_follow_up_starts_planning(self):
@@ -158,7 +158,7 @@ class MissingOriginPolicyTests(unittest.TestCase):
             )
 
         self.assertEqual(result["intent"]["intent_type"], "needs_details")
-        self.assertIsNone(result["intent"]["reply_message"])
+        self.assertNotIn("reply_message", result["intent"])
         self.assertEqual(result["intent"]["origin"], "New York")
         self.assertIsNone(result["intent"]["duration_days"])
 

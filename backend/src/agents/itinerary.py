@@ -490,7 +490,7 @@ async def plan_itinerary(state: TripState):
                             )
 
             days = result.days or []
-            rationale = result.duration_rationale
+            rationale = ""
             summary = result.summary
             budget_item_dicts = [item.model_dump() for item in (result.budget_items or [])]
             budget_nights = max(len(days) - 1, 0)

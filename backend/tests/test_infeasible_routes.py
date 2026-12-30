@@ -14,10 +14,6 @@ class InfeasibleRouteTests(unittest.TestCase):
     def test_intent_accepts_infeasible_type(self):
         intent = Intent(
             intent_type="infeasible",
-            reply_message=(
-                "You can't drive from Bihar to Boston — the route crosses the Atlantic Ocean. "
-                "Flying is the practical way; I can also suggest a drivable trip closer to home."
-            ),
         )
         self.assertEqual(intent.intent_type, "infeasible")
 
@@ -50,10 +46,6 @@ class InfeasibleRouteTests(unittest.TestCase):
             needs_hotels=True,
             needs_weather=True,
             needs_itinerary=True,
-            reply_message=(
-                "You can't drive from Bihar to Boston — the Atlantic Ocean is in the way. "
-                "Flying is the practical option, or I can suggest a drivable trip within India."
-            ),
         )
         llm = MagicMock()
         llm.ainvoke = AsyncMock(return_value=intent)
@@ -76,8 +68,8 @@ class InfeasibleRouteTests(unittest.TestCase):
             "needs_itinerary",
         ):
             self.assertFalse(result["intent"][flag])
-        # The router preserves the fields but defers the reply to quick_reply.
-        self.assertIsNone(result["intent"]["reply_message"])
+        # The router preserves the fields; reply_message is legacy-only state.
+        self.assertNotIn("reply_message", result["intent"])
         self.assertEqual(result["destination"], "Boston")
         self.assertEqual(result["origin"], "Bihar")
         prompt = llm.ainvoke.await_args.args[0][1].content

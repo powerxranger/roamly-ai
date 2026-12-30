@@ -52,7 +52,6 @@ Rules:
 8e. one_way: true only for a one-way trip with no return journey ('one-way', 'one way only', 'no return flight', 'one-way ticket'); false for round trips, multi-city trips that fly home, or unspecified; preserve unless changed or a new destination trip.
 9. flight_search_query: when needs_flights, a targeted 3-8 word search query for flights/train/road routes (local trips: public transit passes/metro); otherwise null.
 10. hotel_search_query: when needs_hotels, a targeted 3-8 word search for stays matching destination, style, and budget; otherwise null.
-11. reply_message: always null. The separate quick-reply step writes traveler-facing messages for off_topic, needs_details, and infeasible.
 """
 
 FLIGHTS_PROMPT = """Analyze the live search results for travel from {origin} to {destination} and recommend the best door-to-door transit plan.

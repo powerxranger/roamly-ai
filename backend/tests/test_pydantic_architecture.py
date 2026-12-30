@@ -390,7 +390,6 @@ class TestPydanticArchitecture(unittest.TestCase):
             "needs_hotels": False,
             "needs_weather": False,
             "needs_itinerary": False,
-            "reply_message": "Roamly specializes in travel planning.",
         }
         intent = Intent(**data)
         self.assertEqual(intent.intent_type, "off_topic")
@@ -568,7 +567,6 @@ class TestPydanticArchitecture(unittest.TestCase):
             needs_hotels=False,
             needs_weather=False,
             needs_itinerary=False,
-            reply_message="Where will you be departing from for your trip to Boston?",
         )
         mock_structured_llm.ainvoke = AsyncMock(return_value=mock_intent)
 
@@ -588,8 +586,8 @@ class TestPydanticArchitecture(unittest.TestCase):
         self.assertEqual(result["destination"], "Boston")
         self.assertEqual(result["origin"], "")
         self.assertEqual(result["intent"]["intent_type"], "needs_details")
-        # The router preserves destination but leaves the reply to quick_reply.
-        self.assertIsNone(result["intent"]["reply_message"])
+        # The router preserves destination; legacy reply_message is not in the schema.
+        self.assertNotIn("reply_message", result["intent"])
 
     def test_router_multi_turn_origin_resolution(self):
         """Verify that on Turn 2, router uses existing destination and extracts origin to initiate full planning."""
@@ -820,7 +818,6 @@ class TestPydanticArchitecture(unittest.TestCase):
             image_query="Nara",
             image_kind="destination",
             duration_days=2,
-            duration_rationale="2 days allows visiting historic highlights.",
             summary="A memorable 2-day trip to Kyoto featuring bullet train transit and iconic temples.",
             estimated_budget="¥35,000 - ¥50,000",
             recommendations=["Take the Tokaido Shinkansen", "Visit Fushimi Inari early"],
