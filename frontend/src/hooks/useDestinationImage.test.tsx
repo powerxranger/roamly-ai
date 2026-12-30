@@ -7,7 +7,7 @@ vi.mock('../api', () => ({
 }));
 
 import { getDestinationImage } from '../api';
-import { useDestinationImage } from './useDestinationImage';
+import { useDestinationImage, useDestinationImageState } from './useDestinationImage';
 import { clearDestinationImageCache } from '../utils/destinationImage';
 
 const mockedLookup = vi.mocked(getDestinationImage);
@@ -96,6 +96,30 @@ describe('useDestinationImage', () => {
     });
 
     expect(mockedLookup).toHaveBeenCalledTimes(1);
+  });
+
+  it('exposes loading while the lookup is in flight and settles to the image', async () => {
+    mockedLookup.mockResolvedValue(image);
+    const { result } = renderHook(() => useDestinationImageState('Jaipur'));
+
+    expect(result.current).toEqual({ image: null, loading: true });
+    await flush();
+    expect(result.current).toEqual({ image, loading: false });
+  });
+
+  it('keeps loading through the retry delay and settles empty after failure', async () => {
+    mockedLookup.mockResolvedValue(null);
+    const { result } = renderHook(() => useDestinationImageState('Atlantis'));
+
+    await flush();
+    expect(result.current).toEqual({ image: null, loading: true });
+
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current).toEqual({ image: null, loading: false });
   });
 
   it('handles an empty subject without fetching', async () => {

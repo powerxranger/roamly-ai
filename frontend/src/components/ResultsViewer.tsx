@@ -38,6 +38,7 @@ interface ResultsViewerProps {
   onPrint?: () => void;
   shareEnabled?: boolean;
   heroImage?: DestinationImage | null;
+  heroImageLoading?: boolean;
   tabsStickyClassName?: string;
 }
 
@@ -49,6 +50,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
   onPrint,
   shareEnabled = true,
   heroImage,
+  heroImageLoading = false,
   tabsStickyClassName = 'top-2',
 }) => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -251,6 +253,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
               : undefined
           }
           heroImage={heroImage}
+          heroImageLoading={heroImageLoading}
         />
       </div>
 

@@ -132,6 +132,21 @@ describe('audit regression components', () => {
     expect(label.parentElement?.textContent).not.toContain('₹8,000');
   });
 
+  it('reserves hero height while the destination image lookup is loading', () => {
+    const plan = {
+      destinationTitle: 'Thailand',
+      origin: 'Sydney',
+      durationLabel: '10 Days',
+      flights: flight,
+      hotels: [],
+    } as unknown as ParsedTripPlan;
+    const { container, rerender } = render(<TripHeader plan={plan} heroImageLoading />);
+
+    expect(container.querySelector('.animate-pulse')).toBeTruthy();
+    rerender(<TripHeader plan={plan} heroImage={null} heroImageLoading={false} />);
+    expect(container.querySelector('.animate-pulse')).toBeNull();
+  });
+
   it('notifies the app which plan to print before printing', async () => {
     const plan = {
       destinationTitle: 'Jaipur',
