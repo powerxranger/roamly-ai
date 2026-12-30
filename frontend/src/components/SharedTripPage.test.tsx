@@ -66,6 +66,33 @@ describe('SharedTripPage resilience', () => {
     expect(screen.queryByRole('button', { name: /share/i })).toBeNull();
   });
 
+  it('orders tabs to match the overview flow with local essentials last', async () => {
+    mockedShared.mockResolvedValueOnce({
+      ...sharedTrip,
+      plan: {
+        ...sharedTrip.plan,
+        itinerary_days: [{ day_number: 1, title: 'Day 1', morning: 'Walk' }],
+        flights: { primary_mode: 'Flight', duration: '3h direct' },
+        hotels: [{ name: 'Hotel', tier: 'Value', description: 'Stay' }],
+        weather: { packing_list: ['Layers'], current_conditions: 'Mild' },
+        essentials: { phrases: [{ local: 'Hi', english: 'Hello' }] },
+      },
+    } as never);
+
+    render(<SharedTripPage token="share-token" />);
+
+    await waitFor(() => expect(screen.getByRole('tablist')).toBeTruthy());
+    const labels = screen.getAllByRole('tab').map((tab) => tab.textContent?.trim());
+    expect(labels).toEqual([
+      'Trip Overview',
+      'Day-by-Day',
+      'Transit & Flights',
+      'Stays',
+      'Climate & Packing',
+      'Local Essentials',
+    ]);
+  });
+
   it('shows the unavailable state for a missing link', async () => {
     mockedShared.mockResolvedValueOnce(null);
     render(<SharedTripPage token="missing" />);
