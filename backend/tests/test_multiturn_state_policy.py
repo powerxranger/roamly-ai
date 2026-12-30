@@ -337,6 +337,100 @@ class ClarificationCompletionTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["intent"]["needs_flights"])
 
 
+class CompletionFeasibilityConfirmationTests(unittest.IsolatedAsyncioTestCase):
+    def _pending_state(self) -> dict:
+        return {
+            "query": "3 days.",
+            "messages": [],
+            "destination": "Auckland",
+            "origin": "Toronto",
+            "travel_dates": None,
+            "itinerary_text": "",
+            "llm_calls": 0,
+            "intent": {
+                "intent_type": "needs_details",
+                "destination": "Auckland",
+                "origin": "Toronto",
+                "duration_days": None,
+            },
+        }
+
+    async def test_completed_short_long_haul_becomes_infeasible(self):
+        first = Intent(
+            intent_type="needs_details",
+            destination="",
+            origin=None,
+            duration_days=3,
+        )
+        confirmation = Intent(
+            intent_type="infeasible",
+            destination="Auckland",
+            origin="Toronto",
+            duration_days=3,
+        )
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(side_effect=[first, confirmation])
+        with patch("src.agents.router.get_structured_llm", return_value=llm):
+            result = await classify_intent(self._pending_state())
+
+        intent = result["intent"]
+        self.assertEqual(llm.ainvoke.await_count, 2)
+        self.assertEqual(intent["intent_type"], "infeasible")
+        self.assertEqual(intent["duration_days"], 3)
+        self.assertEqual(result["destination"], "Auckland")
+        self.assertEqual(result["origin"], "Toronto")
+        for flag in (
+            "needs_flights",
+            "needs_hotels",
+            "needs_weather",
+            "needs_itinerary",
+        ):
+            self.assertFalse(intent[flag])
+
+    async def test_completed_feasible_trip_promotes_to_new_trip(self):
+        first = Intent(
+            intent_type="needs_details",
+            destination="",
+            origin=None,
+            duration_days=6,
+        )
+        confirmation = Intent(
+            intent_type="new_trip",
+            destination="Auckland",
+            origin="Toronto",
+            duration_days=6,
+        )
+        state = self._pending_state()
+        state["query"] = "6 days."
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(side_effect=[first, confirmation])
+        with patch("src.agents.router.get_structured_llm", return_value=llm):
+            result = await classify_intent(state)
+
+        intent = result["intent"]
+        self.assertEqual(llm.ainvoke.await_count, 2)
+        self.assertEqual(intent["intent_type"], "new_trip")
+        self.assertTrue(intent["needs_itinerary"])
+        self.assertTrue(intent["needs_flights"])
+
+    async def test_confirmation_failure_falls_back_to_planning(self):
+        first = Intent(
+            intent_type="needs_details",
+            destination="",
+            origin=None,
+            duration_days=6,
+        )
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(side_effect=[first, RuntimeError("router hiccup")])
+        state = self._pending_state()
+        state["query"] = "6 days."
+        with patch("src.agents.router.get_structured_llm", return_value=llm):
+            result = await classify_intent(state)
+
+        self.assertEqual(result["intent"]["intent_type"], "new_trip")
+        self.assertTrue(result["intent"]["needs_itinerary"])
+
+
 class DestinationSwitchResetTests(unittest.IsolatedAsyncioTestCase):
     async def test_new_destination_with_missing_details_drops_old_context(self):
         llm = _router_returning(
