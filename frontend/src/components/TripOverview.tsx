@@ -17,13 +17,21 @@ interface StatProps {
   value?: string | null;
   hint?: string | null;
   accent?: string;
+  className?: string;
 }
 
-const Stat: React.FC<StatProps> = ({ icon, label, value, hint, accent = 'text-terracotta' }) => {
+const Stat: React.FC<StatProps> = ({
+  icon,
+  label,
+  value,
+  hint,
+  accent = 'text-terracotta',
+  className = '',
+}) => {
   if (!value) return null;
 
   return (
-    <div className="min-w-0">
+    <div className={`min-w-0 ${className}`}>
       <div className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] ${accent}`}>
         {icon}
         <span>{label}</span>
@@ -74,19 +82,50 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ plan, printMode = fa
 
         {/* Key facts */}
         <div className="min-w-0 border-t border-line bg-paper/70 p-6 sm:p-8 lg:border-l lg:border-t-0 print:border-l print:border-t-0">
-          <div className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2">
             <Stat
               icon={<Clock className="h-3.5 w-3.5" />}
               label="Duration"
               value={plan.durationLabel}
             />
             <Stat
-              icon={<Wallet className="h-3.5 w-3.5" />}
-              label="Budget"
-              value={budget.total}
-              hint={budget.breakdown}
-              accent="text-forest"
+              icon={<CloudSun className="h-3.5 w-3.5" />}
+              label="Climate"
+              value={plan.weather.temperature}
+              accent="text-[#8A5A00]"
             />
+
+            {budget.total && (
+              <div className="min-w-0 sm:col-span-2 print:col-span-2">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-forest">
+                  <Wallet className="h-3.5 w-3.5" />
+                  <span>Budget</span>
+                </div>
+                <div className="mt-1 break-anywhere font-display text-lg font-semibold leading-snug text-ink">
+                  {budget.total}
+                </div>
+                {budget.items && budget.items.length > 0 ? (
+                  <ul className="mt-1.5 grid grid-cols-1 gap-x-4 gap-y-1 text-[11px] leading-snug text-muted sm:grid-cols-2 print:grid-cols-2">
+                    {budget.items.map((item, index) => (
+                      <li
+                        key={`${item.category}-${item.label}-${index}`}
+                        className="flex min-w-0 items-baseline justify-between gap-2"
+                      >
+                        <span className="min-w-0 break-words">{item.label}</span>
+                        <span className="shrink-0 font-medium tabular-nums text-ink/80">
+                          {item.amount}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : budget.breakdown ? (
+                  <p className="mt-1 break-words text-[11px] leading-snug text-muted">
+                    {budget.breakdown}
+                  </p>
+                ) : null}
+              </div>
+            )}
+
             {plan.budgetWarning && (
               <p
                 role="note"
@@ -95,12 +134,7 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ plan, printMode = fa
                 {plan.budgetWarning}
               </p>
             )}
-            <Stat
-              icon={<CloudSun className="h-3.5 w-3.5" />}
-              label="Climate"
-              value={plan.weather.temperature}
-              accent="text-[#8A5A00]"
-            />
+
             <Stat
               icon={<Route className="h-3.5 w-3.5" />}
               label="Getting there"
@@ -110,6 +144,7 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ plan, printMode = fa
                 plan.flights.duration
               }
               accent="text-inkblue"
+              className="sm:col-span-2 print:col-span-2"
             />
           </div>
         </div>
