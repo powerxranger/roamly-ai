@@ -141,6 +141,42 @@ def _hotel_quality_issues(
     return issues
 
 
+def _normalize_single_city_options(
+    hotels: list[Hotel], *, multi_city_expected: bool
+) -> list[Hotel]:
+    """Treat same-city entries on a single-city trip as alternatives, not bases.
+
+    The model occasionally returns three single-city options with city/nights
+    filled in (especially on change_hotels edits). Left as-is, the budget
+    reconciliation would sum all three options as if they were sequential
+    overnight bases. On a single-city trip they are alternatives for the same
+    nights, so clear per-base fields and let stay_choice pick the priced stay.
+    """
+    if multi_city_expected or not hotels:
+        return hotels
+    named_cities = {
+        fold_place(hotel.city) for hotel in hotels if str(hotel.city or "").strip()
+    }
+    if len(named_cities) > 1:
+        # A loop/multi-base route (e.g. city A -> B -> A) is not a single-city
+        # option list even when arrival == return.
+        return hotels
+    normalized: list[Hotel] = []
+    changed = False
+    for hotel in hotels:
+        update: dict = {}
+        if str(hotel.city or "").strip():
+            update["city"] = None
+        if hotel.nights is not None:
+            update["nights"] = None
+        if update:
+            changed = True
+            normalized.append(hotel.model_copy(update=update))
+        else:
+            normalized.append(hotel)
+    return normalized if changed else hotels
+
+
 async def find_hotels(state: TripState):
     intent = state.get("intent") or {}
     intent_type = intent.get("intent_type", "new_trip")
@@ -259,6 +295,9 @@ async def find_hotels(state: TripState):
             HumanMessage(content=prompt),
         ])
         llm_increment = 1
+        result.hotels = _normalize_single_city_options(
+            result.hotels, multi_city_expected=multi_city_expected
+        )
 
         issues = _hotel_quality_issues(
             result.hotels,
@@ -288,6 +327,9 @@ async def find_hotels(state: TripState):
                     system_message,
                     HumanMessage(content=f"{prompt}\n\n{correction}"),
                 ])
+                retry_result.hotels = _normalize_single_city_options(
+                    retry_result.hotels, multi_city_expected=multi_city_expected
+                )
                 retry_issues = _hotel_quality_issues(
                     retry_result.hotels,
                     stay_style=stay_style,
