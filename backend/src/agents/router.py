@@ -80,6 +80,11 @@ def _same_place_name(left: str, right: str) -> bool:
     return bool(left and right) and _core(left) == _core(right)
 
 
+_ESTABLISHED_TRIP_INTENTS = frozenset(
+    {"edit_itinerary", "change_hotels", "change_transit"}
+)
+
+
 def _resolve_route_fields(
     intent_type: str,
     destination: str | None,
@@ -87,17 +92,43 @@ def _resolve_route_fields(
     existing_destination: str,
     existing_origin: str,
 ) -> tuple[str, str]:
-    """Keep routing state clean: never store a raw question as a destination."""
+    """Keep routing state clean and stable across turns.
+
+    A place named while editing an established trip (a day trip, a hotel
+    neighbourhood, a transit stop) is a delta to that trip, not a new main
+    destination, so edits and side questions never move the destination.
+    """
     established_destination = _valid_place(existing_destination)
     established_origin = _valid_place(existing_origin)
     if intent_type == "off_topic" or (
         intent_type == "question" and established_destination
     ):
         return established_destination, established_origin
-    return (
-        _valid_place(destination) or established_destination,
-        _valid_place(origin) or established_origin,
-    )
+    if intent_type in _ESTABLISHED_TRIP_INTENTS and established_destination:
+        resolved_destination = established_destination
+    else:
+        resolved_destination = _valid_place(destination) or established_destination
+    if (
+        resolved_destination
+        and established_destination
+        and _same_place_name(resolved_destination, established_destination)
+    ):
+        # Keep the established spelling when the model rephrases the same place.
+        resolved_destination = established_destination
+    return resolved_destination, _valid_place(origin) or established_origin
+
+
+def _itinerary_day_count(state: TripState) -> int | None:
+    """Length of the established itinerary when one is already in state."""
+    days = state.get("itinerary_days")
+    if isinstance(days, list) and days:
+        return len(days)
+    plan = state.get("plan")
+    if isinstance(plan, dict):
+        plan_days = plan.get("itinerary_days")
+        if isinstance(plan_days, list) and plan_days:
+            return len(plan_days)
+    return None
 
 
 async def classify_intent(state: TripState) -> dict:
@@ -134,6 +165,7 @@ async def classify_intent(state: TripState) -> dict:
         existing_style=existing_intent.get("stay_style") or "unspecified",
         existing_travelers=existing_intent.get("traveler_count") or "unknown",
         existing_currency=existing_intent.get("currency_code") or "None",
+        existing_one_way="Yes" if existing_intent.get("one_way") else "No",
         has_flights="Yes" if has_flights else "No",
         has_hotels="Yes" if has_hotels else "No",
         has_itinerary="Yes" if has_itinerary else "No",
@@ -168,13 +200,15 @@ async def classify_intent(state: TripState) -> dict:
         and bool(final_destination)
         and _same_place_name(final_destination, existing_dest)
     )
-    starts_fresh_trip = intent_type == "new_trip" and bool(
+    destination_changed = bool(
+        existing_dest and final_destination and not same_destination
+    )
+    had_prior_trip = bool(
         existing_dest or has_itinerary or has_flights or has_hotels
     )
-    new_destination_trip = (
-        starts_fresh_trip and bool(existing_dest) and not same_destination
-    )
-    keep_prior_trip = not new_destination_trip
+    # A destination switch resets trip context even when the model labels the
+    # turn needs_details; same-destination follow-ups keep the prior context.
+    keep_prior_trip = not destination_changed
 
     if keep_prior_trip:
         existing_style = str(existing_intent.get("stay_style") or "unspecified")
@@ -199,7 +233,9 @@ async def classify_intent(state: TripState) -> dict:
                     if previous:
                         intent_dict[field] = previous
 
-    existing_dates = state.get("travel_dates")
+    existing_dates = state.get("travel_dates") or existing_intent.get(
+        "travel_dates"
+    )
     supplied_concrete_range = bool(
         intent.travel_start_date and intent.travel_end_date
     )
@@ -209,10 +245,13 @@ async def classify_intent(state: TripState) -> dict:
     if (
         intent.duration_days is None
         and keep_prior_trip
-        and existing_intent.get("duration_days")
         and not supplied_concrete_range
     ):
-        intent_dict["duration_days"] = existing_intent["duration_days"]
+        inherited_duration = existing_intent.get("duration_days")
+        if not inherited_duration:
+            inherited_duration = _itinerary_day_count(state)
+        if inherited_duration:
+            intent_dict["duration_days"] = int(inherited_duration)
 
     is_side_question = intent_type == "question" and bool(existing_dest)
     keep_existing_context = (
@@ -268,6 +307,25 @@ async def classify_intent(state: TripState) -> dict:
         intent_dict["travel_start_date"] = final_start_date
     if not intent_dict.get("travel_end_date") and final_end_date:
         intent_dict["travel_end_date"] = final_end_date
+
+    # Deterministic completion rule: once a clarifying follow-up has supplied
+    # every required field, start planning instead of asking again just because
+    # the model kept the needs_details label on a short reply ("7 days").
+    if (
+        intent_type == "needs_details"
+        and (existing_dest or existing_intent.get("intent_type") == "needs_details")
+        and final_destination
+        and final_origin
+        and intent_dict.get("duration_days")
+    ):
+        intent_type = "new_trip"
+        intent_dict.update(
+            intent_type="new_trip",
+            needs_flights=True,
+            needs_hotels=True,
+            needs_weather=True,
+            needs_itinerary=True,
+        )
 
     # Deterministically enforce activation flags from the intent type so a
     # missed/omitted boolean cannot skip a required planning step.
@@ -396,8 +454,15 @@ async def classify_intent(state: TripState) -> dict:
 
     # A new-trip request with known details is a fresh plan for this thread:
     # clear the previous trip's research, itinerary, budget, and display state
-    # so nothing from the old destination leaks into the new plan.
-    if starts_fresh_trip and intent_dict.get("intent_type") == "new_trip":
+    # so nothing from the old destination leaks into the new plan. A switch to
+    # a different destination clears stale research even while details are
+    # still missing or the new trip is ruled infeasible.
+    resolved_type = intent_dict.get("intent_type")
+    clears_prior_trip = had_prior_trip and (
+        resolved_type == "new_trip"
+        or (destination_changed and resolved_type in {"needs_details", "infeasible"})
+    )
+    if clears_prior_trip:
         result.update(
             {
                 "flights": "",
