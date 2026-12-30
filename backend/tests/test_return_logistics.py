@@ -263,7 +263,7 @@ class RouteEndpointAgentTests(unittest.TestCase):
 
         prompt = llm.ainvoke.await_args.args[0][1].content
         self.assertIn(
-            "Route Endpoints: The trip starts in Lisbon and the traveler flies home from Porto.",
+            "Route Endpoints: The trip starts in Lisbon and ends in Porto, then returns home to London. Use the arrival city for the inbound gateway and the final city as the return gateway; for ground routes, include the return train/road leg to the origin.",
             prompt,
         )
         self.assertEqual(result["flight_data"]["return_city"], "Porto")

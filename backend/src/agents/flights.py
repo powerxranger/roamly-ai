@@ -36,14 +36,16 @@ async def find_flights(state: TripState):
     return_city = str(intent.get("return_city") or "").strip()
     if arrival_city or return_city:
         route_context = (
-            f"The trip starts in {arrival_city or destination} and the traveler flies home "
-            f"from {return_city or arrival_city or destination}. Use the arrival city "
-            "for the inbound airport and the flight-home city for the return airport."
+            f"The trip starts in {arrival_city or destination} and ends in "
+            f"{return_city or arrival_city or destination}, then returns home to "
+            f"{origin or 'the origin'}. Use the arrival city for the inbound gateway and "
+            "the final city as the return gateway; for ground routes, include the return "
+            "train/road leg to the origin."
         )
     else:
         route_context = (
-            f"No route endpoints were given; infer the arrival city and the flight-home "
-            f"city from the request and destination ({destination})."
+            "No route endpoints were given; infer the arrival city, the return gateway, "
+            f"and the return home to the origin from the request and destination ({destination})."
         )
 
     search_context = ""

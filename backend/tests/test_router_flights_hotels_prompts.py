@@ -164,7 +164,7 @@ class FlightsPromptIntegrationTests(unittest.TestCase):
         self.assertIn("Couple, mid-range, prefers trains", prompt)
         self.assertIn("Currency Rule: Quote every price in GBP (£).", prompt)
         self.assertIn(
-            "Route Endpoints: The trip starts in Lisbon and the traveler flies home from Porto.",
+            "Route Endpoints: The trip starts in Lisbon and ends in Porto, then returns home to London. Use the arrival city for the inbound gateway and the final city as the return gateway; for ground routes, include the return train/road leg to the origin.",
             prompt,
         )
         self.assertIn("Verified flights London to Lisbon search snippet", prompt)
