@@ -72,6 +72,7 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
             onSelectPrompt={onSelectPrompt}
             onPrint={onPrint}
             heroImage={heroImage}
+            tabsStickyClassName="top-24"
           />
         </div>
       ) : (

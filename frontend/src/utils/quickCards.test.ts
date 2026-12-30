@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { transitQuickCard } from './quickCards';
+import { compactFareLabel, transitQuickCard } from './quickCards';
 
 describe('transitQuickCard', () => {
   it('leads with airport codes and shows duration plus carriers', () => {
@@ -46,5 +46,22 @@ describe('transitQuickCard', () => {
 
     expect(preview.title).toBe('Delhi → Jaipur');
     expect(preview.body).toBe('5h');
+  });
+});
+
+describe('compactFareLabel', () => {
+  it('keeps only the first amount for a concise highlight badge', () => {
+    expect(
+      compactFareLabel(
+        'AUD 500 - AUD 1,200 round trip (SYD-BKK) plus AUD 80 - AUD 150 one-way (BKK-HKT)'
+      )
+    ).toBe('From AUD 500');
+    expect(compactFareLabel('\u20b935,000 - \u20b950,000')).toBe('From \u20b935,000');
+    expect(compactFareLabel('$450 - $700')).toBe('From $450');
+  });
+
+  it('falls back to the original text when no amount is present', () => {
+    expect(compactFareLabel('Fares vary by season')).toBe('Fares vary by season');
+    expect(compactFareLabel('')).toBe('');
   });
 });
