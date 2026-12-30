@@ -3,7 +3,7 @@ import { Compass } from 'lucide-react';
 import { getSharedTrip } from '../api';
 import { SharedTrip, TravelSuccessResponse } from '../types';
 import { parseTripResponse } from '../utils/parser';
-import { useDestinationImage } from '../hooks/useDestinationImage';
+import { useDestinationImageState } from '../hooks/useDestinationImage';
 import { ResultsViewer } from './ResultsViewer';
 import { PrintablePlan } from './PrintablePlan';
 
@@ -40,7 +40,7 @@ export const SharedTripPage: React.FC<SharedTripPageProps> = ({ token }) => {
   const [trip, setTrip] = useState<SharedTrip | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
   const [retryNonce, setRetryNonce] = useState(0);
-  const heroImage = useDestinationImage(
+  const { image: heroImage, loading: heroImageLoading } = useDestinationImageState(
     trip?.plan?.destination_title || trip?.destination
   );
 
@@ -155,6 +155,7 @@ export const SharedTripPage: React.FC<SharedTripPageProps> = ({ token }) => {
           baseQuery={query}
           shareEnabled={false}
           heroImage={heroImage}
+          heroImageLoading={heroImageLoading}
         />
       </main>
       <PrintablePlan plan={plan} data={data} />

@@ -20,6 +20,7 @@ interface TripHeaderProps {
   onPrint?: () => void;
   onManageSharing?: () => void;
   heroImage?: DestinationImage | null;
+  heroImageLoading?: boolean;
 }
 
 export const TripHeader: React.FC<TripHeaderProps> = ({
@@ -28,6 +29,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
   onPrint,
   onManageSharing,
   heroImage,
+  heroImageLoading = false,
 }) => {
   const [shareStatus, setShareStatus] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle');
   const [shareError, setShareError] = useState<string | null>(null);
@@ -110,13 +112,20 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
     <div className="relative w-full overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-cream to-paper p-6 shadow-paper sm:p-8">
       <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-marigold/10 blur-3xl" />
 
-      {heroImage && (
+      {heroImage ? (
         <PlaceImage
           image={heroImage}
           eager
           className="-mx-6 -mt-6 mb-6 h-44 border-b border-line sm:-mx-8 sm:-mt-8 sm:mb-8 sm:h-60"
         />
-      )}
+      ) : heroImageLoading ? (
+        <div
+          aria-hidden="true"
+          className="-mx-6 -mt-6 mb-6 h-44 overflow-hidden border-b border-line bg-paper sm:-mx-8 sm:-mt-8 sm:mb-8 sm:h-60"
+        >
+          <div className="h-full w-full animate-pulse bg-gradient-to-br from-paper via-cream to-paper" />
+        </div>
+      ) : null}
 
       <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
         {/* Destination */}

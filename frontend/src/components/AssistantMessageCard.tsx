@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowRight, Compass, Sparkles } from 'lucide-react';
 import { MessageImageAssignment, TravelSuccessResponse } from '../types';
-import { useDestinationImage } from '../hooks/useDestinationImage';
+import { useDestinationImageState } from '../hooks/useDestinationImage';
 import { ResultsViewer } from './ResultsViewer';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { PlaceImage } from './PlaceImage';
@@ -31,9 +31,13 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
     hour: '2-digit',
     minute: '2-digit',
   });
-  const resolvedImage = useDestinationImage(image?.subject);
+  const { image: resolvedImage, loading: imageLoading } = useDestinationImageState(
+    image?.subject
+  );
   const heroImage = image?.placement === 'hero' ? resolvedImage : null;
+  const heroImageLoading = image?.placement === 'hero' && imageLoading;
   const inlineImage = image?.placement === 'inline' ? resolvedImage : null;
+  const inlineImageLoading = image?.placement === 'inline' && imageLoading;
 
   return (
     <div className="w-full space-y-4">
@@ -52,7 +56,7 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
       {/* Structured plan or conversational markdown */}
       {data && data.response_type !== 'conversation' && data.plan ? (
         <div className="space-y-4">
-          {inlineImage && (
+          {inlineImage ? (
             <div className="space-y-2">
               <div className="flex items-center gap-1.5 px-1 text-[11px] font-bold uppercase tracking-[0.18em] text-terracotta">
                 <Sparkles className="h-3.5 w-3.5" />
@@ -63,7 +67,18 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
                 className="mx-auto aspect-[16/9] w-full max-w-2xl rounded-2xl border border-line shadow-paper"
               />
             </div>
-          )}
+          ) : inlineImageLoading ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 px-1 text-[11px] font-bold uppercase tracking-[0.18em] text-terracotta">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>New in this update</span>
+              </div>
+              <div
+                aria-hidden="true"
+                className="mx-auto aspect-[16/9] w-full max-w-2xl animate-pulse rounded-2xl border border-line bg-paper shadow-paper"
+              />
+            </div>
+          ) : null}
 
           <ResultsViewer
             data={data}
@@ -72,6 +87,7 @@ export const AssistantMessageCard: React.FC<AssistantMessageCardProps> = ({
             onSelectPrompt={onSelectPrompt}
             onPrint={onPrint}
             heroImage={heroImage}
+            heroImageLoading={heroImageLoading}
             tabsStickyClassName="top-24"
           />
         </div>
