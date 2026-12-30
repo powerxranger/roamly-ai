@@ -172,11 +172,6 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
       icon: <Calendar className="h-4 w-4" />,
     },
     {
-      id: 'essentials',
-      label: 'Local Essentials',
-      icon: <Languages className="h-4 w-4" />,
-    },
-    {
       id: 'flights',
       label: 'Transit & Flights',
       icon: <Route className="h-4 w-4" />,
@@ -190,6 +185,11 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
       id: 'weather',
       label: 'Climate & Packing',
       icon: <CloudSun className="h-4 w-4" />,
+    },
+    {
+      id: 'essentials',
+      label: 'Local Essentials',
+      icon: <Languages className="h-4 w-4" />,
     },
   ];
   // Hide tabs whose research agent returned nothing (for example Stays when
