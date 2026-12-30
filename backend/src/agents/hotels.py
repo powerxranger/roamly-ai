@@ -19,6 +19,7 @@ from src.utils.llm_calls import count_llm_calls
 from src.utils.logistics import (
     align_hotels_to_route,
     fold_place,
+    hotel_city_conflicts,
     hotel_matches_city,
     route_constraint,
 )
@@ -110,6 +111,19 @@ def _hotel_quality_issues(
                 + ", ".join(value)
                 + ". Replace them with upscale options."
             )
+
+    base_cities = [
+        str(hotel.city).strip() for hotel in hotels if str(hotel.city or "").strip()
+    ]
+    if len(base_cities) > 1:
+        for hotel in hotels:
+            for other_city in hotel_city_conflicts(hotel.model_dump(), base_cities):
+                issues.append(
+                    f"Hotel '{hotel.name}' is assigned to {hotel.city} but its name or "
+                    f"location mentions {other_city}, another base on this trip. Pick a "
+                    f"stay that is actually in {hotel.city} and keep its name, city, and "
+                    f"location consistent."
+                )
 
     if nightly_cap is not None and nightly_cap > 0:
         over_cap = []

@@ -123,6 +123,20 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ plan, printMode = fa
                     {budget.breakdown}
                   </p>
                 ) : null}
+                {plan.budgetNotes && plan.budgetNotes.length > 0 && (
+                  <details className="mt-2 text-[11px] leading-snug text-muted">
+                    <summary className="cursor-pointer select-none font-medium text-ink/70">
+                      How the budget was calculated
+                    </summary>
+                    <ul className="mt-1 space-y-1">
+                      {plan.budgetNotes.map((note, index) => (
+                        <li key={index} className="break-words">
+                          {note}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </div>
             )}
 

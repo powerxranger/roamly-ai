@@ -351,3 +351,170 @@ def format_budget(
         f"{basis_text}: {marker}{_format_amount(total, indian=indian)} = "
         + " + ".join(parts)
     )
+
+
+def _format_range_number(value: float, *, indian: bool = False) -> str:
+    return _format_amount(value, indian=indian)
+
+
+def stay_budget_note(
+    hotel_data: list[dict[str, Any]] | None,
+    total_nights: int | None,
+    selected_stay: str | None = None,
+    *,
+    currency: str | None = None,
+) -> str | None:
+    """Plain-language arithmetic behind the stays line, or None if unavailable.
+
+    Mirrors ``_stay_total``: multi-base stays use each listed night count x its
+    nightly rate midpoint; single-city plans use the chosen stay x total nights.
+    """
+    hotels = [hotel for hotel in (hotel_data or []) if isinstance(hotel, dict)]
+    if not hotels:
+        return None
+    if _stay_total(hotel_data, total_nights, selected_stay) is None:
+        return None
+    marker = budget_marker(currency)
+    indian = str(currency or "").strip().upper() == "INR"
+    with_nights = [hotel for hotel in hotels if hotel.get("nights")]
+    if with_nights:
+        parts: list[str] = []
+        total = 0.0
+        for hotel in with_nights:
+            nights = int(hotel.get("nights") or 0)
+            rate = _midpoint_rate(hotel.get("price_range"))
+            if rate is None:
+                return None
+            base = str(hotel.get("city") or hotel.get("name") or "stay").strip()
+            total += nights * rate
+            unit = "night" if nights == 1 else "nights"
+            parts.append(
+                f"{base} {nights} {unit} x {marker}{_format_amount(rate, indian=indian)}/night"
+            )
+        return (
+            "Stays: "
+            + " + ".join(parts)
+            + f" = {marker}{_format_amount(total, indian=indian)} "
+            "(nightly rate midpoint of each listed hotel range)"
+        )
+    chosen = _selected_single_hotel(hotels, selected_stay)
+    rate = _midpoint_rate(chosen.get("price_range"))
+    if rate is None or not total_nights:
+        return None
+    total = rate * total_nights
+    name = str(chosen.get("name") or "").strip()
+    range_text = str(chosen.get("price_range") or "").strip()
+    unit = "night" if total_nights == 1 else "nights"
+    detail = f"{name} ({range_text})" if name and range_text else (name or range_text or "chosen stay")
+    return (
+        f"Stays: {total_nights} {unit} x {marker}{_format_amount(rate, indian=indian)}/night "
+        f"midpoint of {detail} = {marker}{_format_amount(total, indian=indian)}"
+    )
+
+
+def _flight_budget_item(items: list[dict[str, Any]] | None) -> dict[str, Any] | None:
+    for item in items or []:
+        if hasattr(item, "model_dump"):
+            item = item.model_dump()
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("category") or "").strip().lower() != "transport":
+            continue
+        label = str(item.get("label") or "").lower()
+        if any(token in label for token in ("flight", "airfare", "air fare", "air ticket", "air ")):
+            return item
+    return None
+
+
+def transport_budget_note(
+    items: list[dict[str, Any]] | None,
+    *,
+    flight_data: dict[str, Any] | None = None,
+    traveler_count: int | None = None,
+    budget_scope: str | None = "total",
+    currency: str | None = None,
+) -> str | None:
+    """Arithmetic behind the flights line against the listed per-person range.
+
+    Returns None when the fare range is not explicitly per person or the
+    budgeted amount does not match the midpoint calculation, so the note never
+    invents a derivation for numbers it cannot reconcile.
+    """
+    fare_range = str((flight_data or {}).get("fare_range") or "").strip()
+    numbers = [float(value.replace(",", "")) for value in _NUMBER_RE.findall(fare_range)]
+    if len(numbers) < 2:
+        return None
+    lowered = " " + re.sub(r"[^a-z0-9]+", " ", fare_range.lower()) + " "
+    if " per person " not in lowered and " per traveler " not in lowered and " per traveller " not in lowered and " pp " not in lowered:
+        return None
+    item = _flight_budget_item(items)
+    if item is None:
+        return None
+    try:
+        amount = float(item.get("amount"))
+    except (TypeError, ValueError):
+        return None
+    midpoint = (numbers[0] + numbers[1]) / 2
+    scope = str(budget_scope or "total").strip().lower()
+    travelers = traveler_count if isinstance(traveler_count, int) and traveler_count > 0 else 1
+    multiplier = 1 if scope == "per_person" else travelers
+    expected = round(midpoint * multiplier, 2)
+    if abs(amount - expected) > max(1.0, expected * 0.02):
+        return None
+    marker = budget_marker(currency)
+    indian = str(currency or "").strip().upper() == "INR"
+    low = _format_range_number(numbers[0], indian=indian)
+    high = _format_range_number(numbers[1], indian=indian)
+    mid = _format_amount(midpoint, indian=indian)
+    if multiplier > 1:
+        return (
+            f"Flights: {multiplier} travelers x {marker}{mid} per-person midpoint "
+            f"(listed {marker}{low}-{marker}{high} per person) = "
+            f"{marker}{_format_amount(expected, indian=indian)}"
+        )
+    return (
+        f"Flights: {marker}{mid} per-person midpoint "
+        f"(listed {marker}{low}-{marker}{high} per person) = "
+        f"{marker}{_format_amount(expected, indian=indian)}"
+    )
+
+
+def budget_notes(
+    items: list[dict[str, Any]] | None,
+    *,
+    hotel_data: list[dict[str, Any]] | None = None,
+    total_nights: int | None = None,
+    selected_stay: str | None = None,
+    flight_data: dict[str, Any] | None = None,
+    traveler_count: int | None = None,
+    budget_scope: str | None = "total",
+    currency: str | None = None,
+) -> list[str]:
+    """Plain-language derivations for the reconciled budget lines."""
+    normalized = _reconciled_items(
+        items,
+        hotel_data,
+        total_nights,
+        selected_stay,
+        budget_scope=budget_scope,
+        traveler_count=traveler_count,
+    ) or []
+    categories = {item["category"] for item in normalized}
+    notes: list[str] = []
+    if "stays" in categories:
+        stay_note = stay_budget_note(
+            hotel_data, total_nights, selected_stay, currency=currency
+        )
+        if stay_note:
+            notes.append(stay_note)
+    if "transport" in categories:
+        flight_note = transport_budget_note(
+            normalized,
+            flight_data=flight_data,
+            traveler_count=traveler_count,
+            budget_scope=budget_scope,
+            currency=currency,
+        )
+        if flight_note:
+            notes.append(flight_note)
+    return notes

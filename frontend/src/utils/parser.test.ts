@@ -177,9 +177,19 @@ describe('parseTripResponse transit and weather metadata', () => {
     expect(parsed.budgetItems[1]).toEqual({ category: 'stays', label: 'stays', amount: 1540 });
   });
 
+  it('maps budget calculation notes', () => {
+    const data = responseWithPlan({
+      ...basePlan,
+      budget_notes: ['Stays: 2 nights x $100/night = $200'],
+    });
+    const parsed = parseTripResponse('Paris', data);
+    expect(parsed.budgetNotes).toEqual(['Stays: 2 nights x $100/night = $200']);
+  });
+
   it('defaults budget fields for legacy plans', () => {
     const parsed = parseTripResponse('Tokyo', responseWithPlan(basePlan));
     expect(parsed.budgetItems).toEqual([]);
+    expect(parsed.budgetNotes).toEqual([]);
     expect(parsed.stayChoice).toBeUndefined();
   });
 });

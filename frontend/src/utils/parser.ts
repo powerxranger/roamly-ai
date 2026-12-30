@@ -43,6 +43,7 @@ export function parseTripResponse(
         label: item.label,
         amount: item.amount,
       })),
+      budgetNotes: Array.isArray(plan.budget_notes) ? plan.budget_notes : [],
       overviewSummary: plan.overview_summary || '',
       flights: {
         origin: flights.origin || plan.origin,

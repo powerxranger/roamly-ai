@@ -157,6 +157,31 @@ def align_hotels_to_route(
     return hotels, reordered
 
 
+def hotel_city_conflicts(
+    hotel: dict[str, Any],
+    base_cities: list[str],
+) -> list[str]:
+    """Other route bases named in a stay's name or location while assigned elsewhere.
+
+    A stay assigned to one overnight base must not carry a hotel name or address
+    from a different base on the same trip.
+    """
+    assigned = _fold(hotel.get("city"))
+    if not assigned:
+        return []
+    text = _fold(f"{hotel.get('name') or ''} {hotel.get('location') or ''}")
+    conflicts: list[str] = []
+    seen: set[str] = set()
+    for city in base_cities:
+        folded = _fold(city)
+        if not folded or folded == assigned or folded in seen:
+            continue
+        if re.search(rf"(?<![a-z0-9]){re.escape(folded)}(?![a-z0-9])", text):
+            seen.add(folded)
+            conflicts.append(str(city).strip())
+    return conflicts
+
+
 def return_logistics_ok(
     flight_data: dict[str, Any] | None,
     hotel_data: list[dict[str, Any]] | None,

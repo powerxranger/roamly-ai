@@ -13,6 +13,7 @@ from src.graph.state import TripState
 from src.models.trip import Itinerary, ItineraryDay
 from src.utils.budget import (
     budget_marker,
+    budget_notes as build_budget_notes,
     budget_total,
     clamp_budget_items_to_cap,
     format_budget,
@@ -235,6 +236,7 @@ async def plan_itinerary(state: TripState):
     image_query = None
     image_kind = "none"
     budget_items_out: list[dict] = []
+    budget_notes_out: list[str] = []
     budget_scope_out: str | None = None
     budget_basis_out: str | None = None
     budget_warning_out: str | None = None
@@ -261,6 +263,7 @@ async def plan_itinerary(state: TripState):
         essentials = state.get("essentials") or (existing_plan.get("essentials") if existing_plan else None)
         if existing_plan:
             budget_items_out = existing_plan.get("budget_items") or []
+            budget_notes_out = list(existing_plan.get("budget_notes") or [])
             budget_scope_out = existing_plan.get("budget_scope")
             budget_basis_out = existing_plan.get("budget_basis")
             budget_warning_out = existing_plan.get("budget_warning")
@@ -549,6 +552,16 @@ async def plan_itinerary(state: TripState):
                 result.estimated_budget, currency_hint=currency
             )
             budget_items_out = reconciled_items
+            budget_notes_out = build_budget_notes(
+                budget_item_dicts,
+                hotel_data=hotel_data,
+                total_nights=budget_nights,
+                selected_stay=result.stay_choice,
+                flight_data=state.get("flight_data"),
+                traveler_count=traveler_count,
+                budget_scope=result.budget_scope,
+                currency=currency,
+            )
             if budget_item_dicts:
                 budget_scope_out = result.budget_scope
                 budget_basis_out = result.budget_basis
@@ -583,6 +596,7 @@ async def plan_itinerary(state: TripState):
                     essentials = existing_plan.get("essentials")
                 if existing_plan:
                     budget_items_out = existing_plan.get("budget_items") or []
+                    budget_notes_out = list(existing_plan.get("budget_notes") or [])
                     budget_scope_out = existing_plan.get("budget_scope")
                     budget_basis_out = existing_plan.get("budget_basis")
                     budget_warning_out = existing_plan.get("budget_warning")
@@ -649,6 +663,7 @@ async def plan_itinerary(state: TripState):
         budget_scope=budget_scope_out,
         budget_basis=budget_basis_out,
         budget_items=budget_items_out,
+        budget_notes=budget_notes_out,
         budget_warning=budget_warning_out,
         stay_choice=stay_choice_out,
         traveler_count=traveler_count_out,
