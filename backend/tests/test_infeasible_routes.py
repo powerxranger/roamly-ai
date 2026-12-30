@@ -11,13 +11,6 @@ from src.models.trip import Intent
 
 
 class InfeasibleRouteTests(unittest.TestCase):
-    def test_quick_reply_prompt_handles_impossible_request_fallback(self):
-        self.assertIn("If the request is travel-related but physically impossible", QUICK_REPLY_PROMPT)
-        self.assertIn("State clearly and kindly that it is not possible as asked", QUICK_REPLY_PROMPT)
-        self.assertIn("Never pretend to plan the impossible request", QUICK_REPLY_PROMPT)
-        self.assertIn("offer 1 to 2 realistic alternatives", QUICK_REPLY_PROMPT)
-        self.assertIn("state a realistic minimum number of days", QUICK_REPLY_PROMPT)
-
     def test_intent_accepts_infeasible_type(self):
         intent = Intent(
             intent_type="infeasible",

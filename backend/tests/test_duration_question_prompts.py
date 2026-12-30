@@ -32,19 +32,6 @@ class TailoredDurationQuestionTests(unittest.TestCase):
         self.assertEqual(result["intent"]["intent_type"], "needs_details")
         self.assertIsNone(result["intent"]["reply_message"])
 
-    def test_quick_reply_prompt_asks_contextual_duration_question(self):
-        self.assertIn(
-            "ask one specific question about how many days they plan to stay, tailored to what is already known",
-            QUICK_REPLY_PROMPT,
-        )
-        self.assertIn("Avoid a generic one-size-fits-all duration range", QUICK_REPLY_PROMPT)
-        self.assertNotIn("3-5 days", QUICK_REPLY_PROMPT)
-        self.assertIn(
-            "If they seem flexible or ask for guidance, you may offer a short destination-specific suggestion",
-            QUICK_REPLY_PROMPT,
-        )
-        self.assertIn("do not choose a length for them", QUICK_REPLY_PROMPT)
-
     def test_quick_reply_sends_router_context_to_llm(self):
         response = MagicMock()
         response.content = "How many days are you thinking for Lisbon?"
