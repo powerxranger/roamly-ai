@@ -472,7 +472,10 @@ class PromptAndRunnerContractTests(unittest.TestCase):
         self.assertLessEqual(len(ROUTER_PROMPT), 8500)
 
     def test_router_prompt_states_explicit_count_precedence(self):
-        self.assertIn("explicit day/night count always overrides idiom defaults", ROUTER_PROMPT)
+        self.assertIn("explicit number of days or nights", ROUTER_PROMPT)
+        self.assertIn("even when an idiom such as 'weekend' or 'long weekend' is also present", ROUTER_PROMPT)
+        # Keep concrete eval-task phrasing out of the prompt.
+        self.assertNotIn("3-day long weekend", ROUTER_PROMPT)
 
     def test_prompt_includes_existing_one_way_flag(self):
         llm = _router_returning(
