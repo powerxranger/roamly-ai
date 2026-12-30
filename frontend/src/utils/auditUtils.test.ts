@@ -105,11 +105,11 @@ describe('audit utility regressions', () => {
     const items = [{ category: 'stays', label: 'stays', amount: 1000 }];
     expect(splitBudgetSummary('', items, 'USD')).toEqual({
       total: '$1,000',
-      breakdown: 'stays $1,000',
-      items: [{ category: 'stays', label: 'stays', amount: '$1,000' }],
+      breakdown: 'Stays $1,000',
+      items: [{ category: 'stays', label: 'Stays', amount: '$1,000' }],
     });
     expect(splitBudgetSummary('$1,000 total', items, 'USD').breakdown).toBe(
-      'stays $1,000'
+      'Stays $1,000'
     );
   });
 

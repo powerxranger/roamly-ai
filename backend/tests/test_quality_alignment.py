@@ -18,6 +18,7 @@ from src.utils.budget import (
     budget_total,
     clamp_budget_items_to_cap,
     format_budget,
+    format_budget_label,
     stay_budget_nightly_cap,
 )
 
@@ -357,7 +358,7 @@ class BudgetReconciliationTests(unittest.TestCase):
         # Stays = 2 * 215 + 1 * 185 = 615; total = 900 + 615 + 300 + 50 = 1865.
         self.assertEqual(
             result,
-            "Total for 2: $1,865 = flights $900 + stays $615 + food $300 + buffer $50",
+            "Total for 2: $1,865 = Flights $900 + Stays $615 + Food $300 + Buffer $50",
         )
 
     def test_single_city_stays_use_first_option_midpoint_and_trip_nights(self):
@@ -382,8 +383,8 @@ class BudgetReconciliationTests(unittest.TestCase):
         )
         self.assertEqual(
             result,
-            "Total for 2: $2,800 = flights $1,000 + stays $670 + food $600 "
-            "+ local transport $120 + museums $160 + buffer $250",
+            "Total for 2: $2,800 = Flights $1,000 + Stays $670 + Food $600 "
+            "+ Local transport $120 + Museums $160 + Buffer $250",
         )
 
     def test_total_always_equals_sum_of_structured_items(self):
@@ -403,8 +404,14 @@ class BudgetReconciliationTests(unittest.TestCase):
         # Stays = 2 * 200 = 400; components sum to 1100.
         self.assertEqual(
             result,
-            "Total for 2: $1,100 = flights $500 + stays $400 + food $200",
+            "Total for 2: $1,100 = Flights $500 + Stays $400 + Food $200",
         )
+
+    def test_budget_labels_sentence_case_but_preserve_acronyms(self):
+        self.assertEqual(format_budget_label("flights (international + domestic)"), "Flights (international + domestic)")
+        self.assertEqual(format_budget_label("local transport"), "Local transport")
+        self.assertEqual(format_budget_label("eSIM"), "eSIM")
+        self.assertEqual(format_budget_label("  "), "")
 
     def test_inr_amounts_keep_indian_grouping(self):
         hotels = [{"name": "Camp", "nights": 7, "price_range": "₹4,500 - ₹6,500/night"}]
@@ -424,8 +431,8 @@ class BudgetReconciliationTests(unittest.TestCase):
         # Stays = 7 * 5,500 = 38,500; total = 30,000 + 38,500 + 45,000 + 1,600 = 1,15,100.
         self.assertEqual(
             result,
-            "Total for 2: ₹1,15,100 = road trip ₹30,000 + stays ₹38,500 "
-            "+ flight ₹45,000 + buffer ₹1,600",
+            "Total for 2: ₹1,15,100 = Road trip ₹30,000 + Stays ₹38,500 "
+            "+ Flight ₹45,000 + Buffer ₹1,600",
         )
 
     def test_missing_stays_item_is_appended_and_empty_items_return_none(self):
@@ -448,7 +455,7 @@ class BudgetReconciliationTests(unittest.TestCase):
         )
         self.assertEqual(
             result,
-            "Total for 2: $700 = flights $500 + stays $200",
+            "Total for 2: $700 = Flights $500 + Stays $200",
         )
 
     def test_code_currencies_use_code_marker(self):
@@ -466,7 +473,7 @@ class BudgetReconciliationTests(unittest.TestCase):
         )
         self.assertEqual(
             result,
-            "Per person: AUD 1,200 = flights AUD 900 + stays AUD 300",
+            "Per person: AUD 1,200 = Flights AUD 900 + Stays AUD 300",
         )
 
 
@@ -499,7 +506,7 @@ class BudgetCapAndSelectionTests(unittest.TestCase):
         )
         self.assertEqual(
             result,
-            "Total for 2: $2,520 = flights $1,000 + stays $920 + food $600",
+            "Total for 2: $2,520 = Flights $1,000 + Stays $920 + Food $600",
         )
 
     def test_intent_coerces_budget_fields_and_preserves_on_follow_up(self):
@@ -596,7 +603,7 @@ class BudgetCapAndSelectionTests(unittest.TestCase):
         self.assertIn("stay_choice", correction_prompt)
         self.assertEqual(
             result["estimated_budget"],
-            "Total for 2: $2,080 = flights $1,000 + stays $480 + food $500 + buffer $100",
+            "Total for 2: $2,080 = Flights $1,000 + Stays $480 + Food $500 + Buffer $100",
         )
         plan = result["plan"]
         self.assertEqual(plan["currency_code"], "USD")
@@ -607,10 +614,10 @@ class BudgetCapAndSelectionTests(unittest.TestCase):
         self.assertEqual(
             plan["budget_items"],
             [
-                {"category": "transport", "label": "flights", "amount": 1000.0},
-                {"category": "stays", "label": "stays", "amount": 480.0},
-                {"category": "food", "label": "food", "amount": 500.0},
-                {"category": "buffer", "label": "buffer", "amount": 100.0},
+                {"category": "transport", "label": "Flights", "amount": 1000.0},
+                {"category": "stays", "label": "Stays", "amount": 480.0},
+                {"category": "food", "label": "Food", "amount": 500.0},
+                {"category": "buffer", "label": "Buffer", "amount": 100.0},
             ],
         )
 
@@ -638,7 +645,7 @@ class BudgetCapAndSelectionTests(unittest.TestCase):
         self.assertEqual([item["category"] for item in items], ["transport", "stays", "food"])
         self.assertEqual(
             result["estimated_budget"],
-            "Total for 2: $2,800 = flights $1,000 + stays $1,200 + food $600",
+            "Total for 2: $2,800 = Flights $1,000 + Stays $1,200 + Food $600",
         )
 
 

@@ -112,6 +112,17 @@ def clamp_budget_items_to_cap(
     return normalized, trimmed
 
 
+def format_budget_label(value: Any) -> str:
+    """Sentence-case a budget component label while preserving acronyms/proper casing."""
+    text = " ".join(str(value or "").split())
+    if not text:
+        return ""
+    first_word = text.split(" ", 1)[0]
+    if first_word.islower():
+        text = text[0].upper() + text[1:]
+    return text
+
+
 def _format_amount(value: float, *, indian: bool = False) -> str:
     rounded = round(float(value), 2)
     if rounded == int(rounded):
@@ -208,7 +219,7 @@ def _reconciled_items(
         if not isinstance(item, dict):
             continue
         category = str(item.get("category") or "other").strip().lower()
-        label = str(item.get("label") or "").strip()
+        label = format_budget_label(item.get("label") or category.replace("_", " "))
         try:
             amount = float(item.get("amount"))
         except (TypeError, ValueError):
@@ -216,7 +227,7 @@ def _reconciled_items(
         normalized.append(
             {
                 "category": category,
-                "label": label or category.replace("_", " "),
+                "label": label,
                 "amount": max(amount, 0.0),
             }
         )
@@ -245,7 +256,7 @@ def _reconciled_items(
             ]
         else:
             normalized.append(
-                {"category": "stays", "label": "stays", "amount": stay_amount}
+                {"category": "stays", "label": "Stays", "amount": stay_amount}
             )
     return normalized
 
@@ -328,7 +339,10 @@ def format_budget(
     indian = str(currency or "").strip().upper() == "INR"
     scope = str(budget_scope or "total").strip().lower()
     default_basis = "Per person" if scope == "per_person" else "Total"
-    basis_text = str(basis or default_basis).strip().rstrip(":") or default_basis
+    basis_text = (
+        format_budget_label(str(basis or default_basis).strip().rstrip(":"))
+        or default_basis
+    )
     parts = [
         f"{item['label']} {marker}{_format_amount(item['amount'], indian=indian)}"
         for item in normalized

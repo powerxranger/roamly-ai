@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitBudgetSummary } from './budget';
+import { formatBudgetLabel, splitBudgetSummary } from './budget';
 
 describe('splitBudgetSummary', () => {
   it('splits a total and itemized breakdown around the equals sign', () => {
@@ -10,7 +10,7 @@ describe('splitBudgetSummary', () => {
     ).toEqual({
       total: 'Total for 2: ₹28,000',
       breakdown:
-        'round-trip trains ₹5,000 + stays ₹16,950 + food ₹3,600 + local transport ₹1,200 + buffer ₹1,250',
+        'Round-trip trains ₹5,000 + Stays ₹16,950 + Food ₹3,600 + Local transport ₹1,200 + Buffer ₹1,250',
     });
   });
 
@@ -23,7 +23,7 @@ describe('splitBudgetSummary', () => {
   it('normalizes whitespace and handles missing values', () => {
     expect(splitBudgetSummary('  Total   for 2:  $2,600 =  flights $1,150 + stays $900  ')).toEqual({
       total: 'Total for 2: $2,600',
-      breakdown: 'flights $1,150 + stays $900',
+      breakdown: 'Flights $1,150 + Stays $900',
     });
     expect(splitBudgetSummary('')).toEqual({ total: '' });
     expect(splitBudgetSummary(null)).toEqual({ total: '' });
@@ -45,10 +45,27 @@ describe('splitBudgetSummary', () => {
     );
     expect(result.total).toBe('Total for 2: ₹38,000');
     expect(result.breakdown).toBe(
-      'round-trip train ₹7,000 · stays ₹10,500 · food ₹8,000 · local transport ₹3,000 · activities ₹4,000 · buffer ₹5,500',
+      'Round-trip train ₹7,000 · Stays ₹10,500 · Food ₹8,000 · Local transport ₹3,000 · Activities ₹4,000 · Buffer ₹5,500',
     );
     expect(result.items).toHaveLength(6);
     expect(result.items?.[1].amount).toBe('₹10,500');
+  });
+
+  it('sentence-cases labels without changing acronyms or parenthetical text', () => {
+    expect(formatBudgetLabel('flights (international + domestic)')).toBe(
+      'Flights (international + domestic)'
+    );
+    expect(formatBudgetLabel('eSIM')).toBe('eSIM');
+    expect(formatBudgetLabel('Local transport')).toBe('Local transport');
+  });
+
+  it('keeps acronyms and parentheses intact in legacy breakdowns', () => {
+    const result = splitBudgetSummary(
+      'Total for 1 traveler: AUD 1,637.50 = flights (international + domestic) AUD 725 + eSIM AUD 20'
+    );
+    expect(result.breakdown).toBe(
+      'Flights (international + domestic) AUD 725 + eSIM AUD 20'
+    );
   });
 
   it('uses code prefixes for non-symbol currencies', () => {
@@ -61,6 +78,6 @@ describe('splitBudgetSummary', () => {
       'AUD',
     );
     expect(result.total).toBe('Per person: AUD 1,200');
-    expect(result.breakdown).toBe('flights AUD 900 · stays AUD 300');
+    expect(result.breakdown).toBe('Flights AUD 900 · Stays AUD 300');
   });
 });
