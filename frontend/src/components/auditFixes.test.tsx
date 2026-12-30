@@ -67,6 +67,17 @@ describe('audit regression components', () => {
     expect(label.parentElement?.textContent).not.toContain('₹8,000');
   });
 
+  it('shows the actual transit arrival city instead of a broad trip title', () => {
+    render(
+      <FlightBoard
+        flights={{ ...flight, destination: 'Bangkok' }}
+        destination="Thailand"
+      />
+    );
+    expect(screen.getAllByText(/Bangkok/).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Thailand')).toBeNull();
+  });
+
   it('renders local transit without flight-only wording', () => {
     render(
       <FlightBoard

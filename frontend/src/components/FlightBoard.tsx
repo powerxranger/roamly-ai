@@ -58,7 +58,7 @@ export const FlightBoard: React.FC<FlightBoardProps> = ({
 
   const primaryMode = flights.primaryMode || '';
   const originDisplay = cleanPlaceLabel(flights.origin || '');
-  const destinationDisplay = cleanPlaceLabel(destination);
+  const destinationDisplay = cleanPlaceLabel(flights.destination || destination);
   const mode = canonicalTransitMode(primaryMode);
   const isFlightPrimary = mode === 'flight';
   const isTrainPrimary = mode === 'train';

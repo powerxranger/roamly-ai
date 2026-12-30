@@ -208,6 +208,24 @@ class ItineraryPromptIntegrationTests(unittest.TestCase):
         prompt = llm.ainvoke.await_args.args[0][1].content
         self.assertIn("broad display title in destination_title", prompt)
 
+    def test_plan_itinerary_preserves_existing_broad_title_on_component_edit(self):
+        state = self._state()
+        state["intent"] = {
+            "intent_type": "change_transit",
+            "needs_itinerary": False,
+            "duration_days": 4,
+        }
+        state["plan"] = {
+            "destination_title": "Thailand",
+            "overview_summary": "Existing plan overview.",
+            "budget_items": [],
+        }
+        with patch("src.agents.itinerary.get_structured_llm") as structured:
+            result = asyncio.run(plan_itinerary(state))
+
+        structured.assert_not_called()
+        self.assertEqual(result["plan"]["destination_title"], "Thailand")
+
     def test_plan_itinerary_falls_back_to_route_when_title_missing(self):
         llm = MagicMock()
         llm.ainvoke = AsyncMock(

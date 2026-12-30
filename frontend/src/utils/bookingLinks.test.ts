@@ -68,7 +68,9 @@ describe('buildFlightBookingLinks', () => {
     const byId = Object.fromEntries(links.map((link) => [link.id, link.url]));
 
     expect(links.map((link) => link.provider)).toEqual(['Google Flights', 'Skyscanner', 'Kayak']);
-    expect(byId['google-flights']).toContain('flights%20from%20DEL%20to%20HND');
+    expect(byId['google-flights']).toContain(
+      'flights%20from%20DEL%20to%20HND%20on%202026-12-20%20through%202026-12-25'
+    );
     expect(byId['skyscanner']).toBe(
       'https://www.skyscanner.com/transport/flights/del/hnd/261220/261225/?adultsv2=1&cabinclass=economy&rtn=1'
     );
@@ -203,6 +205,29 @@ describe('one-way and open-jaw flight links', () => {
     );
     expect(outbound).toContain('one-way flights from SYD to BKK in February');
     expect(returning).toContain('one-way flights from KBV to SYD in February');
+    expect(links.some((l) => l.id === 'kayak')).toBe(false);
+  });
+
+  it('infers open-jaw from a distinct return city when the third airport code is missing', () => {
+    const links = buildFlightBookingLinks({
+      origin: 'Sydney',
+      destination: 'Bangkok',
+      departureAirport: 'SYD',
+      arrivalAirport: 'BKK',
+      returnCity: 'Krabi',
+      airports: ['SYD', 'BKK'],
+      primaryMode: 'Flight',
+      duration: '9h 30m direct',
+      travelDates: 'February',
+    });
+    expect(links.map((link) => link.provider)).toEqual([
+      'Google Flights (outbound)',
+      'Google Flights (return)',
+    ]);
+    const returning = decodeURIComponent(
+      links.find((l) => l.id === 'google-flights-return')!.url
+    );
+    expect(returning).toContain('one-way flights from Krabi to SYD in February');
     expect(links.some((l) => l.id === 'kayak')).toBe(false);
   });
 
