@@ -66,6 +66,7 @@ export const App: React.FC = () => {
   const backendReady = isOnline === true;
 
   const chatBottomRef = useRef<HTMLDivElement>(null);
+  const latestAssistantRef = useRef<HTMLDivElement>(null);
   const followUpInputRef = useRef<HTMLInputElement>(null);
   const shouldFocusInputRef = useRef(false);
   const hydratedRef = useRef(false);
@@ -406,12 +407,17 @@ export const App: React.FC = () => {
     });
   }, [isOnline]);
 
-  // Smooth scroll to bottom on new messages or when processing starts
+  // Keep the progress visible while planning; once an answer lands, land the
+  // reader at the top of that answer instead of the bottom of a long plan.
+  const lastMessage = messages[messages.length - 1];
   useEffect(() => {
-    if (messages.length > 0 || isProcessing) {
+    if (!lastMessage) return;
+    if (lastMessage.role === 'assistant' && !isProcessing) {
+      latestAssistantRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
       chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages.length, isProcessing, pipelineVisible]);
+  }, [messages.length, isProcessing, pipelineVisible, lastMessage?.id, lastMessage?.role]);
 
   // After an answer lands, put the cursor back in the follow-up box so the
   // user can keep the conversation going without reaching for the mouse.
@@ -877,18 +883,24 @@ export const App: React.FC = () => {
                   .find(m => m.role === 'user')?.content || message.content;
                 const initialQuery = messages.find(m => m.role === 'user')?.content || precedingUserQuery;
 
+                const isLatestAssistant = index === messages.length - 1;
                 return (
-                  <AssistantMessageCard
+                  <div
                     key={message.id}
-                    content={message.content}
-                    data={message.data}
-                    query={precedingUserQuery}
-                    baseQuery={initialQuery}
-                    timestamp={message.timestamp}
-                    onSelectPrompt={(prompt) => handlePlanTrip(prompt)}
-                    onPrint={() => setPrintMessageId(message.id)}
-                    image={messageImages.get(message.id)}
-                  />
+                    ref={isLatestAssistant ? latestAssistantRef : undefined}
+                    className="scroll-mt-24"
+                  >
+                    <AssistantMessageCard
+                      content={message.content}
+                      data={message.data}
+                      query={precedingUserQuery}
+                      baseQuery={initialQuery}
+                      timestamp={message.timestamp}
+                      onSelectPrompt={(prompt) => handlePlanTrip(prompt)}
+                      onPrint={() => setPrintMessageId(message.id)}
+                      image={messageImages.get(message.id)}
+                    />
+                  </div>
                 );
               })}
 

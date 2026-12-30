@@ -56,6 +56,8 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
   const [hasShareLinks, setHasShareLinks] = useState(false);
   const [tabScroll, setTabScroll] = useState({ left: false, right: false });
   const tabScrollRef = useRef<HTMLDivElement>(null);
+  const tabsBarRef = useRef<HTMLDivElement>(null);
+  const tabPanelsRef = useRef<HTMLDivElement>(null);
 
   const parsedPlan = React.useMemo(() => parseTripResponse(query, data, baseQuery), [query, data, baseQuery]);
   const stayNights = React.useMemo(() => nightsFromPlan(parsedPlan), [parsedPlan]);
@@ -97,6 +99,30 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
       observer?.disconnect();
     };
   }, [updateTabScroll]);
+
+  const openTab = (nextTab: ActiveTab) => {
+    setActiveTab(nextTab);
+    const revealContentStart = () => {
+      const panel = tabPanelsRef.current;
+      const tabsBar = tabsBarRef.current;
+      if (!panel || !tabsBar) return;
+      const stickyTop = Number.parseFloat(window.getComputedStyle(tabsBar).top);
+      const tabsHeight = tabsBar.getBoundingClientRect().height;
+      const panelRect = panel.getBoundingClientRect();
+      if (!Number.isFinite(stickyTop) || !tabsHeight || !panelRect.height) return;
+      const contentStart = stickyTop + tabsHeight + 12;
+      if (panelRect.top >= contentStart) return;
+      window.scrollTo?.({
+        top: Math.max(0, window.scrollY + panelRect.top - contentStart),
+        behavior: 'smooth',
+      });
+    };
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(revealContentStart);
+    } else {
+      window.setTimeout(revealContentStart, 0);
+    }
+  };
 
   const scrollTabs = (direction: -1 | 1) => {
     const container = tabScrollRef.current;
@@ -229,7 +255,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
       </div>
 
       {/* Tabs */}
-      <div className={`sticky ${tabsStickyClassName} z-30 print:hidden`}>
+      <div ref={tabsBarRef} className={`sticky ${tabsStickyClassName} z-30 print:hidden`}>
         <div className="flex items-center gap-1.5">
           {tabScroll.left && (
             <button
@@ -266,7 +292,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                 }
                 event.preventDefault();
                 const next = tabs[nextIndex];
-                setActiveTab(next.id);
+                openTab(next.id);
                 document.getElementById(`tab-${next.id}`)?.focus();
               }}
               className="flex min-w-max space-x-1.5"
@@ -282,7 +308,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
                     aria-selected={isActive}
                     aria-controls={`panel-${tab.id}`}
                     tabIndex={isActive ? 0 : -1}
-                    onClick={() => setActiveTab(tab.id)}
+                    onClick={() => openTab(tab.id)}
                     className={`flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition-all duration-200 sm:text-sm ${
                       isActive
                         ? 'border border-terracotta bg-terracotta text-cream shadow-paper'
@@ -316,7 +342,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
         </div>
       </div>
 
-      <div className="transition-all duration-300 print:hidden">
+      <div ref={tabPanelsRef} className="transition-all duration-300 print:hidden">
         <div
           role="tabpanel"
           id="panel-overview"
@@ -328,7 +354,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
             <TripOverview
               plan={parsedPlan}
               onOpenItinerary={
-                sections.itinerary ? () => setActiveTab('itinerary') : undefined
+                sections.itinerary ? () => openTab('itinerary') : undefined
               }
             />
 
@@ -351,11 +377,11 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
               <div
                 role="button"
                 tabIndex={0}
-                onClick={() => setActiveTab('itinerary')}
+                onClick={() => openTab('itinerary')}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
-                    setActiveTab('itinerary');
+                    openTab('itinerary');
                   }
                 }}
                 className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
@@ -394,11 +420,11 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
               <div
                 role="button"
                 tabIndex={0}
-                onClick={() => setActiveTab('flights')}
+                onClick={() => openTab('flights')}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
-                    setActiveTab('flights');
+                    openTab('flights');
                   }
                 }}
                 className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
@@ -439,11 +465,11 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
               <div
                 role="button"
                 tabIndex={0}
-                onClick={() => setActiveTab('hotels')}
+                onClick={() => openTab('hotels')}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
-                    setActiveTab('hotels');
+                    openTab('hotels');
                   }
                 }}
                 className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
@@ -509,11 +535,11 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
               <div
                 role="button"
                 tabIndex={0}
-                onClick={() => setActiveTab('weather')}
+                onClick={() => openTab('weather')}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
-                    setActiveTab('weather');
+                    openTab('weather');
                   }
                 }}
                 className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-cream p-5 shadow-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-terracotta/40"
@@ -550,7 +576,7 @@ export const ResultsViewer: React.FC<ResultsViewerProps> = ({
             {hasEssentials && (
               <LocalEssentialsPreview
                 essentials={essentials}
-                onOpen={() => setActiveTab('essentials')}
+                onOpen={() => openTab('essentials')}
               />
             )}
 

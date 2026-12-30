@@ -167,6 +167,32 @@ describe('App restore flow', () => {
     ).toBe(true);
   });
 
+  it('scrolls to the start of a newly arrived answer', async () => {
+    const scrollSpy = vi.fn();
+    Element.prototype.scrollIntoView = scrollSpy;
+    mockedPlanStream.mockResolvedValue({
+      success: true,
+      thread_id: 'answer-thread',
+      response_type: 'conversation',
+      answer: 'Here is the latest answer.',
+      flight_results: '',
+      itinerary: '',
+      llm_calls: 1,
+    } as never);
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByLabelText('Describe your trip')).toBeTruthy());
+    fireEvent.change(screen.getByLabelText('Describe your trip'), {
+      target: { value: 'What should I pack?' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /plan trip/i }));
+
+    await waitFor(() => expect(screen.getByText('Here is the latest answer.')).toBeTruthy());
+    await waitFor(() => {
+      expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
   it('does not submit while an IME composition is active', async () => {
     render(<App />);
     await waitFor(() => expect(mockedHealth).toHaveBeenCalled());
