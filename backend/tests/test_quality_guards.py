@@ -13,14 +13,18 @@ from src.models.trip import Hotel, HotelList, Intent, Weather
 
 
 class ForecastWindowTests(unittest.TestCase):
-    def test_window_overlap_uses_structured_dates(self):
+    def test_window_coverage_requires_full_forecast_span(self):
         forecast = ["2026-11-12", "2026-11-13"]
-        self.assertTrue(_forecast_covers_window("2026-11-12", "2026-11-15", forecast))
-        self.assertTrue(_forecast_covers_window("2026-11-10", "2026-11-12", forecast))
+        self.assertTrue(_forecast_covers_window("2026-11-12", "2026-11-13", forecast))
+        self.assertFalse(_forecast_covers_window("2026-11-12", "2026-11-15", forecast))
+        self.assertFalse(_forecast_covers_window("2026-11-10", "2026-11-12", forecast))
         self.assertTrue(_forecast_covers_window(None, "2026-11-13", forecast))
         self.assertFalse(_forecast_covers_window("2026-11-20", "2026-11-22", forecast))
         self.assertFalse(_forecast_covers_window(None, None, forecast))
         self.assertFalse(_forecast_covers_window("2026-11-12", "2026-11-13", []))
+        self.assertFalse(
+            _forecast_covers_window("2026-11-12", "2026-11-14", ["2026-11-12", "2026-11-14"])
+        )
 
     def test_timeline_precision_is_structured_only(self):
         timeline, start, end = _weather_timeline(
@@ -427,6 +431,15 @@ class WeatherSeasonalRoutingTests(unittest.TestCase):
                     "weather": "Sunny",
                     "humidity": 48,
                     "rain_probability": 0,
+                },
+                {
+                    "date": "2026-11-13",
+                    "day": "Friday",
+                    "temp_max": 19.0,
+                    "temp_min": 13.0,
+                    "weather": "Partly cloudy",
+                    "humidity": 55,
+                    "rain_probability": 10,
                 },
             ]
         }
