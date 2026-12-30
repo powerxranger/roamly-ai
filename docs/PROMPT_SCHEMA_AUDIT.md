@@ -435,3 +435,19 @@ independent sources of truth.
 
 This sequence keeps the hard-won reliability, makes prompt changes testable, and
 directly addresses the “too many examples / too many fields” concern in a measurable way.
+
+---
+
+## 7. Phase 2 implementation outcome (2026-12-30)
+
+The phased refactor described above has been implemented across PRs #94?#98:
+
+- **Prompt templates:** 59,920 ? 30,267 chars across all templates (**~49.5% smaller**), including shared `IMAGE_INTENT_RULES` and code-computed `System Constraints`.
+- **Test coupling:** prompt-wording snapshot assertions were replaced with behavior/integration/validator tests; added held-out paraphrase suite (`eval/roamly-heldout-suite.json`, 13 tasks).
+- **Schema/state cleanup:** removed dead frontend `trip_type`, legacy `Intent.reply_message` (keeping checkpoint fallback), and `Itinerary.duration_rationale`; unified graph state schemas on shared TypedDict bases.
+- **Formal deterministic eval on merged main:** 47/47 main tasks (418/418 checks) and 13/13 held-out tasks (105/105 checks), **523/523 checks passed**.
+- **LLM judge scoring (46 plan outputs, tightened rubric):** overall **3.70/5**; main 3.70, held-out 3.67 (no generalization gap); clarity 4.00, completeness 3.93, personalization 3.74, itinerary 3.63, grounding 3.17.
+- **Follow-up quality fixes (#98):** round-trip ground transit return legs, retention of explicitly requested destination cities, per-person fare standardization, day-plan/tip consistency, and generic visa/entry guidance (no unverified named schemes).
+- **Deployment smoke:** Render backend `/health` and `/api/config` healthy on Postgres; Vercel frontend 200; guest, live plan (Lisbon, 3 days), saved trip restore, and share create/read verified.
+
+Remaining quality opportunities are primarily model-data grounding (mandatory local fees/facts when search context is thin) and deterministic overnight-base validation for long road-trip days.
