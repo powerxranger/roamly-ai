@@ -148,7 +148,7 @@ describe('one-way and open-jaw flight links', () => {
     expect(kayak).not.toContain('2027-03-19');
   });
 
-  it('builds open-jaw links using the third return airport', () => {
+  it('builds open-jaw links as two working one-way Google searches plus Kayak multi-city', () => {
     const links = buildFlightBookingLinks({
       origin: 'Boston',
       destination: 'Rome and Florence',
@@ -161,11 +161,49 @@ describe('one-way and open-jaw flight links', () => {
       travelEndDate: '2027-10-07',
       travelerCount: 2,
     });
-    const google = decodeURIComponent(links.find((l) => l.id === 'google-flights')!.url);
-    expect(google).toContain('from BOS to FCO on 2027-10-01 returning from FLR to BOS on 2027-10-07');
+    expect(links.map((link) => link.provider)).toEqual([
+      'Google Flights (outbound)',
+      'Google Flights (return)',
+      'Kayak',
+    ]);
+    const outbound = decodeURIComponent(
+      links.find((l) => l.id === 'google-flights-outbound')!.url
+    );
+    const returning = decodeURIComponent(
+      links.find((l) => l.id === 'google-flights-return')!.url
+    );
+    expect(outbound).toContain('one-way flights from BOS to FCO on 2027-10-01');
+    expect(returning).toContain('one-way flights from FLR to BOS on 2027-10-07');
     const kayak = links.find((l) => l.id === 'kayak')!.url;
     expect(kayak).toContain('/BOS-FCO/FLR-BOS/2027-10-01/2027-10-07');
     expect(links.some((l) => l.id === 'skyscanner')).toBe(false);
+  });
+
+  it('keeps undated open-jaw links working without a broken Kayak multi-city URL', () => {
+    const links = buildFlightBookingLinks({
+      origin: 'Sydney',
+      destination: 'Bangkok',
+      departureAirport: 'SYD',
+      arrivalAirport: 'BKK',
+      airports: ['SYD', 'BKK', 'KBV'],
+      primaryMode: 'Flight',
+      duration: '9h 30m direct',
+      travelDates: 'February',
+      travelerCount: 1,
+    });
+    expect(links.map((link) => link.provider)).toEqual([
+      'Google Flights (outbound)',
+      'Google Flights (return)',
+    ]);
+    const outbound = decodeURIComponent(
+      links.find((l) => l.id === 'google-flights-outbound')!.url
+    );
+    const returning = decodeURIComponent(
+      links.find((l) => l.id === 'google-flights-return')!.url
+    );
+    expect(outbound).toContain('one-way flights from SYD to BKK in February');
+    expect(returning).toContain('one-way flights from KBV to SYD in February');
+    expect(links.some((l) => l.id === 'kayak')).toBe(false);
   });
 
   it('passes the trip traveler count and one-way flag through the plan wrapper', () => {

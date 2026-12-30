@@ -231,35 +231,49 @@ export function buildFlightBookingLinks(input: FlightBookingInput): BookingLink[
     [range.checkIn, range.checkOut].filter(Boolean).join(' to ');
   const fromLabel = fromCode || fromPlace;
   const toLabel = toCode || toPlace;
-  let query: string;
-  if (oneWay) {
-    query = `one-way flights from ${fromLabel} to ${toLabel}${
-      range.checkIn ? ` on ${range.checkIn}` : dateText ? ` ${dateText}` : ''
-    }`;
-  } else if (openJaw && returnCode) {
-    query = `flights from ${fromLabel} to ${toLabel}${
-      range.checkIn ? ` on ${range.checkIn}` : ''
-    } returning from ${returnCode} to ${fromLabel}${
-      range.checkOut ? ` on ${range.checkOut}` : ''
-    }`;
-  } else {
-    query = `flights from ${fromLabel} to ${toLabel}${
-      dateText ? ` ${dateText}` : ''
-    }`;
-  }
+  const dateSuffix = (isoDate?: string): string => {
+    if (isoDate) return ` on ${isoDate}`;
+    return dateText ? ` in ${dateText}` : '';
+  };
+  const links: BookingLink[] = [];
 
-  const links: BookingLink[] = [
-    {
+  if (openJaw && returnCode) {
+    // Google Flights' natural-language search does not parse open-jaw
+    // phrases and drops back to its homepage. Link each one-way leg instead.
+    links.push({
+      id: 'google-flights-outbound',
+      provider: 'Google Flights (outbound)',
+      label: 'Search outbound flight on Google Flights',
+      url: `https://www.google.com/travel/flights?q=${encodeURIComponent(
+        `one-way flights from ${fromLabel} to ${toLabel}${dateSuffix(range.checkIn)}`
+      )}`,
+    });
+    links.push({
+      id: 'google-flights-return',
+      provider: 'Google Flights (return)',
+      label: 'Search return flight on Google Flights',
+      url: `https://www.google.com/travel/flights?q=${encodeURIComponent(
+        `one-way flights from ${returnCode} to ${fromLabel}${dateSuffix(range.checkOut)}`
+      )}`,
+    });
+  } else {
+    let query: string;
+    if (oneWay) {
+      query = `one-way flights from ${fromLabel} to ${toLabel}${dateSuffix(range.checkIn)}`;
+    } else {
+      query = `flights from ${fromLabel} to ${toLabel}${
+        dateText ? ` ${dateText}` : ''
+      }`;
+    }
+    links.push({
       id: 'google-flights',
       provider: 'Google Flights',
-      label: openJaw
-        ? 'Compare open-jaw on Google Flights'
-        : oneWay
-          ? 'Compare one-way on Google Flights'
-          : 'Compare on Google Flights',
+      label: oneWay
+        ? 'Compare one-way on Google Flights'
+        : 'Compare on Google Flights',
       url: `https://www.google.com/travel/flights?q=${encodeURIComponent(query)}`,
-    },
-  ];
+    });
+  }
 
   if (fromCode && toCode) {
     if (!openJaw) {
@@ -270,12 +284,16 @@ export function buildFlightBookingLinks(input: FlightBookingInput): BookingLink[
         url: skyscannerFlightUrl(fromCode, toCode, searchRange, adults, oneWay),
       });
     }
-    links.push({
-      id: 'kayak',
-      provider: 'Kayak',
-      label: openJaw ? 'Search multi-city on Kayak' : 'Search Kayak',
-      url: kayakFlightUrl(fromCode, toCode, range, { oneWay, returnCode }),
-    });
+    // Kayak's multi-city path needs both dates; without them it redirects to
+    // an error page, while the per-leg Google links still work flexibly.
+    if (!openJaw || (range.checkIn && range.checkOut)) {
+      links.push({
+        id: 'kayak',
+        provider: 'Kayak',
+        label: openJaw ? 'Search multi-city on Kayak' : 'Search Kayak',
+        url: kayakFlightUrl(fromCode, toCode, range, { oneWay, returnCode }),
+      });
+    }
   }
 
   return links;
