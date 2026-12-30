@@ -279,5 +279,62 @@ class PlanBudgetNoteIntegrationTests(unittest.TestCase):
         self.assertIn("2 travelers x £114 per-person midpoint", notes[1])
 
 
+class NonFlightTransportNoteTests(unittest.TestCase):
+    def test_road_option_note_uses_per_person_range_and_travelers(self):
+        note = transport_budget_note(
+            [
+                {"category": "transport", "label": "Car rental, fuel, parking", "amount": 1500.0},
+            ],
+            flight_data={
+                "road_option": {"fare_range": "$600 - $900 per person (car rental split)"}
+            },
+            traveler_count=2,
+            budget_scope="total",
+            currency="USD",
+        )
+        self.assertIsNotNone(note)
+        self.assertIn("Road: 2 travelers x $750 per-person midpoint", note)
+        self.assertIn("= $1,500", note)
+
+    def test_train_option_note_uses_per_person_range(self):
+        note = transport_budget_note(
+            [
+                {"category": "transport", "label": "Rail pass (2 adults)", "amount": 400.0},
+            ],
+            flight_data={"train_option": {"fare_range": "EUR 180 - EUR 220 per person"}},
+            traveler_count=2,
+            budget_scope="total",
+            currency="EUR",
+        )
+        self.assertIsNotNone(note)
+        euro = "\u20ac"
+        self.assertIn(f"Rail: 2 travelers x {euro}200 per-person midpoint", note)
+        self.assertIn(f"= {euro}400", note)
+
+    def test_budget_notes_include_flight_and_road_derivations(self):
+        notes = budget_notes(
+            [
+                {"category": "transport", "label": "Flights", "amount": 260.0},
+                {"category": "transport", "label": "Car rental", "amount": 1500.0},
+            ],
+            flight_data={
+                "fare_range": "$80 - $180 per person round trip",
+                "road_option": {"fare_range": "$600 - $900 per person"},
+            },
+            traveler_count=2,
+            budget_scope="total",
+            currency="USD",
+        )
+        self.assertEqual(len(notes), 2)
+        self.assertTrue(notes[0].startswith("Flights: 2 travelers x $130"))
+        self.assertTrue(notes[1].startswith("Road: 2 travelers x $750"))
+
+    def test_hotels_prompt_discourages_short_hop_base_splits(self):
+        from src.agents.prompts import HOTELS_PROMPT
+
+        self.assertIn("do not split nights between bases less than about 1 hour apart", HOTELS_PROMPT)
+        self.assertLessEqual(len(HOTELS_PROMPT), 3000)
+
+
 if __name__ == "__main__":
     unittest.main()

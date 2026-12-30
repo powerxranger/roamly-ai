@@ -412,7 +412,21 @@ def stay_budget_note(
     )
 
 
-def _flight_budget_item(items: list[dict[str, Any]] | None) -> dict[str, Any] | None:
+_FLIGHT_LABELS = ("flight", "airfare", "air fare", "air ticket", "air ")
+_TRAIN_LABELS = ("train", "rail", "shinkansen", "eurail", "interrail")
+_ROAD_LABELS = ("car", "road", "drive", "fuel", "petrol", "rental")
+_PER_PERSON_PHRASES = (
+    " per person ",
+    " per adult ",
+    " per traveler ",
+    " per traveller ",
+    " pp ",
+)
+
+
+def _transport_budget_item(
+    items: list[dict[str, Any]] | None, tokens: tuple[str, ...]
+) -> dict[str, Any] | None:
     for item in items or []:
         if hasattr(item, "model_dump"):
             item = item.model_dump()
@@ -421,9 +435,95 @@ def _flight_budget_item(items: list[dict[str, Any]] | None) -> dict[str, Any] | 
         if str(item.get("category") or "").strip().lower() != "transport":
             continue
         label = str(item.get("label") or "").lower()
-        if any(token in label for token in ("flight", "airfare", "air fare", "air ticket", "air ")):
+        if any(token in label for token in tokens):
             return item
     return None
+
+
+def _transport_note(
+    kind_label: str,
+    tokens: tuple[str, ...],
+    fare_range: Any,
+    items: list[dict[str, Any]] | None,
+    *,
+    traveler_count: int | None,
+    budget_scope: str | None,
+    currency: str | None,
+) -> str | None:
+    range_text = str(fare_range or "").strip()
+    numbers = [float(value.replace(",", "")) for value in _NUMBER_RE.findall(range_text)]
+    if len(numbers) < 2:
+        return None
+    lowered = " " + re.sub(r"[^a-z0-9]+", " ", range_text.lower()) + " "
+    if not any(phrase in lowered for phrase in _PER_PERSON_PHRASES):
+        return None
+    item = _transport_budget_item(items, tokens)
+    if item is None:
+        return None
+    try:
+        amount = float(item.get("amount"))
+    except (TypeError, ValueError):
+        return None
+    midpoint = (numbers[0] + numbers[1]) / 2
+    scope = str(budget_scope or "total").strip().lower()
+    travelers = (
+        traveler_count if isinstance(traveler_count, int) and traveler_count > 0 else 1
+    )
+    multiplier = 1 if scope == "per_person" else travelers
+    expected = round(midpoint * multiplier, 2)
+    if abs(amount - expected) > max(1.0, expected * 0.02):
+        return None
+    marker = budget_marker(currency)
+    indian = str(currency or "").strip().upper() == "INR"
+    low = _format_amount(numbers[0], indian=indian)
+    high = _format_amount(numbers[1], indian=indian)
+    mid = _format_amount(midpoint, indian=indian)
+    if multiplier > 1:
+        return (
+            f"{kind_label}: {multiplier} travelers x {marker}{mid} per-person midpoint "
+            f"(listed {marker}{low}-{marker}{high} per person) = "
+            f"{marker}{_format_amount(expected, indian=indian)}"
+        )
+    return (
+        f"{kind_label}: {marker}{mid} per-person midpoint "
+        f"(listed {marker}{low}-{marker}{high} per person) = "
+        f"{marker}{_format_amount(expected, indian=indian)}"
+    )
+
+
+def _transport_notes(
+    items: list[dict[str, Any]] | None,
+    *,
+    flight_data: dict[str, Any] | None = None,
+    traveler_count: int | None = None,
+    budget_scope: str | None = "total",
+    currency: str | None = None,
+) -> list[str]:
+    data = flight_data or {}
+    train_option = (
+        data.get("train_option") if isinstance(data.get("train_option"), dict) else {}
+    )
+    road_option = (
+        data.get("road_option") if isinstance(data.get("road_option"), dict) else {}
+    )
+    notes: list[str] = []
+    for kind_label, tokens, fare_range in (
+        ("Flights", _FLIGHT_LABELS, data.get("fare_range")),
+        ("Rail", _TRAIN_LABELS, train_option.get("fare_range")),
+        ("Road", _ROAD_LABELS, road_option.get("fare_range")),
+    ):
+        note = _transport_note(
+            kind_label,
+            tokens,
+            fare_range,
+            items,
+            traveler_count=traveler_count,
+            budget_scope=budget_scope,
+            currency=currency,
+        )
+        if note:
+            notes.append(note)
+    return notes
 
 
 def transport_budget_note(
@@ -434,49 +534,15 @@ def transport_budget_note(
     budget_scope: str | None = "total",
     currency: str | None = None,
 ) -> str | None:
-    """Arithmetic behind the flights line against the listed per-person range.
-
-    Returns None when the fare range is not explicitly per person or the
-    budgeted amount does not match the midpoint calculation, so the note never
-    invents a derivation for numbers it cannot reconcile.
-    """
-    fare_range = str((flight_data or {}).get("fare_range") or "").strip()
-    numbers = [float(value.replace(",", "")) for value in _NUMBER_RE.findall(fare_range)]
-    if len(numbers) < 2:
-        return None
-    lowered = " " + re.sub(r"[^a-z0-9]+", " ", fare_range.lower()) + " "
-    if " per person " not in lowered and " per traveler " not in lowered and " per traveller " not in lowered and " pp " not in lowered:
-        return None
-    item = _flight_budget_item(items)
-    if item is None:
-        return None
-    try:
-        amount = float(item.get("amount"))
-    except (TypeError, ValueError):
-        return None
-    midpoint = (numbers[0] + numbers[1]) / 2
-    scope = str(budget_scope or "total").strip().lower()
-    travelers = traveler_count if isinstance(traveler_count, int) and traveler_count > 0 else 1
-    multiplier = 1 if scope == "per_person" else travelers
-    expected = round(midpoint * multiplier, 2)
-    if abs(amount - expected) > max(1.0, expected * 0.02):
-        return None
-    marker = budget_marker(currency)
-    indian = str(currency or "").strip().upper() == "INR"
-    low = _format_range_number(numbers[0], indian=indian)
-    high = _format_range_number(numbers[1], indian=indian)
-    mid = _format_amount(midpoint, indian=indian)
-    if multiplier > 1:
-        return (
-            f"Flights: {multiplier} travelers x {marker}{mid} per-person midpoint "
-            f"(listed {marker}{low}-{marker}{high} per person) = "
-            f"{marker}{_format_amount(expected, indian=indian)}"
-        )
-    return (
-        f"Flights: {marker}{mid} per-person midpoint "
-        f"(listed {marker}{low}-{marker}{high} per person) = "
-        f"{marker}{_format_amount(expected, indian=indian)}"
+    """First transport derivation that reconciles with the listed per-person range."""
+    notes = _transport_notes(
+        items,
+        flight_data=flight_data,
+        traveler_count=traveler_count,
+        budget_scope=budget_scope,
+        currency=currency,
     )
+    return notes[0] if notes else None
 
 
 def budget_notes(
@@ -508,13 +574,13 @@ def budget_notes(
         if stay_note:
             notes.append(stay_note)
     if "transport" in categories:
-        flight_note = transport_budget_note(
-            normalized,
-            flight_data=flight_data,
-            traveler_count=traveler_count,
-            budget_scope=budget_scope,
-            currency=currency,
+        notes.extend(
+            _transport_notes(
+                normalized,
+                flight_data=flight_data,
+                traveler_count=traveler_count,
+                budget_scope=budget_scope,
+                currency=currency,
+            )
         )
-        if flight_note:
-            notes.append(flight_note)
     return notes
