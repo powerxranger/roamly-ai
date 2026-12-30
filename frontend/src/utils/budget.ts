@@ -10,6 +10,48 @@ export interface BudgetSummary {
   items?: BudgetLineItem[];
 }
 
+/** Sentence-case a budget component label without mangling acronyms/casing. */
+export function formatBudgetLabel(label: string): string {
+  const text = (label || '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+  const firstWord = text.split(' ')[0];
+  if (/^[a-z]/.test(text) && firstWord === firstWord.toLowerCase()) {
+    return text[0].toUpperCase() + text.slice(1);
+  }
+  return text;
+}
+
+/** Sentence-case labels at component boundaries without changing parenthetical text. */
+export function formatBudgetBreakdown(value: string): string {
+  const text = (value || '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+  const segments: string[] = [];
+  const separators: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === '(') {
+      depth += 1;
+    } else if (char === ')') {
+      depth = Math.max(0, depth - 1);
+    } else if (
+      depth === 0 &&
+      (char === '+' || char === '\u00b7') &&
+      /\s/.test(text[index - 1] || '') &&
+      /\s/.test(text[index + 1] || '')
+    ) {
+      segments.push(text.slice(start, index - 1));
+      separators.push(text.slice(index - 1, index + 2));
+      start = index + 2;
+    }
+  }
+  segments.push(text.slice(start));
+  return segments
+    .map((segment, index) => formatBudgetLabel(segment) + (separators[index] || ''))
+    .join('');
+}
+
 export function formatBudgetAmount(amount: number, currencyCode?: string): string {
   const code = (currencyCode || 'USD').trim().toUpperCase() || 'USD';
   const locale = code === 'INR' ? 'en-IN' : 'en-US';
@@ -52,7 +94,7 @@ export function splitBudgetSummary(
   const text = (budget || '').replace(/\s+/g, ' ').trim();
   const structuredItems = (items || []).map((item) => ({
     category: item.category,
-    label: item.label || item.category.replace(/_/g, ' '),
+    label: formatBudgetLabel(item.label || item.category.replace(/_/g, ' ')),
     amount: formatBudgetAmount(item.amount, currencyCode || undefined),
   }));
 
@@ -78,7 +120,7 @@ export function splitBudgetSummary(
   }
 
   const total = text.slice(0, separator).trim();
-  const breakdown = text.slice(separator + 1).trim();
+  const breakdown = formatBudgetBreakdown(text.slice(separator + 1));
   if (!total || !breakdown) {
     return structuredItems.length > 0
       ? { total: text, breakdown: structuredBreakdown, items: structuredItems }
