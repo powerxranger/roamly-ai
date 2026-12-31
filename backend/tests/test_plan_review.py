@@ -115,6 +115,9 @@ class PlanReviewUnitTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Old Town & Market", prompt)
         self.assertIn("Required day count: 3.", prompt)
         self.assertIn("never to drop the request or switch to a different transport mode", prompt)
+        self.assertIn("final day that ignores the Transit Context's return leg", prompt)
+        self.assertIn("an N-day trip has N-1 nights", prompt)
+        self.assertIn("stay type or experience", prompt)
 
     async def test_review_is_skipped_without_llm_key(self):
         with patch("src.agents.plan_review.has_llm_key", return_value=False), patch(

@@ -98,7 +98,7 @@ Route Constraint: {route_constraint}
 Guidelines:
 - Match every stay to the traveler's stated style, budget, and group needs; every option must be affordable within the stay share of any stated budget cap. When no style or budget is given, prefer realistic mid-range, boutique, or value options and never include ultra-luxury unless requested.
 - Single-city trip: return 3 hotel options in that one city, with city empty and nights null. All three must fit the traveler's stated style and budget tier.
-- Multi-city/multi-base trip: return exactly one stay per overnight base city in visiting order, set city to the base name and nights to the planned nights at that base so all nights sum to {nights_rule}. Include every explicitly requested destination city as a base when it fits the trip length; never drop a requested city merely to slow the pace. Group by overnight base, never by tier, and make the first and last bases satisfy the Route Constraint above.
+- Multi-city/multi-base trip: return exactly one stay per overnight base city in visiting order, set city to the base name and nights to the planned nights at that base so all nights sum to {nights_rule}. Include every explicitly requested destination city as a base when it fits the trip length; never drop a requested city merely to slow the pace. When the traveler names a stay type or experience (overnight houseboat, ryokan, riad, villa, glamping), keep a stay of that type as a base rather than a regular hotel. Group by overnight base, never by tier, and make the first and last bases satisfy the Route Constraint above.
 - Road trips, loops, and high-altitude routes: spread stays along the route at sensible overnight stops, including intermediate transit towns on driving legs over about 6 hours and gradual-ascent stops before high-altitude hubs. For round-trip loops budget both outbound and return driving legs; keep the final stay at the return hub or near its airport. On a self-drive round trip that ends at the traveler's origin city, do not add a hotel night in the origin city: keep the final night at the destination base and let the last day drive home. If a named full loop needs more days than the trip length at about 3-4 hours driving/day, keep stays inside a compact regional route instead.
 - Every stay belongs to exactly one base city; name the city in location too, and keep alternatives for a city in that same city. A stay's name, city, and location must agree: never assign a hotel named for or located in one base to a different base on the route. Do not list out-of-season amenities or features.
 - Quote every nightly price_range in the single trip currency with the same symbol/code on every card; convert search-context rates when needed and never mix currencies or dollar styles.
@@ -106,7 +106,7 @@ Guidelines:
 Search Context:
 {hotel_data}
 
-- Keep hotel changes purposeful: do not split nights between bases less than about 1 hour apart, and when a route returns to a city already used as a base, keep the same hotel and combine those nights into one stay where the route allows.
+- Keep hotel changes purposeful: never repeat the same property, never split nights between bases under ~1 hour apart, and reuse the same hotel when a route returns to a base city.
 
 Return HotelList with name, tier ('Luxury', 'Boutique', 'Value', or 'Recommended'), city, nights, price_range (e.g. '$180 - $260/night'), neighborhood location, up to 4 amenities, and one short plain-prose description sentence (max ~22 words).
 """
