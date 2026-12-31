@@ -336,8 +336,47 @@ class NonFlightTransportNoteTests(unittest.TestCase):
     def test_hotels_prompt_discourages_short_hop_base_splits(self):
         from src.agents.prompts import HOTELS_PROMPT
 
-        self.assertIn("do not split nights between bases less than about 1 hour apart", HOTELS_PROMPT)
+        self.assertIn("never split nights between bases under ~1 hour apart", HOTELS_PROMPT)
+        self.assertIn("never repeat the same property", HOTELS_PROMPT)
+        self.assertIn("keep a stay of that type as a base", HOTELS_PROMPT)
         self.assertLessEqual(len(HOTELS_PROMPT), 3000)
+
+    def test_duplicate_hotel_properties_are_flagged(self):
+        hotels = [
+            Hotel(
+                name="Nest Nusa Dua",
+                tier="Recommended",
+                city="Denpasar",
+                nights=2,
+                price_range="INR 5,000 - INR 7,000/night",
+                location="Nusa Dua, Denpasar",
+            ),
+            Hotel(
+                name="Samhita Ubud",
+                tier="Boutique",
+                city="Ubud",
+                nights=2,
+                price_range="INR 4,500 - INR 6,500/night",
+                location="Ubud Center, Ubud",
+            ),
+            Hotel(
+                name="Nest Nusa Dua",
+                tier="Recommended",
+                city="Denpasar",
+                nights=2,
+                price_range="INR 5,000 - INR 7,000/night",
+                location="Nusa Dua, Denpasar",
+            ),
+        ]
+        issues = _hotel_quality_issues(
+            hotels,
+            stay_style="mid_range",
+            total_nights=6,
+            multi_city=True,
+            arrival_city="Denpasar",
+            return_city="Denpasar",
+        )
+        self.assertTrue(any("duplicate hotel entries" in issue for issue in issues), issues)
 
 
 class SingleCityOptionNormalizationTests(unittest.TestCase):
@@ -408,7 +447,7 @@ class SingleCityOptionNormalizationTests(unittest.TestCase):
         from src.agents.prompts import FLIGHTS_PROMPT, HOTELS_PROMPT, ITINERARY_PROMPT
 
         self.assertIn("rail trip", FLIGHTS_PROMPT)
-        self.assertIn("combine those nights into one stay", HOTELS_PROMPT)
+        self.assertIn("reuse the same hotel when a route returns to a base city", HOTELS_PROMPT)
         self.assertIn("rather than understating fares", ITINERARY_PROMPT)
         self.assertLessEqual(len(FLIGHTS_PROMPT), 5500)
         self.assertLessEqual(len(HOTELS_PROMPT), 3000)

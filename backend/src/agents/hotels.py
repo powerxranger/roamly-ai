@@ -83,6 +83,22 @@ def _hotel_quality_issues(
             f"A single-city trip needs 3 hotel options; got {len(hotels)}."
         )
 
+    seen_names: set[str] = set()
+    duplicate_names: list[str] = []
+    for hotel in hotels:
+        key = " ".join(str(hotel.name or "").lower().split())
+        if not key:
+            continue
+        if key in seen_names and hotel.name not in duplicate_names:
+            duplicate_names.append(hotel.name)
+        seen_names.add(key)
+    if duplicate_names:
+        issues.append(
+            "Each stay entry must be a different property; remove duplicate hotel "
+            "entries (" + ", ".join(duplicate_names) + ") and give the repeated "
+            "stop its own stay."
+        )
+
     if style != "luxury":
         luxury = [
             hotel.name
