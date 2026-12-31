@@ -2,6 +2,7 @@
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
+from src.agents.plan_review import review_plan
 from src.agents.prompts import IMAGE_INTENT_RULES, ITINERARY_PROMPT
 from src.clients.llm import get_structured_llm
 from src.config.settings import (
@@ -395,7 +396,7 @@ async def plan_itinerary(state: TripState):
             schedule_issue = _day_schedule_issue(result.days or [], expected_days)
             if schedule_issue:
                 try:
-                    llm_increment = 2
+                    llm_increment += 1
                     corrected: Itinerary = await structured_llm.ainvoke([
                         system_message,
                         HumanMessage(
@@ -420,6 +421,54 @@ async def plan_itinerary(state: TripState):
                 raise RuntimeError(
                     f"Itinerary failed schedule validation for '{prompt_destination}': {schedule_issue}"
                 )
+
+            # Review the finished draft against the request, constraints, and
+            # authoritative contexts; on material defects, do one repair retry.
+            review_issues = await review_plan(
+                query=state.get("query", ""),
+                history=list(state.get("history") or []),
+                constraints=itinerary_constraints,
+                flight_data=state.get("flight_data"),
+                hotel_data=state.get("hotel_data"),
+                draft=result,
+                expected_days=expected_days,
+            )
+            if review_issues:
+                print(
+                    "[Itinerary] Plan review flagged "
+                    f"{len(review_issues)} defect(s); retrying with corrections."
+                )
+                repair_prompt = (
+                    f"{prompt}\n\nCorrection required — an internal review found these "
+                    "material defects in your previous draft:\n- "
+                    + "\n- ".join(review_issues)
+                    + "\nRewrite the COMPLETE itinerary as a new JSON object fixing every "
+                    "defect above while keeping what already works. Keep exactly "
+                    f"{expected_days or len(result.days or [])} days numbered sequentially "
+                    "and stay consistent with the Transit, Accommodation, and Climate "
+                    "Contexts."
+                )
+                try:
+                    llm_increment += 1
+                    repaired: Itinerary = await structured_llm.ainvoke([
+                        system_message,
+                        HumanMessage(content=repair_prompt),
+                    ])
+                    repair_schedule_issue = _day_schedule_issue(
+                        repaired.days or [], expected_days
+                    )
+                    if repair_schedule_issue:
+                        print(
+                            "[Itinerary] Repair draft failed day-count validation "
+                            f"({repair_schedule_issue}); keeping prior draft."
+                        )
+                    else:
+                        result = repaired
+                except Exception as repair_err:
+                    print(
+                        "[Itinerary] Plan-review repair retry failed "
+                        f"({repair_err}); keeping prior draft."
+                    )
 
             hotel_data = state.get("hotel_data")
             if budget_amount is not None and budget_cap_party is not None:
@@ -482,7 +531,7 @@ async def plan_itinerary(state: TripState):
                                 and not _day_schedule_issue(retry_result.days or [], expected_days)
                             ):
                                 result = retry_result
-                                llm_increment = 2
+                                llm_increment += 1
                             else:
                                 print(
                                     "[Itinerary] Budget-cap retry still exceeded the cap; "
