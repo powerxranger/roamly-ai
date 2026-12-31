@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "roamly-travel",
-  "description": "43-task Roamly AI eval suite with declarative checks and the travel-plan LLM judge rubric. Imported through the Verdict Workbench UI.",
+  "description": "Single canonical 50-task Roamly AI eval suite: 34 single-turn plans, 8 multi-turn conversations, and 8 routing/advice/boundary tasks, with declarative checks, the 4-task smoke tier, and the travel-plan LLM judge rubric. Imported through the Verdict Workbench UI.",
   "tiers": {
     "smoke": [
       "rome-weekend-3d",
@@ -3675,6 +3675,676 @@
       "metadata": {
         "category": "plan",
         "num_days": 3
+      }
+    },
+    {
+      "id": "blue-ridge-roadtrip-5d",
+      "message": "Plan a 5-day self-drive road trip from Atlanta to Asheville via the Blue Ridge Parkway in October for two friends who love hiking, mountain views, and small towns.",
+      "expected": {
+        "checks": [
+          {
+            "name": "response_type_ok",
+            "type": "equals",
+            "path": "output.response_type",
+            "value": "plan"
+          },
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "plan_present",
+            "type": "truthy",
+            "path": "output.plan"
+          },
+          {
+            "name": "itinerary_day_count",
+            "type": "array_length_equals",
+            "path": "output.plan.itinerary_days",
+            "value": 5
+          },
+          {
+            "name": "destinations_covered",
+            "type": "contains_all",
+            "path": "$text",
+            "values": [
+              "Blue Ridge",
+              "Asheville"
+            ],
+            "fold": true
+          },
+          {
+            "name": "plan_sections_complete",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.overview_summary",
+              "output.plan.estimated_budget",
+              "output.plan.itinerary_days",
+              "output.plan.hotels",
+              "output.plan.recommendations",
+              "output.plan.followup_suggestions"
+            ],
+            "any_of": [
+              [
+                "output.plan.flights.summary",
+                "output.plan.flights.train_option",
+                "output.plan.flights.road_option",
+                "output.plan.flights.airlines",
+                "output.plan.flights.duration",
+                "output.plan.flights.mode_recommendation"
+              ],
+              [
+                "output.plan.weather.forecast_summary",
+                "output.plan.weather.current_conditions",
+                "output.plan.weather.packing_list"
+              ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
+          }
+        ]
+      },
+      "metadata": {
+        "category": "plan",
+        "num_days": 5
+      }
+    },
+    {
+      "id": "norway-fjords-6d",
+      "message": "Plan a 6-day trip from London to Norway in May for a solo traveler who loves fjords, hiking, and scenic trains, visiting Oslo and Bergen, on a mid-range budget.",
+      "expected": {
+        "checks": [
+          {
+            "name": "response_type_ok",
+            "type": "equals",
+            "path": "output.response_type",
+            "value": "plan"
+          },
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "plan_present",
+            "type": "truthy",
+            "path": "output.plan"
+          },
+          {
+            "name": "itinerary_day_count",
+            "type": "array_length_equals",
+            "path": "output.plan.itinerary_days",
+            "value": 6
+          },
+          {
+            "name": "destinations_covered",
+            "type": "contains_all",
+            "path": "$text",
+            "values": [
+              "Oslo",
+              "Bergen"
+            ],
+            "fold": true
+          },
+          {
+            "name": "plan_sections_complete",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.overview_summary",
+              "output.plan.estimated_budget",
+              "output.plan.itinerary_days",
+              "output.plan.hotels",
+              "output.plan.recommendations",
+              "output.plan.followup_suggestions"
+            ],
+            "any_of": [
+              [
+                "output.plan.flights.summary",
+                "output.plan.flights.train_option",
+                "output.plan.flights.road_option",
+                "output.plan.flights.airlines",
+                "output.plan.flights.duration",
+                "output.plan.flights.mode_recommendation"
+              ],
+              [
+                "output.plan.weather.forecast_summary",
+                "output.plan.weather.current_conditions",
+                "output.plan.weather.packing_list"
+              ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
+          }
+        ]
+      },
+      "metadata": {
+        "category": "plan",
+        "num_days": 6
+      }
+    },
+    {
+      "id": "lisbon-sintra-4d",
+      "message": "Plan a 4-day trip from Madrid to Lisbon with a day trip to Sintra in March for a couple who love pastries, viewpoints, and trams.",
+      "expected": {
+        "checks": [
+          {
+            "name": "response_type_ok",
+            "type": "equals",
+            "path": "output.response_type",
+            "value": "plan"
+          },
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "plan_present",
+            "type": "truthy",
+            "path": "output.plan"
+          },
+          {
+            "name": "itinerary_day_count",
+            "type": "array_length_equals",
+            "path": "output.plan.itinerary_days",
+            "value": 4
+          },
+          {
+            "name": "destinations_covered",
+            "type": "contains_all",
+            "path": "$text",
+            "values": [
+              "Lisbon",
+              "Sintra"
+            ],
+            "fold": true
+          },
+          {
+            "name": "plan_sections_complete",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.overview_summary",
+              "output.plan.estimated_budget",
+              "output.plan.itinerary_days",
+              "output.plan.hotels",
+              "output.plan.recommendations",
+              "output.plan.followup_suggestions"
+            ],
+            "any_of": [
+              [
+                "output.plan.flights.summary",
+                "output.plan.flights.train_option",
+                "output.plan.flights.road_option",
+                "output.plan.flights.airlines",
+                "output.plan.flights.duration",
+                "output.plan.flights.mode_recommendation"
+              ],
+              [
+                "output.plan.weather.forecast_summary",
+                "output.plan.weather.current_conditions",
+                "output.plan.weather.packing_list"
+              ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
+          }
+        ]
+      },
+      "metadata": {
+        "category": "plan",
+        "num_days": 4
+      }
+    },
+    {
+      "id": "queenstown-7d",
+      "message": "Plan a 7-day trip from Sydney to Queenstown, New Zealand in February for two travelers who love hiking, lakes, and wine, with a mid-range budget of AUD 6,000 total.",
+      "expected": {
+        "checks": [
+          {
+            "name": "response_type_ok",
+            "type": "equals",
+            "path": "output.response_type",
+            "value": "plan"
+          },
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "plan_present",
+            "type": "truthy",
+            "path": "output.plan"
+          },
+          {
+            "name": "itinerary_day_count",
+            "type": "array_length_equals",
+            "path": "output.plan.itinerary_days",
+            "value": 7
+          },
+          {
+            "name": "destinations_covered",
+            "type": "contains_all",
+            "path": "$text",
+            "values": [
+              "Queenstown"
+            ],
+            "fold": true
+          },
+          {
+            "name": "plan_sections_complete",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.overview_summary",
+              "output.plan.estimated_budget",
+              "output.plan.itinerary_days",
+              "output.plan.hotels",
+              "output.plan.recommendations",
+              "output.plan.followup_suggestions"
+            ],
+            "any_of": [
+              [
+                "output.plan.flights.summary",
+                "output.plan.flights.train_option",
+                "output.plan.flights.road_option",
+                "output.plan.flights.airlines",
+                "output.plan.flights.duration",
+                "output.plan.flights.mode_recommendation"
+              ],
+              [
+                "output.plan.weather.forecast_summary",
+                "output.plan.weather.current_conditions",
+                "output.plan.weather.packing_list"
+              ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
+          }
+        ]
+      },
+      "metadata": {
+        "category": "plan",
+        "num_days": 7
+      }
+    },
+    {
+      "id": "central-europe-rail-7d",
+      "message": "Plan a 7-day rail trip from Vienna to Prague and Budapest in May for two travelers who love architecture, cafes, and river walks.",
+      "expected": {
+        "checks": [
+          {
+            "name": "response_type_ok",
+            "type": "equals",
+            "path": "output.response_type",
+            "value": "plan"
+          },
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "plan_present",
+            "type": "truthy",
+            "path": "output.plan"
+          },
+          {
+            "name": "itinerary_day_count",
+            "type": "array_length_equals",
+            "path": "output.plan.itinerary_days",
+            "value": 7
+          },
+          {
+            "name": "destinations_covered",
+            "type": "contains_all",
+            "path": "$text",
+            "values": [
+              "Prague",
+              "Budapest"
+            ],
+            "fold": true
+          },
+          {
+            "name": "plan_sections_complete",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.overview_summary",
+              "output.plan.estimated_budget",
+              "output.plan.itinerary_days",
+              "output.plan.hotels",
+              "output.plan.recommendations",
+              "output.plan.followup_suggestions"
+            ],
+            "any_of": [
+              [
+                "output.plan.flights.summary",
+                "output.plan.flights.train_option",
+                "output.plan.flights.road_option",
+                "output.plan.flights.airlines",
+                "output.plan.flights.duration",
+                "output.plan.flights.mode_recommendation"
+              ],
+              [
+                "output.plan.weather.forecast_summary",
+                "output.plan.weather.current_conditions",
+                "output.plan.weather.packing_list"
+              ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
+          }
+        ]
+      },
+      "metadata": {
+        "category": "plan",
+        "num_days": 7
+      }
+    },
+    {
+      "id": "azores-6d",
+      "message": "Plan a 6-day trip from Boston to São Miguel in the Azores in July for a family of three who love hiking, hot springs, and whale watching, with a mid-range budget of $5,500 total.",
+      "expected": {
+        "checks": [
+          {
+            "name": "response_type_ok",
+            "type": "equals",
+            "path": "output.response_type",
+            "value": "plan"
+          },
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "plan_present",
+            "type": "truthy",
+            "path": "output.plan"
+          },
+          {
+            "name": "itinerary_day_count",
+            "type": "array_length_equals",
+            "path": "output.plan.itinerary_days",
+            "value": 6
+          },
+          {
+            "name": "destinations_covered",
+            "type": "contains_all",
+            "path": "$text",
+            "values": [
+              "Azores"
+            ],
+            "fold": true
+          },
+          {
+            "name": "plan_sections_complete",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.overview_summary",
+              "output.plan.estimated_budget",
+              "output.plan.itinerary_days",
+              "output.plan.hotels",
+              "output.plan.recommendations",
+              "output.plan.followup_suggestions"
+            ],
+            "any_of": [
+              [
+                "output.plan.flights.summary",
+                "output.plan.flights.train_option",
+                "output.plan.flights.road_option",
+                "output.plan.flights.airlines",
+                "output.plan.flights.duration",
+                "output.plan.flights.mode_recommendation"
+              ],
+              [
+                "output.plan.weather.forecast_summary",
+                "output.plan.weather.current_conditions",
+                "output.plan.weather.packing_list"
+              ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
+          }
+        ]
+      },
+      "metadata": {
+        "category": "plan",
+        "num_days": 6
+      }
+    },
+    {
+      "id": "kenya-safari-6d",
+      "message": "Plan a 6-day trip from Nairobi to the Maasai Mara and Lake Naivasha in August for a couple who love wildlife, photography, and sunsets.",
+      "expected": {
+        "checks": [
+          {
+            "name": "response_type_ok",
+            "type": "equals",
+            "path": "output.response_type",
+            "value": "plan"
+          },
+          {
+            "name": "answer_present",
+            "type": "min_length",
+            "path": "output.answer",
+            "min": 40
+          },
+          {
+            "name": "plan_present",
+            "type": "truthy",
+            "path": "output.plan"
+          },
+          {
+            "name": "itinerary_day_count",
+            "type": "array_length_equals",
+            "path": "output.plan.itinerary_days",
+            "value": 6
+          },
+          {
+            "name": "destinations_covered",
+            "type": "contains_all",
+            "path": "$text",
+            "values": [
+              "Mara",
+              "Naivasha"
+            ],
+            "fold": true
+          },
+          {
+            "name": "plan_sections_complete",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.overview_summary",
+              "output.plan.estimated_budget",
+              "output.plan.itinerary_days",
+              "output.plan.hotels",
+              "output.plan.recommendations",
+              "output.plan.followup_suggestions"
+            ],
+            "any_of": [
+              [
+                "output.plan.flights.summary",
+                "output.plan.flights.train_option",
+                "output.plan.flights.road_option",
+                "output.plan.flights.airlines",
+                "output.plan.flights.duration",
+                "output.plan.flights.mode_recommendation"
+              ],
+              [
+                "output.plan.weather.forecast_summary",
+                "output.plan.weather.current_conditions",
+                "output.plan.weather.packing_list"
+              ]
+            ]
+          },
+          {
+            "name": "destination_title_present",
+            "type": "truthy",
+            "path": "output.plan.destination_title"
+          },
+          {
+            "name": "primary_mode_present",
+            "type": "truthy",
+            "path": "output.plan.flights.primary_mode"
+          },
+          {
+            "name": "budget_itemized",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.budget_items"
+            ]
+          },
+          {
+            "name": "weather_packing_present",
+            "type": "non_empty",
+            "paths": [
+              "output.plan.weather.packing_list"
+            ]
+          }
+        ]
+      },
+      "metadata": {
+        "category": "plan",
+        "num_days": 6
       }
     }
   ]
