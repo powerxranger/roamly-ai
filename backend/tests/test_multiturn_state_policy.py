@@ -565,6 +565,14 @@ class PromptAndRunnerContractTests(unittest.TestCase):
         self.assertIn("One-way trip:", ROUTER_PROMPT)
         self.assertLessEqual(len(ROUTER_PROMPT), 8500)
 
+    def test_router_prompt_treats_explicit_start_city_as_origin(self):
+        self.assertIn("When the route explicitly starts in a named city", ROUTER_PROMPT)
+        self.assertIn(
+            "do not ask for a departure city when the starting city is given",
+            ROUTER_PROMPT,
+        )
+        self.assertLessEqual(len(ROUTER_PROMPT), 8500)
+
     def test_router_prompt_states_explicit_count_precedence(self):
         self.assertIn("explicit number of days or nights", ROUTER_PROMPT)
         self.assertIn("even when an idiom such as 'weekend' or 'long weekend' is also present", ROUTER_PROMPT)
