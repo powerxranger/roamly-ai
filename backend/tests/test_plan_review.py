@@ -114,6 +114,7 @@ class PlanReviewUnitTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Old Town Inn", prompt)
         self.assertIn("Old Town & Market", prompt)
         self.assertIn("Required day count: 3.", prompt)
+        self.assertIn("never to drop the request or switch to a different transport mode", prompt)
 
     async def test_review_is_skipped_without_llm_key(self):
         with patch("src.agents.plan_review.has_llm_key", return_value=False), patch(
@@ -194,6 +195,8 @@ class PlanReviewRepairIntegrationTests(unittest.IsolatedAsyncioTestCase):
         repair_prompt = itinerary_llm.ainvoke.await_args_list[1].args[0][1].content
         self.assertIn("Add the requested museum to Day 2.", repair_prompt)
         self.assertIn("internal review found these material defects", repair_prompt)
+        self.assertIn("Do not resolve a defect by dropping an explicitly requested", repair_prompt)
+        self.assertIn("keep the request and adjust the surrounding days", repair_prompt)
         stays = next(
             item
             for item in result["plan"]["budget_items"]
