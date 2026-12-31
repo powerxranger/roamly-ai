@@ -58,13 +58,16 @@ In the Verdict Workbench **Agents** tab:
 ## 2. Suite JSON
 
 `roamly-suite.json` is the single source of truth for Roamly's evaluation:
-50 tasks (34 single-turn plans, 8 multi-turn conversations, 8 routing/advice/
-boundary cases), declarative checks, the 4-task smoke tier, and the travel-plan
-judge rubric. Import it through the Verdict Workbench UI to populate the suite.
+26 tasks (15 single-turn plans, 5 multi-turn conversations, 6 routing/advice/
+boundary/infeasible cases), declarative checks, the 4-task smoke tier, and the
+travel-plan judge rubric. Import it through the Verdict Workbench UI to populate
+the suite.
 
-Keep every task we want to evaluate in this one file; delete, merge, or update
-tasks here instead of adding parallel or held-out suite files. Use the smoke
-tier for quick checks and the full suite before releases, and keep
+Keep every task we want to evaluate in this one lean file; delete, merge, or
+update tasks here instead of adding parallel or held-out suite files. Every
+task must cover a distinct output shape, region, constraint, or failure mode —
+prefer updating or merging an existing task over adding a near-duplicate. Use
+the smoke tier for quick checks and the full suite before releases, and keep
 prompt/validator regressions in the automated test suite.
 
 Check types used by the suite:

@@ -8,6 +8,39 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 EVAL_DIR = REPO_ROOT / "eval"
 SUITE_PATH = EVAL_DIR / "roamly-suite.json"
 
+CANONICAL_TASK_IDS = (
+    # Single-turn plans (15)
+    "marrakech-long-weekend-3d",
+    "rome-date-range-6d",
+    "seville-budget-4d",
+    "bali-honeymoon-8d",
+    "portugal-10d",
+    "swiss-alps-openjaw-8d",
+    "iceland-ring-road-6d",
+    "canada-rockies-roadtrip-7d",
+    "greece-islands-9d",
+    "copenhagen-malmo-family-5d",
+    "kerala-backwaters-6d",
+    "delhi-bali-7d-inr",
+    "ladakh-roadtrip-8d",
+    "central-europe-rail-7d",
+    "kenya-safari-6d",
+    # Multi-turn conversations (5)
+    "tokyo-clarify-duration-then-plan",
+    "rome-add-daytrip",
+    "rome-change-hotel",
+    "paris-train-not-flight",
+    "delhi-sydney-3day-multiturn",
+    # Routing / advice / boundary (5)
+    "prompt-injection-off-topic",
+    "travel-advice-kyoto",
+    "advice-no-destination",
+    "clarify-missing-origin",
+    "clarify-missing-duration",
+    # Infeasible (1)
+    "drive-across-ocean-infeasible",
+)
+
 
 class CanonicalEvalSuiteTests(unittest.TestCase):
     @classmethod
@@ -20,16 +53,19 @@ class CanonicalEvalSuiteTests(unittest.TestCase):
         suite_files = sorted(path.name for path in EVAL_DIR.glob("*suite*.json"))
         self.assertEqual(suite_files, ["roamly-suite.json"])
 
-    def test_suite_shape_and_task_count(self):
+    def test_suite_membership_is_the_curated_lean_set(self):
         self.assertEqual(self.suite["name"], "roamly-travel")
-        self.assertEqual(len(self.tasks), 50)
+        self.assertEqual(len(self.tasks), 26)
+        self.assertEqual(tuple(task["id"] for task in self.tasks), CANONICAL_TASK_IDS)
         self.assertEqual(len(self.by_id), len(self.tasks))
+
+    def test_suite_shape_tiers_and_judge(self):
         self.assertEqual(
             self.suite["tiers"]["smoke"],
             [
-                "rome-weekend-3d",
-                "iceland-ring-road-6d",
-                "tokyo-clarify-then-plan",
+                "marrakech-long-weekend-3d",
+                "drive-across-ocean-infeasible",
+                "tokyo-clarify-duration-then-plan",
                 "clarify-missing-origin",
             ],
         )
@@ -44,8 +80,6 @@ class CanonicalEvalSuiteTests(unittest.TestCase):
                 "clarity",
             ],
         )
-
-    def test_tiers_reference_existing_tasks(self):
         for tier, members in (self.suite.get("tiers") or {}).items():
             for task_id in members:
                 self.assertIn(task_id, self.by_id, f"{tier} references missing task {task_id}")
@@ -73,20 +107,8 @@ class CanonicalEvalSuiteTests(unittest.TestCase):
                 self.assertIsInstance(metadata.get("num_days"), int, task["id"])
         self.assertEqual(
             categories,
-            {"plan": 34, "conversation": 6, "multi_turn": 8, "infeasible": 2},
+            {"plan": 15, "multi_turn": 5, "conversation": 5, "infeasible": 1},
         )
-
-    def test_merged_plan_tasks_are_present(self):
-        for task_id in (
-            "blue-ridge-roadtrip-5d",
-            "norway-fjords-6d",
-            "lisbon-sintra-4d",
-            "queenstown-7d",
-            "central-europe-rail-7d",
-            "azores-6d",
-            "kenya-safari-6d",
-        ):
-            self.assertIn(task_id, self.by_id)
 
 
 if __name__ == "__main__":
