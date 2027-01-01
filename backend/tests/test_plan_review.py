@@ -196,6 +196,9 @@ class PlanReviewUnitTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("hotel_replan", prompt)
         self.assertIn("transit_replan", prompt)
         self.assertIn("near-full-loop backtrack", prompt)
+        self.assertIn("an N-day trip has N-1 nights", prompt)
+        self.assertIn("missing requested base", prompt)
+        self.assertIn("keeps any requested mode as its primary plan", prompt)
         self.assertIn("Far Lodge", prompt)
         self.assertIn("Very long rail leg.", prompt)
 
