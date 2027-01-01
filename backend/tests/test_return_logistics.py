@@ -20,6 +20,7 @@ from src.utils.logistics import (
     final_overnight_city,
     first_destination_city,
     hotel_matches_city,
+    is_self_drive_request,
     return_logistics_ok,
     route_constraint,
 )
@@ -106,6 +107,26 @@ class RouteConstraintTests(unittest.TestCase):
         self.assertIn("flight-home city", text)
         self.assertIn("never finish at an earlier side base", text)
         self.assertIn("final destination city", route_constraint(""))
+
+    def test_constraint_for_self_drive_round_trip_allows_intermediate_stops(self):
+        text = route_constraint(
+            "Mountain Route",
+            arrival_city="Harborview",
+            return_city="Harborview",
+            self_drive_round_trip=True,
+        )
+        self.assertIn("self-drive round trip starting and ending at Harborview", text)
+        self.assertIn("Do not force a hotel night in Harborview", text)
+        self.assertIn("intermediate stops", text)
+        self.assertIn("realistic final-day drive home", text)
+        self.assertNotIn("first stay is in Harborview", text)
+
+    def test_self_drive_request_detection_is_generic(self):
+        self.assertTrue(is_self_drive_request("Plan a 7-day self-drive road trip"))
+        self.assertTrue(is_self_drive_request("A long weekend roadtrip by car"))
+        self.assertTrue(is_self_drive_request("", "Traveler wants to drive the coast"))
+        self.assertFalse(is_self_drive_request("A 5-day family rail trip with trains"))
+        self.assertFalse(is_self_drive_request("Flights and ferries between islands"))
 
 class HotelAlignmentTests(unittest.TestCase):
     def test_route_order_is_fixed_for_start_and_end_cities(self):
@@ -340,6 +361,163 @@ class RouteEndpointAgentTests(unittest.TestCase):
             formatted.index("Aveiro Rossio Hostel"), formatted.index("The Passenger Hostel")
         )
         self.assertEqual(sum(h["nights"] for h in result["hotel_data"]), 9)
+
+    def test_hotels_agent_self_drive_round_trip_does_not_force_origin_endpoints(self):
+        hotel_list = HotelList(
+            hotels=[
+                Hotel(
+                    name="Pine Lodge",
+                    tier="Recommended",
+                    city="Pine Ridge",
+                    nights=2,
+                    price_range="USD 220 - 280/night",
+                    location="Pine Ridge",
+                    description="Lodge near the trails.",
+                ),
+                Hotel(
+                    name="Lakeview House",
+                    tier="Recommended",
+                    city="Lake Hollow",
+                    nights=1,
+                    price_range="USD 240 - 300/night",
+                    location="Lake Hollow",
+                    description="House near the lake.",
+                ),
+                Hotel(
+                    name="Valley Inn",
+                    tier="Recommended",
+                    city="Valley Junction",
+                    nights=2,
+                    price_range="USD 210 - 260/night",
+                    location="Valley Junction",
+                    description="Inn near the valley.",
+                ),
+                Hotel(
+                    name="Riverside Motel",
+                    tier="Value",
+                    city="River Bend",
+                    nights=1,
+                    price_range="USD 150 - 190/night",
+                    location="River Bend",
+                    description="Motel along the river.",
+                ),
+            ]
+        )
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=hotel_list)
+        state = {
+            "destination": "Mountain Route",
+            "origin": "Harborview",
+            "query": "Plan a 7-day self-drive road trip from Harborview",
+            "intent": {
+                "needs_hotels": True,
+                "duration_days": 7,
+                "currency_code": "USD",
+                "arrival_city": "Harborview",
+                "return_city": "Harborview",
+                "refinement_summary": "Self-drive road trip; visit Pine Ridge, Lake Hollow, and Valley Junction.",
+            },
+            "llm_calls": 0,
+        }
+        with patch(
+            "src.agents.hotels.tavily_mcp_search",
+            new=AsyncMock(return_value="context"),
+        ), patch("src.agents.hotels.get_structured_llm", return_value=llm):
+            result = asyncio.run(find_hotels(state))
+
+        prompt = llm.ainvoke.await_args_list[0].args[0][1].content
+        self.assertIn("self-drive round trip starting and ending at Harborview", prompt)
+        self.assertIn("Do not force a hotel night in Harborview", prompt)
+        self.assertEqual(
+            [h["city"] for h in result["hotel_data"]],
+            ["Pine Ridge", "Lake Hollow", "Valley Junction", "River Bend"],
+        )
+        self.assertEqual(llm.ainvoke.await_count, 1)
+        self.assertEqual(sum(h["nights"] for h in result["hotel_data"]), 6)
+
+    def test_flights_replan_feedback_is_appended_to_prompt(self):
+        transit = TransitInfo(
+            origin="London",
+            destination="Portugal",
+            primary_mode="Train",
+            summary="Train options with realistic return timing.",
+            airlines=[],
+            airports=[],
+        )
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=transit)
+        state = {
+            "destination": "Portugal",
+            "origin": "London",
+            "query": "Plan a 5-day rail trip from London to Portugal",
+            "intent": {
+                "needs_flights": True,
+                "currency_code": "GBP",
+                "arrival_city": "Lisbon",
+                "return_city": "Porto",
+            },
+            "llm_calls": 0,
+        }
+        feedback = ["The round-trip rail leg is too long for a 5-day trip; show realistic timing."]
+        with patch(
+            "src.agents.flights.tavily_mcp_search",
+            new=AsyncMock(return_value="search context"),
+        ), patch("src.agents.flights.get_structured_llm", return_value=llm):
+            asyncio.run(find_flights(state, replan_feedback=feedback))
+
+        prompt = llm.ainvoke.await_args_list[0].args[0][1].content
+        self.assertIn("Upstream re-plan required", prompt)
+        self.assertIn(feedback[0], prompt)
+        self.assertIn("honoring the traveler's explicit transport-mode requirements", prompt)
+
+    def test_hotels_replan_feedback_is_appended_to_prompt(self):
+        hotel_list = HotelList(
+            hotels=[
+                Hotel(
+                    name="Home Lisbon Hostel",
+                    tier="Value",
+                    city="Lisbon",
+                    nights=4,
+                    price_range="£16 - £24/night",
+                    location="Baixa, Lisbon",
+                    description="Hostel in Baixa.",
+                ),
+                Hotel(
+                    name="The Passenger Hostel",
+                    tier="Value",
+                    city="Porto",
+                    nights=3,
+                    price_range="£18 - £26/night",
+                    location="São Bento, Porto",
+                    description="Hostel by São Bento.",
+                ),
+            ]
+        )
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=hotel_list)
+        state = {
+            "destination": "Portugal",
+            "query": "Plan a 7-day trip from London to Portugal",
+            "intent": {
+                "needs_hotels": True,
+                "duration_days": 7,
+                "currency_code": "GBP",
+                "arrival_city": "Lisbon",
+                "return_city": "Porto",
+            },
+            "llm_calls": 0,
+        }
+        feedback = ["Narrow the overnight bases to a compact route."]
+        with patch(
+            "src.agents.hotels.tavily_mcp_search",
+            new=AsyncMock(return_value="context"),
+        ), patch("src.agents.hotels.get_structured_llm", return_value=llm):
+            asyncio.run(find_hotels(state, replan_feedback=feedback))
+
+        prompt = llm.ainvoke.await_args_list[0].args[0][1].content
+        self.assertIn("Upstream re-plan required", prompt)
+        self.assertIn(feedback[0], prompt)
+        self.assertIn("Rebuild the complete stay list", prompt)
 
     def test_itinerary_prompt_includes_route_constraint(self):
         itinerary = Itinerary(

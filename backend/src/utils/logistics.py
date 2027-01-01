@@ -23,6 +23,17 @@ def _fold(text: Any) -> str:
 # Public alias for consistent canonical place comparisons across agents.
 fold_place = _fold
 
+_SELF_DRIVE_RE = re.compile(
+    r"\b(self[- ]drive|road[- ]trip|roadtrip|drive|driving|by car|car only|road only|rental car)\b",
+    re.I,
+)
+
+
+def is_self_drive_request(*texts: str | None) -> bool:
+    """True when the traveler's request asks for a self-drive / road trip."""
+    joined = " ".join(str(text or "") for text in texts)
+    return bool(_SELF_DRIVE_RE.search(joined))
+
 
 def first_destination_city(destination: str | None) -> str:
     """Leading city of a destination string (e.g. the first city in 'City A & City B')."""
@@ -38,6 +49,7 @@ def route_constraint(
     *,
     arrival_city: str | None = None,
     return_city: str | None = None,
+    self_drive_round_trip: bool = False,
 ) -> str:
     """Prompt clause pinning the first stay to the arrival city and the last to the flight-home city."""
     start = str(arrival_city or "").strip()
@@ -48,6 +60,16 @@ def route_constraint(
         return (
             "Start the trip in the first destination city and end in the final destination "
             "city (the flight-home city); never finish at an earlier side base."
+        )
+    if self_drive_round_trip and (end or start):
+        hub = end or start
+        return (
+            f"This is a self-drive round trip starting and ending at {hub}. Do not force a "
+            f"hotel night in {hub} on arrival or departure, and do not force the first "
+            "overnight stay at the first destination city when the drive from the hub is "
+            "long; place overnight bases along the driving route, including intermediate "
+            "stops so each driving day stays within a reasonable limit, and keep the final "
+            f"overnight base close enough to {hub} for a realistic final-day drive home."
         )
     if start and end and _fold(start) == _fold(end):
         return (
