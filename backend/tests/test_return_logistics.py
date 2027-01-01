@@ -469,6 +469,8 @@ class RouteEndpointAgentTests(unittest.TestCase):
         self.assertIn("Upstream re-plan required", prompt)
         self.assertIn(feedback[0], prompt)
         self.assertIn("honoring the traveler's explicit transport-mode requirements", prompt)
+        self.assertIn("Never replace an explicitly requested transport mode", prompt)
+        self.assertIn("requested mode as the primary plan", prompt)
 
     def test_hotels_replan_feedback_is_appended_to_prompt(self):
         hotel_list = HotelList(

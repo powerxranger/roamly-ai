@@ -103,10 +103,11 @@ async def find_flights(state: TripState, replan_feedback: list[str] | None = Non
                 + "\n- ".join(item[:280] for item in feedback[:3])
                 + "\nRebuild the complete transit plan to fix every defect above while "
                 "honoring the traveler's explicit transport-mode requirements, route "
-                "endpoints, budget, and group/trip length. Keep a requested mode where "
-                "it is feasible; where it cannot fit the trip length or group, present "
-                "the realistic feasible option and timing trade-off clearly instead of "
-                "describing an impractical leg as relaxed or direct."
+                "endpoints, budget, and group/trip length. Never replace an explicitly "
+                "requested transport mode with a different primary mode; keep the requested "
+                "mode as the primary plan and make its timing and pacing realistic (split "
+                "legs, overnight options, or clearly disclose longer travel days), listing "
+                "other modes only as optional alternatives with their trade-offs."
             )
         system_message = SystemMessage(
             content=(
