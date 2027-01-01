@@ -15,7 +15,7 @@ from src.utils.provenance import LIVE_SEARCH, MODEL_KNOWLEDGE, source_label
 from src.utils.redaction import redact_secrets
 
 
-async def find_flights(state: TripState):
+async def find_flights(state: TripState, replan_feedback: list[str] | None = None):
     intent = state.get("intent") or {}
     intent_type = intent.get("intent_type", "new_trip")
     existing_model = state.get("flight_data")
@@ -90,6 +90,24 @@ async def find_flights(state: TripState):
             route_context=route_context,
             flight_data=search_context,
         )
+        replan_note = ""
+        feedback = [
+            str(item).strip()
+            for item in (replan_feedback or [])
+            if str(item or "").strip()
+        ]
+        if feedback:
+            replan_note = (
+                "\n\nUpstream re-plan required — an internal review found these material "
+                "defects in the previous transit plan:\n- "
+                + "\n- ".join(item[:280] for item in feedback[:3])
+                + "\nRebuild the complete transit plan to fix every defect above while "
+                "honoring the traveler's explicit transport-mode requirements, route "
+                "endpoints, budget, and group/trip length. Keep a requested mode where "
+                "it is feasible; where it cannot fit the trip length or group, present "
+                "the realistic feasible option and timing trade-off clearly instead of "
+                "describing an impractical leg as relaxed or direct."
+            )
         system_message = SystemMessage(
             content=(
                 "You are an expert travel and transit analyst. Emit strictly "
@@ -101,7 +119,7 @@ async def find_flights(state: TripState):
 
         flight_info: TransitInfo = await structured_llm.ainvoke([
             system_message,
-            HumanMessage(content=prompt),
+            HumanMessage(content=f"{prompt}{replan_note}"),
         ])
         llm_increment = 1
         if not (
@@ -118,7 +136,7 @@ async def find_flights(state: TripState):
                 system_message,
                 HumanMessage(
                     content=(
-                        f"{prompt}\n\nCorrection required: the previous transit "
+                        f"{prompt}{replan_note}\n\nCorrection required: the previous transit "
                         "response was empty. Return a complete transit "
                         "recommendation with primary_mode, summary, and options."
                     )

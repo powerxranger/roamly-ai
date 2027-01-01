@@ -21,6 +21,7 @@ from src.utils.logistics import (
     fold_place,
     hotel_city_conflicts,
     hotel_matches_city,
+    is_self_drive_request,
     route_constraint,
 )
 from src.utils.provenance import LIVE_SEARCH, MODEL_KNOWLEDGE, source_label
@@ -193,7 +194,7 @@ def _normalize_single_city_options(
     return normalized if changed else hotels
 
 
-async def find_hotels(state: TripState):
+async def find_hotels(state: TripState, replan_feedback: list[str] | None = None):
     intent = state.get("intent") or {}
     intent_type = intent.get("intent_type", "new_trip")
     existing_model = state.get("hotel_data")
@@ -218,10 +219,17 @@ async def find_hotels(state: TripState):
     currency = resolve_currency(intent.get("currency_code"), query=query)
     arrival_city = str(intent.get("arrival_city") or "").strip()
     return_city = str(intent.get("return_city") or "").strip()
+    self_drive_round_trip = bool(
+        is_self_drive_request(query, refinement)
+        and origin
+        and return_city
+        and fold_place(origin) == fold_place(return_city)
+    )
     route_text = route_constraint(
         destination,
         arrival_city=arrival_city or None,
         return_city=return_city or None,
+        self_drive_round_trip=self_drive_round_trip,
     )
     multi_city_expected = bool(
         arrival_city
@@ -302,13 +310,34 @@ async def find_hotels(state: TripState):
             route_constraint=route_text,
             hotel_data=search_context,
         )
+        replan_note = ""
+        feedback = [
+            str(item).strip()
+            for item in (replan_feedback or [])
+            if str(item or "").strip()
+        ]
+        if feedback:
+            replan_note = (
+                "\n\nUpstream re-plan required — an internal review found these material "
+                "defects in the previous stay plan:\n- "
+                + "\n- ".join(item[:280] for item in feedback[:3])
+                + "\nRebuild the complete stay list to fix every defect above while keeping "
+                "all explicitly requested destination cities, stay style/type, budget cap, "
+                "total nights, and transport mode. Do not resolve a defect by dropping a "
+                "requested city, day trip, interest, or transport mode; adjust the overnight "
+                "bases, night allocation, or intermediate stops instead. For road trips, check "
+                "every consecutive driving leg (including from the trip origin to the first "
+                "base and from the last base back to the origin) against realistic daily limits "
+                "of about 4-5 hours; add intermediate overnight stops on longer legs instead "
+                "of leaving an 8+ hour driving day."
+            )
         system_message = SystemMessage(
             content="You are an expert travel assistant. Emit structured hotel options with nightly rates in the single currency specified in the prompt."
         )
 
         result: HotelList = await structured_llm.ainvoke([
             system_message,
-            HumanMessage(content=prompt),
+            HumanMessage(content=f"{prompt}{replan_note}"),
         ])
         llm_increment = 1
         result.hotels = _normalize_single_city_options(
@@ -321,8 +350,8 @@ async def find_hotels(state: TripState):
             total_nights=total_nights,
             nightly_cap=nightly_cap,
             multi_city=multi_city_expected,
-            arrival_city=arrival_city or None,
-            return_city=return_city or None,
+            arrival_city=None if self_drive_round_trip else (arrival_city or None),
+            return_city=None if self_drive_round_trip else (return_city or None),
         )
         if issues:
             previous = "; ".join(
@@ -334,14 +363,15 @@ async def find_hotels(state: TripState):
                 "Correction required before returning the final hotel list.\n"
                 f"Previous draft: {previous}\n"
                 "Fix every issue below and return a complete replacement list "
-                "that keeps the route bases and policy:\n- " + "\n- ".join(issues)
+                "that satisfies the route constraint, policy, and every issue below:\n- "
+                + "\n- ".join(issues)
             )
             print(f"[Hotels] Retrying stay selection: {'; '.join(issues)}")
             try:
                 llm_increment = 2
                 retry_result: HotelList = await structured_llm.ainvoke([
                     system_message,
-                    HumanMessage(content=f"{prompt}\n\n{correction}"),
+                    HumanMessage(content=f"{prompt}{replan_note}\n\n{correction}"),
                 ])
                 retry_result.hotels = _normalize_single_city_options(
                     retry_result.hotels, multi_city_expected=multi_city_expected
@@ -352,8 +382,8 @@ async def find_hotels(state: TripState):
                     total_nights=total_nights,
                     nightly_cap=nightly_cap,
                     multi_city=multi_city_expected,
-                    arrival_city=arrival_city or None,
-                    return_city=return_city or None,
+                    arrival_city=None if self_drive_round_trip else (arrival_city or None),
+                    return_city=None if self_drive_round_trip else (return_city or None),
                 )
                 if len(retry_issues) < len(issues):
                     result = retry_result
@@ -364,8 +394,8 @@ async def find_hotels(state: TripState):
             raise RuntimeError("Hotel model returned no usable stays.")
         hotel_dicts, reordered = align_hotels_to_route(
             [h.model_dump() for h in result.hotels],
-            arrival_city=arrival_city or None,
-            return_city=return_city or None,
+            arrival_city=None if self_drive_round_trip else (arrival_city or None),
+            return_city=None if self_drive_round_trip else (return_city or None),
         )
         if reordered:
             print(

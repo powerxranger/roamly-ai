@@ -1,8 +1,12 @@
 """Combines flights, hotels, weather, essentials, and live web consensus into a structured itinerary and trip summary."""
 
+import asyncio
+
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from src.agents.plan_review import review_plan
+from src.agents.flights import find_flights
+from src.agents.hotels import find_hotels
+from src.agents.plan_review import review_plan_details
 from src.agents.prompts import IMAGE_INTENT_RULES, ITINERARY_PROMPT
 from src.clients.llm import get_structured_llm
 from src.config.settings import (
@@ -26,7 +30,7 @@ from src.utils.currency import (
     resolve_currency,
 )
 from src.utils.llm_calls import count_llm_calls
-from src.utils.logistics import route_constraint
+from src.utils.logistics import fold_place, is_self_drive_request, route_constraint
 from src.utils.place import is_place_like, normalize_place
 from src.utils.plan_builder import build_trip_plan
 
@@ -245,6 +249,12 @@ async def plan_itinerary(state: TripState):
     currency_code_out: str | None = None
     traveler_count_out: int | None = None
     one_way_out = bool(intent.get("one_way"))
+    replanned_hotels = False
+    replanned_transit = False
+    flight_data = {}
+    flights_text = ""
+    hotel_data = None
+    hotels_text = ""
 
     # If the router decided the itinerary is not needed:
     if not needs_itinerary:
@@ -341,26 +351,55 @@ async def plan_itinerary(state: TripState):
                 "whose reconciled structured budget total stays at or below the cap."
             )
         flight_data = state.get("flight_data") or {}
-        route_text = route_constraint(
-            prompt_destination or state.get("destination", ""),
-            arrival_city=intent.get("arrival_city"),
-            return_city=(intent.get("return_city") or flight_data.get("return_city")),
-        )
-        hotels_text = state.get("hotels", "") or "Standard accommodations."
-        overnight_bases = _overnight_bases_text(state.get("hotel_data"))
-        overnight_schedule = _overnight_schedule_text(state.get("hotel_data"), planned_days)
-        itinerary_constraints = _itinerary_constraints_text(
-            days=planned_days,
-            origin=origin or str(intent.get("origin") or ""),
-            currency_rule_text=currency_rule(currency),
-            route_text=route_text,
-            budget_note=budget_note,
-            stay_style=str(intent.get("stay_style") or "unspecified"),
-            traveler_count=traveler_count,
-            one_way=bool(intent.get("one_way")),
-            overnight_bases=overnight_bases,
-            overnight_schedule=overnight_schedule,
-        )
+        flights_text = state.get("flights", "") or ""
+        hotel_data = state.get("hotel_data")
+        hotels_text = state.get("hotels", "") or ""
+
+        def _build_prompt() -> tuple[str, str]:
+            route_return_city = intent.get("return_city") or flight_data.get("return_city")
+            self_drive_round_trip = bool(
+                is_self_drive_request(
+                    state.get("query", ""), intent.get("refinement_summary", "")
+                )
+                and (origin or intent.get("origin"))
+                and route_return_city
+                and fold_place(origin or intent.get("origin"))
+                == fold_place(route_return_city)
+            )
+            route_text = route_constraint(
+                prompt_destination or state.get("destination", ""),
+                arrival_city=intent.get("arrival_city"),
+                return_city=route_return_city,
+                self_drive_round_trip=self_drive_round_trip,
+            )
+            overnight_bases = _overnight_bases_text(hotel_data)
+            overnight_schedule = _overnight_schedule_text(hotel_data, planned_days)
+            constraints_text = _itinerary_constraints_text(
+                days=planned_days,
+                origin=origin or str(intent.get("origin") or ""),
+                currency_rule_text=currency_rule(currency),
+                route_text=route_text,
+                budget_note=budget_note,
+                stay_style=str(intent.get("stay_style") or "unspecified"),
+                traveler_count=traveler_count,
+                one_way=bool(intent.get("one_way")),
+                overnight_bases=overnight_bases,
+                overnight_schedule=overnight_schedule,
+            )
+            prompt_text = ITINERARY_PROMPT.format(
+                destination=prompt_destination,
+                query=state.get("query", "") or "Initial plan request.",
+                origin=state.get("origin", "") or "Local or unspecified origin",
+                requested_duration=duration_label,
+                flights=flights_text or "Direct regional transit.",
+                hotels=hotels_text or "Standard accommodations.",
+                weather=state.get("weather", "") or "Seasonal climate.",
+                itinerary_constraints=constraints_text,
+                existing_context=existing_context,
+                refinement_context=refinement_context or "Initial planning.",
+                image_rules=IMAGE_INTENT_RULES,
+            )
+            return prompt_text, constraints_text
 
         try:
             structured_llm = get_structured_llm(
@@ -369,70 +408,145 @@ async def plan_itinerary(state: TripState):
                 timeout=LLM_REQUEST_TIMEOUT_PLAN,
                 thinking=LLM_THINKING_PLAN,
             )
-            prompt = ITINERARY_PROMPT.format(
-                destination=prompt_destination,
-                query=state.get("query", "") or "Initial plan request.",
-                origin=state.get("origin", "") or "Local or unspecified origin",
-                requested_duration=duration_label,
-                flights=state.get("flights", "") or "Direct regional transit.",
-                hotels=hotels_text,
-                weather=state.get("weather", "") or "Seasonal climate.",
-                itinerary_constraints=itinerary_constraints,
-                existing_context=existing_context,
-                refinement_context=refinement_context or "Initial planning.",
-                image_rules=IMAGE_INTENT_RULES,
-            )
-
             system_message = SystemMessage(
                 content="You are an expert travel planner. Use the required trip length, architect structured day plans, and synthesize a clear trip overview and budget."
             )
-            result: Itinerary = await structured_llm.ainvoke([
-                system_message,
-                HumanMessage(content=prompt),
-            ])
-            llm_increment = 1
-
             expected_days = requested_duration or (len(existing_model) if existing_model else None)
-            schedule_issue = _day_schedule_issue(result.days or [], expected_days)
-            if schedule_issue:
-                try:
-                    llm_increment += 1
-                    corrected: Itinerary = await structured_llm.ainvoke([
-                        system_message,
-                        HumanMessage(
-                            content=(
-                                f"{prompt}\n\nCorrection required: {schedule_issue} "
-                                "Return a complete replacement itinerary containing "
-                                "exactly the required days, numbered sequentially."
-                            )
-                        ),
-                    ])
-                    corrected_issue = _day_schedule_issue(
-                        corrected.days or [], expected_days
+
+            async def _generate(prompt_text: str) -> tuple[Itinerary, int]:
+                draft: Itinerary = await structured_llm.ainvoke([
+                    system_message,
+                    HumanMessage(content=prompt_text),
+                ])
+                calls = 1
+                schedule_issue = _day_schedule_issue(draft.days or [], expected_days)
+                if schedule_issue:
+                    try:
+                        calls += 1
+                        corrected: Itinerary = await structured_llm.ainvoke([
+                            system_message,
+                            HumanMessage(
+                                content=(
+                                    f"{prompt_text}\n\nCorrection required: {schedule_issue} "
+                                    "Return a complete replacement itinerary containing "
+                                    "exactly the required days, numbered sequentially."
+                                )
+                            ),
+                        ])
+                        corrected_issue = _day_schedule_issue(
+                            corrected.days or [], expected_days
+                        )
+                        if not corrected_issue:
+                            draft = corrected
+                            schedule_issue = ""
+                    except Exception as schedule_err:
+                        print(
+                            f"[Itinerary] Day-count retry failed ({schedule_err}); validating first draft."
+                        )
+                if schedule_issue:
+                    raise RuntimeError(
+                        f"Itinerary failed schedule validation for '{prompt_destination}': {schedule_issue}"
                     )
-                    if not corrected_issue:
-                        result = corrected
-                        schedule_issue = ""
-                except Exception as schedule_err:
-                    print(
-                        f"[Itinerary] Day-count retry failed ({schedule_err}); validating first draft."
-                    )
-            if schedule_issue:
-                raise RuntimeError(
-                    f"Itinerary failed schedule validation for '{prompt_destination}': {schedule_issue}"
-                )
+                return draft, calls
+
+            prompt, itinerary_constraints = _build_prompt()
+            result, llm_increment = await _generate(prompt)
 
             # Review the finished draft against the request, constraints, and
-            # authoritative contexts; on material defects, do one repair retry.
-            review_issues = await review_plan(
+            # authoritative contexts. Defects rooted in those contexts trigger one
+            # upstream re-plan of the flagged stay/transit planner(s) and a fresh
+            # itinerary; draft-level defects go to a single repair retry.
+            review = await review_plan_details(
                 query=state.get("query", ""),
                 history=list(state.get("history") or []),
                 constraints=itinerary_constraints,
-                flight_data=state.get("flight_data"),
-                hotel_data=state.get("hotel_data"),
+                flight_data=flight_data,
+                hotel_data=hotel_data,
                 draft=result,
                 expected_days=expected_days,
             )
+            review_issues = list(review.issues)
+            hotel_feedback = (
+                list(review.hotel_replan) if intent.get("needs_hotels", True) else []
+            )
+            transit_feedback = (
+                list(review.transit_replan) if intent.get("needs_flights", True) else []
+            )
+            if hotel_feedback or transit_feedback:
+                print(
+                    "[Itinerary] Plan review flagged upstream context defect(s); "
+                    f"re-planning hotels={len(hotel_feedback)} transit={len(transit_feedback)}."
+                )
+                replan_state = {
+                    **state,
+                    "hotel_data": hotel_data,
+                    "hotels": hotels_text,
+                    "flight_data": flight_data,
+                    "flights": flights_text,
+                }
+                replan_calls = []
+                if hotel_feedback:
+                    replan_calls.append(
+                        ("hotels", find_hotels(dict(replan_state), replan_feedback=hotel_feedback))
+                    )
+                if transit_feedback:
+                    replan_calls.append(
+                        (
+                            "flights",
+                            find_flights(dict(replan_state), replan_feedback=transit_feedback),
+                        )
+                    )
+                outcomes = await asyncio.gather(
+                    *(coro for _, coro in replan_calls), return_exceptions=True
+                )
+                changed_hotel = False
+                changed_transit = False
+                for (kind, _), outcome in zip(replan_calls, outcomes):
+                    if isinstance(outcome, Exception):
+                        print(
+                            "[Itinerary] Upstream re-plan failed for "
+                            f"{kind} ({type(outcome).__name__}: {outcome}); keeping existing context."
+                        )
+                        continue
+                    if kind == "hotels" and outcome.get("hotel_data"):
+                        hotel_data = list(outcome["hotel_data"])
+                        hotels_text = str(outcome.get("hotels") or hotels_text)
+                        changed_hotel = True
+                    elif kind == "flights" and outcome.get("flight_data"):
+                        flight_data = dict(outcome["flight_data"])
+                        flights_text = str(outcome.get("flights") or flights_text)
+                        changed_transit = True
+                    calls = outcome.get("llm_calls")
+                    if isinstance(calls, (int, float)) and not isinstance(calls, bool):
+                        llm_increment += int(calls)
+                if changed_hotel or changed_transit:
+                    replanned_hotels = replanned_hotels or changed_hotel
+                    replanned_transit = replanned_transit or changed_transit
+                    if changed_hotel:
+                        state = {**state, "hotel_data": hotel_data, "hotels": hotels_text}
+                    if changed_transit:
+                        state = {**state, "flight_data": flight_data, "flights": flights_text}
+                    prompt, itinerary_constraints = _build_prompt()
+                    result, regen_calls = await _generate(prompt)
+                    llm_increment += regen_calls
+                    review = await review_plan_details(
+                        query=state.get("query", ""),
+                        history=list(state.get("history") or []),
+                        constraints=itinerary_constraints,
+                        flight_data=flight_data,
+                        hotel_data=hotel_data,
+                        draft=result,
+                        expected_days=expected_days,
+                    )
+                    review_issues = list(review.issues)
+                else:
+                    # Re-plan failed: fall back to the previous single repair pass.
+                    review_issues = (
+                        list(review.issues)
+                        + list(review.hotel_replan)
+                        + list(review.transit_replan)
+                    )
+
             if review_issues:
                 print(
                     "[Itinerary] Plan review flagged "
@@ -745,7 +859,7 @@ async def plan_itinerary(state: TripState):
         f"{refinements_section}"
     ).strip()
 
-    return {
+    output = {
         "destination": destination,
         "itinerary_days": model_dicts,
         "itinerary_text": formatted_itinerary,
@@ -763,3 +877,10 @@ async def plan_itinerary(state: TripState):
         "messages": [AIMessage(content=formatted_answer)],
         "llm_calls": count_llm_calls(llm_increment),
     }
+    if replanned_hotels:
+        output["hotel_data"] = hotel_data
+        output["hotels"] = hotels_text
+    if replanned_transit:
+        output["flight_data"] = flight_data
+        output["flights"] = flights_text
+    return output

@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from src.agents.itinerary import plan_itinerary
-from src.agents.plan_review import PlanReview, review_plan
+from src.agents.plan_review import PlanReview, review_plan, review_plan_details
 from src.models.trip import Itinerary, ItineraryDay
 
 
@@ -168,6 +168,52 @@ class PlanReviewUnitTests(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(issues, ["Add museum to Day 2", "b", "c", "d", "e"])
 
+    async def test_review_details_classifies_and_caps_upstream_defects(self):
+        review = PlanReview(
+            issues=["Add the requested museum to Day 2."],
+            hotel_replan=[" Narrow the overnight bases. ", "narrow the overnight bases.", "b", "c", "d"],
+            transit_replan=["Show a realistic alternative for the long leg."],
+        )
+        llm = MagicMock()
+        llm.ainvoke = AsyncMock(return_value=review)
+        with patch("src.agents.plan_review.has_llm_key", return_value=True), patch(
+            "src.agents.plan_review.get_structured_llm", return_value=llm
+        ):
+            result = await review_plan_details(
+                query="Plan a 6-day trip",
+                history=[],
+                constraints="- Duration: 6 days / 5 nights.",
+                flight_data={"primary_mode": "Train", "summary": "Very long rail leg."},
+                hotel_data=[{"name": "Far Lodge", "city": "Far Base", "nights": 1}],
+                draft=_draft(),
+                expected_days=3,
+            )
+        self.assertEqual(result.issues, ["Add the requested museum to Day 2."])
+        self.assertEqual(result.hotel_replan, ["Narrow the overnight bases.", "b", "c"])
+        self.assertEqual(result.transit_replan, ["Show a realistic alternative for the long leg."])
+        prompt = llm.ainvoke.await_args.args[0][1].content
+        self.assertIn("Upstream re-plan routing", prompt)
+        self.assertIn("hotel_replan", prompt)
+        self.assertIn("transit_replan", prompt)
+        self.assertIn("near-full-loop backtrack", prompt)
+        self.assertIn("Far Lodge", prompt)
+        self.assertIn("Very long rail leg.", prompt)
+
+    async def test_review_details_is_empty_without_llm_key(self):
+        with patch("src.agents.plan_review.has_llm_key", return_value=False), patch(
+            "src.agents.plan_review.get_structured_llm"
+        ) as get_llm:
+            result = await review_plan_details(
+                query="Plan a trip",
+                history=[],
+                constraints="",
+                flight_data={},
+                hotel_data=[],
+                draft=_draft(),
+            )
+        self.assertEqual(result, PlanReview())
+        get_llm.assert_not_called()
+
 
 class PlanReviewRepairIntegrationTests(unittest.IsolatedAsyncioTestCase):
     def _patches(self, *, review_result=None, review_error=None):
@@ -268,6 +314,173 @@ class PlanReviewRepairIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(itinerary_llm.ainvoke.await_count, 1)
         self.assertEqual(result["itinerary_days"][1]["title"], "Old Town")
+
+    async def test_plan_itinerary_replans_hotels_then_regenerates(self):
+        draft = _draft("Arrival", "Old Town", "Departure")
+        regenerated = _draft("Arrival", "Compact Base", "Departure")
+        itinerary_llm = MagicMock()
+        itinerary_llm.ainvoke = AsyncMock(side_effect=[draft, regenerated])
+        review_llm = MagicMock()
+        review_llm.ainvoke = AsyncMock(
+            side_effect=[
+                PlanReview(hotel_replan=["Narrow the overnight bases to a compact route."]),
+                PlanReview(),
+            ]
+        )
+        updated_hotels = [
+            {"name": "Harbor House", "city": "Riverton", "nights": 1, "price_range": "GBP 120 - 160/night"},
+            {"name": "Hill Lodge", "city": "Uptown", "nights": 1, "price_range": "GBP 140 - 180/night"},
+        ]
+        hotel_replan = AsyncMock(
+            return_value={
+                "hotel_data": updated_hotels,
+                "hotels": "Harbor House\n\nHill Lodge",
+                "llm_calls": 2,
+            }
+        )
+        flight_replan = AsyncMock()
+        with patch(
+            "src.agents.itinerary.get_structured_llm", return_value=itinerary_llm
+        ), patch("src.agents.plan_review.has_llm_key", return_value=True), patch(
+            "src.agents.plan_review.get_structured_llm", return_value=review_llm
+        ), patch("src.agents.itinerary.find_hotels", hotel_replan), patch(
+            "src.agents.itinerary.find_flights", flight_replan
+        ):
+            result = await plan_itinerary(_state())
+
+        self.assertEqual(itinerary_llm.ainvoke.await_count, 2)
+        flight_replan.assert_not_awaited()
+        hotel_replan.assert_awaited_once()
+        self.assertEqual(
+            hotel_replan.await_args.kwargs["replan_feedback"],
+            ["Narrow the overnight bases to a compact route."],
+        )
+        regen_prompt = itinerary_llm.ainvoke.await_args_list[1].args[0][1].content
+        self.assertIn("Harbor House", regen_prompt)
+        self.assertIn("Riverton (1 night) -> Uptown (1 night)", regen_prompt)
+        self.assertEqual(result["itinerary_days"][1]["title"], "Compact Base")
+        self.assertEqual(result["hotel_data"], updated_hotels)
+        self.assertEqual(result["hotels"], "Harbor House\n\nHill Lodge")
+        self.assertEqual(result["llm_calls"], 4)
+
+    async def test_plan_itinerary_replans_transit_then_regenerates(self):
+        draft = _draft("Arrival", "Old Town", "Departure")
+        regenerated = _draft("Arrival", "Realistic Transit Day", "Departure")
+        itinerary_llm = MagicMock()
+        itinerary_llm.ainvoke = AsyncMock(side_effect=[draft, regenerated])
+        review_llm = MagicMock()
+        review_llm.ainvoke = AsyncMock(
+            side_effect=[
+                PlanReview(transit_replan=["The round-trip rail leg is too long for the trip length."]),
+                PlanReview(),
+            ]
+        )
+        updated_transit = {
+            "origin": "Dublin",
+            "destination": "Riverton",
+            "primary_mode": "Train",
+            "mode_summary": "Direct train",
+            "summary": "A realistic direct train with clear timing.",
+            "return_city": "Riverton",
+        }
+        flight_replan = AsyncMock(
+            return_value={
+                "flight_data": updated_transit,
+                "flights": "Recommended Transit Mode: Train\nA realistic direct train.",
+                "llm_calls": 1,
+            }
+        )
+        hotel_replan = AsyncMock()
+        with patch(
+            "src.agents.itinerary.get_structured_llm", return_value=itinerary_llm
+        ), patch("src.agents.plan_review.has_llm_key", return_value=True), patch(
+            "src.agents.plan_review.get_structured_llm", return_value=review_llm
+        ), patch("src.agents.itinerary.find_hotels", hotel_replan), patch(
+            "src.agents.itinerary.find_flights", flight_replan
+        ):
+            result = await plan_itinerary(_state())
+
+        self.assertEqual(itinerary_llm.ainvoke.await_count, 2)
+        hotel_replan.assert_not_awaited()
+        flight_replan.assert_awaited_once()
+        self.assertEqual(
+            flight_replan.await_args.kwargs["replan_feedback"],
+            ["The round-trip rail leg is too long for the trip length."],
+        )
+        regen_prompt = itinerary_llm.ainvoke.await_args_list[1].args[0][1].content
+        self.assertIn("Recommended Transit Mode: Train", regen_prompt)
+        self.assertIn("A realistic direct train.", regen_prompt)
+        self.assertEqual(result["itinerary_days"][1]["title"], "Realistic Transit Day")
+        self.assertEqual(result["flight_data"], updated_transit)
+        self.assertEqual(result["llm_calls"], 3)
+
+    async def test_plan_itinerary_replans_at_most_once(self):
+        draft = _draft("Arrival", "Old Town", "Departure")
+        regenerated = _draft("Arrival", "Compact Base", "Departure")
+        repaired = _draft("Arrival", "Compact Base & Museum", "Departure")
+        itinerary_llm = MagicMock()
+        itinerary_llm.ainvoke = AsyncMock(side_effect=[draft, regenerated, repaired])
+        review_llm = MagicMock()
+        review_llm.ainvoke = AsyncMock(
+            side_effect=[
+                PlanReview(hotel_replan=["Narrow the bases."]),
+                PlanReview(
+                    issues=["Add the requested museum to Day 2."],
+                    hotel_replan=["Still not ideal."],
+                ),
+            ]
+        )
+        hotel_replan = AsyncMock(
+            return_value={
+                "hotel_data": [
+                    {"name": "Compact Inn", "city": "Riverton", "nights": 1},
+                    {"name": "Hill Lodge", "city": "Uptown", "nights": 1},
+                ],
+                "hotels": "Compact Inn\n\nHill Lodge",
+                "llm_calls": 1,
+            }
+        )
+        with patch(
+            "src.agents.itinerary.get_structured_llm", return_value=itinerary_llm
+        ), patch("src.agents.plan_review.has_llm_key", return_value=True), patch(
+            "src.agents.plan_review.get_structured_llm", return_value=review_llm
+        ), patch("src.agents.itinerary.find_hotels", hotel_replan), patch(
+            "src.agents.itinerary.find_flights", AsyncMock()
+        ):
+            result = await plan_itinerary(_state())
+
+        hotel_replan.assert_awaited_once()
+        self.assertEqual(itinerary_llm.ainvoke.await_count, 3)
+        repair_prompt = itinerary_llm.ainvoke.await_args_list[2].args[0][1].content
+        self.assertIn("Add the requested museum to Day 2.", repair_prompt)
+        self.assertNotIn("Still not ideal.", repair_prompt)
+        self.assertEqual(result["itinerary_days"][1]["title"], "Compact Base & Museum")
+        self.assertEqual(result["llm_calls"], 4)
+
+    async def test_plan_itinerary_replan_failure_falls_back_to_repair(self):
+        draft = _draft("Arrival", "Old Town", "Departure")
+        repaired = _draft("Arrival", "Old Town & Market", "Departure")
+        itinerary_llm = MagicMock()
+        itinerary_llm.ainvoke = AsyncMock(side_effect=[draft, repaired])
+        review_llm = self._patches(
+            review_result=PlanReview(hotel_replan=["Narrow the overnight bases."])
+        )
+        hotel_replan = AsyncMock(side_effect=RuntimeError("hotel planner down"))
+        with patch(
+            "src.agents.itinerary.get_structured_llm", return_value=itinerary_llm
+        ), patch("src.agents.plan_review.has_llm_key", return_value=True), patch(
+            "src.agents.plan_review.get_structured_llm", return_value=review_llm
+        ), patch("src.agents.itinerary.find_hotels", hotel_replan), patch(
+            "src.agents.itinerary.find_flights", AsyncMock()
+        ):
+            result = await plan_itinerary(_state())
+
+        hotel_replan.assert_awaited_once()
+        self.assertEqual(itinerary_llm.ainvoke.await_count, 2)
+        repair_prompt = itinerary_llm.ainvoke.await_args_list[1].args[0][1].content
+        self.assertIn("Narrow the overnight bases.", repair_prompt)
+        self.assertEqual(result["itinerary_days"][1]["title"], "Old Town & Market")
+        self.assertNotIn("hotel_data", result)
 
 
 if __name__ == "__main__":
